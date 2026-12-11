@@ -22,7 +22,7 @@ export default function TermsOfService() {
           
           <div className="legal-body">
             <h2>1. Agreement to Terms</h2>
-            <p>By accessing or using Healing Milestones, you agree to be bound by these Terms of Service and all applicable laws and regulations. If you do not agree with any of these terms, you are prohibited from using or accessing this site/app.</p>
+            <p>By accessing or using Healing Milestones (operated by <strong>GenesisApps</strong>), you agree to be bound by these Terms of Service and all applicable laws and regulations. If you do not agree with any of these terms, you are prohibited from using or accessing this site/app.</p>
 
             <h2>2. User Content &amp; Conduct</h2>
             <p>Our platform allows users to post stories, milestones, and comments. You retain all rights in, and are solely responsible for, the User Content you post to Healing Milestones.</p>

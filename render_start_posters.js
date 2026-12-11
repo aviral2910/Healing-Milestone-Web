@@ -9,6 +9,7 @@ async function renderStartPosters() {
   const gvBase64 = fs.readFileSync(path.join(__dirname, 'fonts/GreatVibes.ttf')).toString('base64');
   const cinzelBase64 = fs.readFileSync(path.join(__dirname, 'fonts/CinzelBold.ttf')).toString('base64');
   const pfBase64 = fs.readFileSync(path.join(__dirname, 'fonts/PlayfairBold.ttf')).toString('base64');
+  const psBase64 = fs.readFileSync(path.join(__dirname, 'fonts/PinyonScript.ttf')).toString('base64');
 
   // Ultra High-Res Start QR (1600x1600px, Error Correction H for central disc)
   const startUrl = 'https://healingmilestones.in/q/start';
@@ -23,7 +24,7 @@ async function renderStartPosters() {
   const miniQrDataUrl = await QRCode.toDataURL('https://healingmilestones.in', {
     margin: 1,
     color: { dark: '#121212', light: '#ffffff' },
-    width: 500
+    width: 600
   });
 
   const chromePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -34,7 +35,16 @@ async function renderStartPosters() {
     @font-face { font-family: 'GreatVibesLocal'; src: url('data:font/ttf;base64,${gvBase64}') format('truetype'); }
     @font-face { font-family: 'CinzelLocal'; src: url('data:font/ttf;base64,${cinzelBase64}') format('truetype'); font-weight: 700; }
     @font-face { font-family: 'PlayfairLocal'; src: url('data:font/ttf;base64,${pfBase64}') format('truetype'); font-weight: 700; }
+    @font-face { font-family: 'PinyonLocal'; src: url('data:font/ttf;base64,${psBase64}') format('truetype'); }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    .cap-a {
+      font-family: 'PinyonLocal', cursive;
+      font-size: 1.15em;
+      display: inline-block;
+      vertical-align: baseline;
+      margin-right: -2px;
+    }
   `;
 
   // =========================================================================
@@ -50,11 +60,11 @@ async function renderStartPosters() {
   body {
     width: 2400px;
     height: 3000px;
-    background: #0c0a09;
+    background: #060608;
     background-image: 
-      radial-gradient(circle at 50% 12%, rgba(217, 119, 6, 0.28) 0%, transparent 55%),
-      radial-gradient(circle at 50% 46%, rgba(245, 158, 11, 0.28) 0%, transparent 60%),
-      radial-gradient(circle at 50% 86%, rgba(217, 119, 6, 0.22) 0%, transparent 55%);
+      radial-gradient(circle at 50% 12%, rgba(251, 191, 36, 0.14) 0%, transparent 55%),
+      radial-gradient(circle at 50% 48%, rgba(251, 191, 36, 0.08) 0%, transparent 60%),
+      radial-gradient(circle at 50% 86%, rgba(251, 191, 36, 0.10) 0%, transparent 55%);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -69,17 +79,17 @@ async function renderStartPosters() {
   .poster-outer-border {
     position: absolute;
     inset: 32px;
-    border: 5.5px solid #f59e0b;
+    border: 6px solid #fbbf24;
     border-radius: 28px;
     pointer-events: none;
-    box-shadow: inset 0 0 35px rgba(245, 158, 11, 0.45), 0 0 35px rgba(245, 158, 11, 0.35);
+    box-shadow: inset 0 0 25px rgba(251, 191, 36, 0.3), 0 0 25px rgba(251, 191, 36, 0.3);
   }
   .poster-inner-border {
     position: absolute;
     inset: 50px;
-    border: 2px solid #fbbf24;
+    border: 2px solid #fef08a;
     border-radius: 20px;
-    opacity: 0.45;
+    opacity: 0.8;
     pointer-events: none;
   }
 
@@ -88,7 +98,7 @@ async function renderStartPosters() {
     position: absolute;
     width: 90px;
     height: 90px;
-    opacity: 0.9;
+    opacity: 1;
     pointer-events: none;
     z-index: 5;
   }
@@ -105,28 +115,19 @@ async function renderStartPosters() {
     width: 100%;
     z-index: 10;
   }
-  .crest-wings-row {
+  .brand-lockup-horizontal {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 30px;
-    width: 100%;
-  }
-  .crest-wing-line {
-    width: 320px;
-    height: 2px;
-    background: linear-gradient(90deg, transparent, #f59e0b 60%, #fbbf24 100%);
-  }
-  .crest-wing-line.right {
-    background: linear-gradient(90deg, #fbbf24 0%, #f59e0b 40%, transparent 100%);
+    gap: 36px;
   }
   .crest-logo-disc {
-    width: 110px;
-    height: 110px;
+    width: 140px;
+    height: 140px;
     border-radius: 50%;
-    background: #111111;
-    border: 4.5px solid #f59e0b;
-    box-shadow: 0 0 40px rgba(245, 158, 11, 0.7), inset 0 0 20px rgba(245, 158, 11, 0.4);
+    background: #0d0e15;
+    border: 4.5px solid #fbbf24;
+    box-shadow: 0 0 35px rgba(251, 191, 36, 0.7), inset 0 0 15px rgba(251, 191, 36, 0.3);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -138,43 +139,48 @@ async function renderStartPosters() {
     content: '';
     position: absolute;
     inset: 5px;
-    border: 1.8px solid #fbbf24;
+    border: 1.8px solid #fef08a;
     border-radius: 50%;
-    opacity: 0.6;
+    opacity: 0.8;
     pointer-events: none;
   }
   .crest-logo-img { width: 100%; height: 100%; object-fit: cover; }
+  .brand-text-column {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    text-align: left;
+  }
   .crest-title {
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 36px;
-    font-weight: 700;
-    letter-spacing: 9px;
+    font-size: 52px;
+    font-weight: 800;
+    letter-spacing: 8px;
     color: #ffffff;
-    margin-top: 14px;
-    text-shadow: 0 0 24px rgba(251, 191, 36, 0.6);
+    line-height: 1.15;
+    text-shadow: 0 0 20px rgba(251, 191, 36, 0.5);
   }
   .crest-subline {
-    display: inline-flex;
-    align-items: center;
-    gap: 14px;
     font-family: 'PlayfairLocal', Georgia, serif;
-    font-size: 19px;
+    font-size: 28px;
     font-style: italic;
     letter-spacing: 2.5px;
-    color: #fbbf24;
-    margin-top: 5px;
+    color: #fde047;
+    margin-top: 8px;
+    line-height: 1.15;
+    text-shadow: 0 0 10px rgba(253, 224, 71, 0.4);
   }
-  .crest-subline span.diamond { font-size: 14px; font-style: normal; }
 
   .header-couple-divider {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 60%;
-    margin-top: 18px;
+    width: 65%;
+    margin-top: 22px;
   }
-  .h-line { flex: 1; height: 1.5px; background: linear-gradient(90deg, transparent, #f59e0b, transparent); }
-  .h-diamond { margin: 0 16px; font-size: 16px; color: #fbbf24; }
+  .h-line { flex: 1; height: 2px; background: linear-gradient(90deg, transparent, #fbbf24, transparent); }
+  .h-diamond { margin: 0 20px; font-size: 22px; color: #fde047; }
 
   /* Section 2: Couple Hero Section */
   .couple-hero-unit {
@@ -186,49 +192,55 @@ async function renderStartPosters() {
   }
   .celebrating-tag {
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 20px;
+    font-size: 30px;
     font-weight: 700;
-    letter-spacing: 7px;
-    color: #fbbf24;
+    letter-spacing: 9px;
+    color: #fde047;
     text-transform: uppercase;
-    margin-bottom: 24px;
+    margin-bottom: 14px;
+    text-shadow: 0 0 16px rgba(251, 191, 36, 0.6);
   }
   .couple-names-calligraphy {
     font-family: 'GreatVibesLocal', cursive;
-    font-size: 165px;
+    font-size: 255px;
     line-height: 1.05;
-    color: #ffffff;
-    margin: 0 0 8px 0;
-    text-shadow: 0 0 50px rgba(251, 191, 36, 0.65), 0 4px 20px rgba(0,0,0,0.95);
+    background: linear-gradient(180deg, #ffffff 0%, #fef08a 35%, #fbbf24 75%, #f59e0b 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 6px 16px rgba(0,0,0,0.95)) drop-shadow(0 0 24px rgba(251, 191, 36, 0.45));
+    margin: 0 0 12px 0;
   }
   .quest-main-badge {
     display: inline-flex;
     align-items: center;
-    gap: 18px;
-    background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
-    border: 2.8px solid #fef08a;
-    padding: 12px 52px;
-    border-radius: 36px;
-    box-shadow: 0 12px 40px rgba(245, 158, 11, 0.55);
+    gap: 22px;
+    background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #d97706 100%);
+    border: 3.5px solid #ffffff;
+    padding: 18px 76px;
+    border-radius: 44px;
+    box-shadow: 0 12px 36px rgba(245, 158, 11, 0.7), inset 0 2px 10px rgba(255, 255, 255, 0.5);
   }
   .quest-main-badge span {
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 26px;
-    font-weight: 700;
-    letter-spacing: 6px;
+    font-size: 38px;
+    font-weight: 800;
+    letter-spacing: 8px;
     color: #ffffff;
     text-transform: uppercase;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.85);
   }
   .quest-sub-tagline {
     font-family: 'PlayfairLocal', Georgia, serif;
     font-style: italic;
-    font-size: 20px;
-    color: #fef3c7;
-    letter-spacing: 1.2px;
-    margin-top: 10px;
+    font-size: 32px;
+    color: #fef08a;
+    font-weight: 600;
+    letter-spacing: 1.8px;
+    margin-top: 14px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.9);
   }
 
-  /* Section 3: Massive Central Start QR Section (1080 x 1080 px) */
+  /* Section 3: Central Start QR Section */
   .qr-centerpiece-unit {
     display: flex;
     flex-direction: column;
@@ -239,68 +251,68 @@ async function renderStartPosters() {
   .scan-call-cartouche {
     display: inline-flex;
     align-items: center;
-    gap: 14px;
-    padding: 12px 48px;
-    background: linear-gradient(135deg, rgba(32, 24, 12, 0.98) 0%, rgba(18, 14, 8, 0.98) 100%);
-    border: 2.5px solid #f59e0b;
-    border-radius: 32px;
-    box-shadow: 0 10px 30px rgba(245, 158, 11, 0.45);
-    margin-bottom: 16px;
+    gap: 18px;
+    padding: 18px 72px;
+    background: linear-gradient(135deg, #181924 0%, #0e0f17 100%);
+    border: 3px solid #fbbf24;
+    border-radius: 40px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.7), 0 0 20px rgba(251, 191, 36, 0.35);
+    margin-bottom: 22px;
     position: relative;
   }
   .scan-call-cartouche-inner {
     position: absolute;
     inset: 4px;
-    border: 1.2px solid #fbbf24;
-    border-radius: 26px;
-    opacity: 0.45;
+    border: 1.4px solid #fef08a;
+    border-radius: 34px;
+    opacity: 0.65;
     pointer-events: none;
   }
   .scan-call-text {
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 21px;
-    font-weight: 700;
-    letter-spacing: 4.5px;
-    color: #ffffff;
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: 5.5px;
+    color: #fde047;
     text-transform: uppercase;
-    text-shadow: 0 0 16px rgba(251, 191, 36, 0.5);
+    text-shadow: 0 2px 6px rgba(0,0,0,0.9);
   }
 
   .start-qr-pad {
-    width: 1080px;
-    height: 1080px;
+    width: 960px;
+    height: 960px;
     background: #ffffff;
     border-radius: 40px;
-    border: 6.5px solid #f59e0b;
+    border: 8px solid #fbbf24;
     display: flex;
     align-items: center;
     justify-content: center;
     position: relative;
-    padding: 24px;
-    box-shadow: 0 35px 100px rgba(245, 158, 11, 0.6), 0 0 65px rgba(251, 191, 36, 0.45);
+    padding: 22px;
+    box-shadow: 0 25px 65px rgba(0,0,0,0.85), 0 0 50px rgba(251, 191, 36, 0.5);
   }
   .start-qr-inner-ring {
     position: absolute;
     inset: 14px;
     border: 2.5px solid #fbbf24;
     border-radius: 28px;
-    opacity: 0.45;
+    opacity: 0.65;
     pointer-events: none;
   }
   .start-qr-img {
-    width: 1020px;
-    height: 1020px;
+    width: 890px;
+    height: 890px;
     display: block;
     object-fit: contain;
   }
   .qr-center-disc {
     position: absolute;
-    width: 220px;
-    height: 220px;
+    width: 216px;
+    height: 216px;
     border-radius: 50%;
-    background: #111111;
-    border: 5.5px solid #f59e0b;
-    box-shadow: 0 0 40px rgba(245, 158, 11, 0.8), 0 8px 26px rgba(0,0,0,0.9);
+    background: #0d0e15;
+    border: 5.5px solid #fbbf24;
+    box-shadow: 0 0 35px rgba(251, 191, 36, 0.85), 0 8px 26px rgba(0,0,0,0.9);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -310,39 +322,42 @@ async function renderStartPosters() {
   .qr-center-logo-img { width: 100%; height: 100%; object-fit: cover; }
 
   .qr-scan-instructions {
-    margin-top: 18px;
+    margin-top: 22px;
     display: flex;
     flex-direction: column;
     align-items: center;
   }
   .qr-prompt-primary {
     font-family: 'PlayfairLocal', Georgia, serif;
-    font-size: 24px;
+    font-size: 44px;
     font-weight: 700;
     color: #ffffff;
-    letter-spacing: 0.8px;
+    letter-spacing: 1.2px;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.95);
   }
   .qr-prompt-secondary {
-    font-size: 16.5px;
-    color: #fbbf24;
-    margin-top: 4px;
-    letter-spacing: 1.4px;
-    font-weight: 500;
+    font-size: 30px;
+    color: #fde047;
+    margin-top: 10px;
+    letter-spacing: 2px;
+    font-weight: 700;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.9);
   }
   .direct-url-pill {
     display: inline-flex;
     align-items: center;
-    gap: 12px;
-    background: rgba(32, 24, 12, 0.98);
-    border: 2px solid #f59e0b;
-    padding: 7px 32px;
-    border-radius: 26px;
+    gap: 16px;
+    background: #14131b;
+    border: 3px solid #fbbf24;
+    padding: 13px 56px;
+    border-radius: 38px;
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: 3px;
-    color: #fbbf24;
-    margin-top: 10px;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 4px;
+    color: #fef08a;
+    margin-top: 16px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.7), 0 0 15px rgba(251, 191, 36, 0.25);
   }
 
   /* Section 4: How To Play: 3 Rich Cards */
@@ -357,107 +372,83 @@ async function renderStartPosters() {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 16px;
-    margin-bottom: 14px;
+    gap: 24px;
+    margin-bottom: 18px;
   }
   .how-to-play-title {
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 22px;
-    font-weight: 700;
-    letter-spacing: 5px;
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: 7px;
     color: #ffffff;
     text-transform: uppercase;
+    text-shadow: 0 0 16px rgba(251, 191, 36, 0.6);
   }
   .steps-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 28px;
+    gap: 32px;
     width: 100%;
   }
   .step-card {
-    background: linear-gradient(135deg, rgba(28, 22, 14, 0.96) 0%, rgba(16, 13, 8, 0.98) 100%);
-    border: 2.2px solid rgba(245, 158, 11, 0.6);
-    border-radius: 22px;
-    padding: 22px 24px;
+    background: linear-gradient(180deg, #161722 0%, #0d0e15 100%);
+    border: 3px solid #fbbf24;
+    border-radius: 26px;
+    padding: 30px 28px;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+    box-shadow: 0 14px 36px rgba(0,0,0,0.75);
     position: relative;
   }
   .step-card::before {
     content: '';
     position: absolute;
     inset: 5px;
-    border: 1.2px solid #fbbf24;
+    border: 1.5px solid #fde047;
     opacity: 0.3;
-    border-radius: 16px;
+    border-radius: 20px;
     pointer-events: none;
   }
   .step-badge {
-    width: 54px;
-    height: 54px;
+    width: 86px;
+    height: 86px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
-    border: 2.2px solid #fef08a;
+    background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+    border: 3.5px solid #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 24px;
-    font-weight: 700;
-    color: #ffffff;
-    margin-bottom: 12px;
-    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.45);
+    font-size: 40px;
+    font-weight: 800;
+    color: #000000;
+    margin-bottom: 16px;
+    box-shadow: 0 6px 22px rgba(245, 158, 11, 0.6);
   }
   .step-title {
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    color: #ffffff;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    color: #fde047;
     text-transform: uppercase;
-    margin-bottom: 8px;
+    margin-bottom: 12px;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.9);
   }
   .step-desc {
-    font-size: 15px;
+    font-size: 26px;
     line-height: 1.45;
-    color: #e7e5e4;
-    font-weight: 400;
+    color: #ffffff;
+    font-weight: 500;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.8);
   }
   .step-highlight {
-    color: #fbbf24;
-    font-weight: 700;
+    color: #fef08a;
+    font-weight: 800;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.9);
   }
-
-  /* Section 5: Four Quest Rounds Ribbon Badges */
-  .rounds-ribbon-unit {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 20px;
-    width: 100%;
-    z-index: 10;
-  }
-  .round-pill {
-    padding: 10px 30px;
-    border-radius: 26px;
-    font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 15px;
-    font-weight: 700;
-    letter-spacing: 2.8px;
-    text-transform: uppercase;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    color: #ffffff;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.45);
-  }
-  .round-yellow { background: linear-gradient(135deg, #d97706 0%, #b45309 100%); border: 2px solid #fef08a; }
-  .round-green { background: linear-gradient(135deg, #059669 0%, #047857 100%); border: 2px solid #a7f3d0; }
-  .round-pink { background: linear-gradient(135deg, #db2777 0%, #be185d 100%); border: 2px solid #fbcfe8; }
-  .round-red { background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); border: 2px solid #fecaca; }
 
   /* Section 6: Promotional Footer Unit */
   .promo-footer-unit {
@@ -470,44 +461,63 @@ async function renderStartPosters() {
   .promo-footer-group {
     display: flex;
     align-items: center;
-    gap: 28px;
-    padding: 16px 36px;
-    border-radius: 24px;
-    border: 2.2px solid rgba(245, 158, 11, 0.55);
-    background: rgba(28, 22, 14, 0.98);
-    box-shadow: 0 12px 40px rgba(0,0,0,0.7);
-    width: 96%;
+    justify-content: space-between;
+    gap: 36px;
+    padding: 24px 48px;
+    border-radius: 28px;
+    border: 2.8px solid #fbbf24;
+    background: linear-gradient(180deg, #161722 0%, #0d0e15 100%);
+    box-shadow: 0 14px 40px rgba(0,0,0,0.8);
+    width: 100%;
   }
   .mini-qr-box {
-    width: 148px;
-    height: 148px;
+    width: 176px;
+    height: 176px;
     background: #ffffff;
-    border-radius: 16px;
-    border: 2.5px solid #f59e0b;
+    border-radius: 20px;
+    border: 3.5px solid #fbbf24;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 6px;
     flex-shrink: 0;
-    box-shadow: 0 4px 22px rgba(251, 191, 36, 0.45);
+    box-shadow: 0 4px 22px rgba(251, 191, 36, 0.5);
   }
-  .mini-qr-img { width: 136px; height: 136px; display: block; object-fit: contain; }
-  .promo-text-column { display: flex; flex-direction: column; align-items: flex-start; flex: 1; }
-  .promo-quote-line { font-family: 'PlayfairLocal', Georgia, serif; font-size: 18px; font-style: italic; font-weight: 700; color: #ffffff; letter-spacing: 0.5px; }
-  .promo-sub-note { font-size: 14px; color: #fbbf24; margin: 4px 0 10px 0; font-weight: 500; }
+  .mini-qr-img { width: 162px; height: 162px; display: block; object-fit: contain; }
+  .promo-text-column { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; flex: 1; padding: 0 10px; }
+  .promo-quote-line { 
+    font-family: 'PlayfairLocal', Georgia, serif; 
+    font-size: 32px; 
+    font-style: italic; 
+    font-weight: 700; 
+    color: #ffffff; 
+    letter-spacing: 0.8px; 
+    text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+  }
+  .promo-sub-note { 
+    font-size: 24px; 
+    color: #fde047; 
+    margin: 8px 0 0 0; 
+    font-weight: 600; 
+    letter-spacing: 0.5px;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  }
   .brand-website-tag {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 24px;
-    border-radius: 18px;
-    border: 1.5px solid #f59e0b;
-    background: rgba(18, 14, 10, 0.95);
+    gap: 12px;
+    padding: 16px 36px;
+    border-radius: 26px;
+    border: 2.8px solid #fbbf24;
+    background: #0d0e15;
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 14.5px;
-    font-weight: 700;
-    letter-spacing: 2.5px;
-    color: #fbbf24;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 3px;
+    color: #fde047;
+    flex-shrink: 0;
+    white-space: nowrap;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.7);
   }
 </style>
 </head>
@@ -518,25 +528,21 @@ async function renderStartPosters() {
   <div class="poster-inner-border"></div>
 
   <!-- 4 Corner Flourishes -->
-  <svg class="corner-flourish c-tl" viewBox="0 0 100 100"><path d="M 10 90 Q 10 10 90 10 Q 50 20 20 50 Q 10 70 10 90 Z" fill="#fbbf24"/></svg>
-  <svg class="corner-flourish c-tr" viewBox="0 0 100 100"><path d="M 10 90 Q 10 10 90 10 Q 50 20 20 50 Q 10 70 10 90 Z" fill="#fbbf24"/></svg>
-  <svg class="corner-flourish c-bl" viewBox="0 0 100 100"><path d="M 10 90 Q 10 10 90 10 Q 50 20 20 50 Q 10 70 10 90 Z" fill="#fbbf24"/></svg>
-  <svg class="corner-flourish c-br" viewBox="0 0 100 100"><path d="M 10 90 Q 10 10 90 10 Q 50 20 20 50 Q 10 70 10 90 Z" fill="#fbbf24"/></svg>
+  <svg class="corner-flourish c-tl" viewBox="0 0 100 100"><path d="M 10 90 Q 10 10 90 10 Q 50 20 20 50 Q 10 70 10 90 Z" fill="#fde047"/></svg>
+  <svg class="corner-flourish c-tr" viewBox="0 0 100 100"><path d="M 10 90 Q 10 10 90 10 Q 50 20 20 50 Q 10 70 10 90 Z" fill="#fde047"/></svg>
+  <svg class="corner-flourish c-bl" viewBox="0 0 100 100"><path d="M 10 90 Q 10 10 90 10 Q 50 20 20 50 Q 10 70 10 90 Z" fill="#fde047"/></svg>
+  <svg class="corner-flourish c-br" viewBox="0 0 100 100"><path d="M 10 90 Q 10 10 90 10 Q 50 20 20 50 Q 10 70 10 90 Z" fill="#fde047"/></svg>
 
   <!-- Section 1: The Imperial Heraldic Brand Crest -->
   <div class="brand-crest-unit">
-    <div class="crest-wings-row">
-      <div class="crest-wing-line"></div>
+    <div class="brand-lockup-horizontal">
       <div class="crest-logo-disc">
         <img src="data:image/png;base64,${logoBase64}" class="crest-logo-img" alt="Healing Milestones Logo" />
       </div>
-      <div class="crest-wing-line right"></div>
-    </div>
-    <div class="crest-title">HEALING MILESTONES</div>
-    <div class="crest-subline">
-      <span class="diamond">❖</span>
-      <span>Celebrate Love • Track Your Health</span>
-      <span class="diamond">❖</span>
+      <div class="brand-text-column">
+        <div class="crest-title">HEALING MILESTONES</div>
+        <div class="crest-subline">Celebrate Love • Track Your Health</div>
+      </div>
     </div>
 
     <div class="header-couple-divider">
@@ -549,7 +555,7 @@ async function renderStartPosters() {
   <!-- Section 2: Couple Hero Section -->
   <div class="couple-hero-unit">
     <div class="celebrating-tag">Celebrating The Wedding Of</div>
-    <div class="couple-names-calligraphy">Ankita &amp; Harshit</div>
+    <div class="couple-names-calligraphy"><span class="cap-a">A</span>nkita &amp; Harshit</div>
     
     <div class="quest-main-badge">
       <span>✦</span>
@@ -559,7 +565,7 @@ async function renderStartPosters() {
     <div class="quest-sub-tagline">An Interactive Wedding Scavenger Hunt</div>
   </div>
 
-  <!-- Section 3: Massive Central Start QR Section (1080 x 1080 px) -->
+  <!-- Section 3: Central Start QR Section -->
   <div class="qr-centerpiece-unit">
     <div class="scan-call-cartouche">
       <div class="scan-call-cartouche-inner"></div>
@@ -590,9 +596,9 @@ async function renderStartPosters() {
   <!-- Section 4: How To Play: 3 Rich Cards -->
   <div class="how-to-play-unit">
     <div class="how-to-play-header">
-      <div class="gold-divider-line" style="width: 140px; height: 1.5px; background: linear-gradient(90deg, transparent, #f59e0b);"></div>
+      <div class="gold-divider-line" style="width: 160px; height: 2px; background: linear-gradient(90deg, transparent, #fbbf24);"></div>
       <div class="how-to-play-title">❖ How To Play The Quest ❖</div>
-      <div class="gold-divider-line" style="width: 140px; height: 1.5px; background: linear-gradient(90deg, #f59e0b, transparent);"></div>
+      <div class="gold-divider-line" style="width: 160px; height: 2px; background: linear-gradient(90deg, #fbbf24, transparent);"></div>
     </div>
 
     <div class="steps-grid">
@@ -622,14 +628,6 @@ async function renderStartPosters() {
     </div>
   </div>
 
-  <!-- Section 5: Four Quest Rounds Ribbon Badges -->
-  <div class="rounds-ribbon-unit">
-    <div class="round-pill round-yellow"><span>✦</span><span>Yellow Round</span></div>
-    <div class="round-pill round-green"><span>✦</span><span>Green Round</span></div>
-    <div class="round-pill round-pink"><span>✦</span><span>Pink Round</span></div>
-    <div class="round-pill round-red"><span>✦</span><span>Red Round</span></div>
-  </div>
-
   <!-- Section 6: Promotional Footer Unit -->
   <div class="promo-footer-unit">
     <div class="promo-footer-group">
@@ -639,11 +637,11 @@ async function renderStartPosters() {
       <div class="promo-text-column">
         <div class="promo-quote-line">"Celebrate Love • Cherish Life's Milestones"</div>
         <div class="promo-sub-note">Scan mini QR to explore personalized health, habits &amp; life milestone journeys</div>
-        <div class="brand-website-tag">
-          <span style="color: #fbbf24;">✦</span>
-          <span>healingmilestones.in</span>
-          <span style="color: #fbbf24;">✦</span>
-        </div>
+      </div>
+      <div class="brand-website-tag">
+        <span style="color: #fde047;">✦</span>
+        <span>healingmilestones.in</span>
+        <span style="color: #fde047;">✦</span>
       </div>
     </div>
   </div>
@@ -682,7 +680,7 @@ async function renderStartPosters() {
   .poster-outer-border {
     position: absolute;
     inset: 32px;
-    border: 5.5px solid #b45309;
+    border: 5.5px solid #92400e;
     border-radius: 28px;
     pointer-events: none;
     box-shadow: inset 0 0 25px rgba(217, 119, 6, 0.22), 0 0 20px rgba(217, 119, 6, 0.2);
@@ -690,9 +688,9 @@ async function renderStartPosters() {
   .poster-inner-border {
     position: absolute;
     inset: 50px;
-    border: 2px solid #d97706;
+    border: 2px solid #b45309;
     border-radius: 20px;
-    opacity: 0.45;
+    opacity: 0.55;
     pointer-events: none;
   }
 
@@ -700,7 +698,7 @@ async function renderStartPosters() {
     position: absolute;
     width: 90px;
     height: 90px;
-    opacity: 0.9;
+    opacity: 0.95;
     pointer-events: none;
     z-index: 5;
   }
@@ -717,24 +715,15 @@ async function renderStartPosters() {
     width: 100%;
     z-index: 10;
   }
-  .crest-wings-row {
+  .brand-lockup-horizontal {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 30px;
-    width: 100%;
-  }
-  .crest-wing-line {
-    width: 320px;
-    height: 2px;
-    background: linear-gradient(90deg, transparent, #b45309 60%, #d97706 100%);
-  }
-  .crest-wing-line.right {
-    background: linear-gradient(90deg, #d97706 0%, #b45309 40%, transparent 100%);
+    gap: 36px;
   }
   .crest-logo-disc {
-    width: 110px;
-    height: 110px;
+    width: 140px;
+    height: 140px;
     border-radius: 50%;
     background: #111111;
     border: 4.5px solid #b45309;
@@ -756,37 +745,42 @@ async function renderStartPosters() {
     pointer-events: none;
   }
   .crest-logo-img { width: 100%; height: 100%; object-fit: cover; }
+  .brand-text-column {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    text-align: left;
+  }
   .crest-title {
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 36px;
-    font-weight: 700;
-    letter-spacing: 9px;
-    color: #1c1917;
-    margin-top: 14px;
-    text-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    font-size: 52px;
+    font-weight: 800;
+    letter-spacing: 8px;
+    color: #0c0a09;
+    line-height: 1.15;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.12);
   }
   .crest-subline {
-    display: inline-flex;
-    align-items: center;
-    gap: 14px;
     font-family: 'PlayfairLocal', Georgia, serif;
-    font-size: 19px;
+    font-size: 28px;
     font-style: italic;
     letter-spacing: 2.5px;
-    color: #b45309;
-    margin-top: 5px;
+    color: #92400e;
+    font-weight: 700;
+    margin-top: 8px;
+    line-height: 1.15;
   }
-  .crest-subline span.diamond { font-size: 14px; font-style: normal; }
 
   .header-couple-divider {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 60%;
-    margin-top: 18px;
+    width: 65%;
+    margin-top: 22px;
   }
-  .h-line { flex: 1; height: 1.5px; background: linear-gradient(90deg, transparent, #b45309, transparent); }
-  .h-diamond { margin: 0 16px; font-size: 16px; color: #b45309; }
+  .h-line { flex: 1; height: 2px; background: linear-gradient(90deg, transparent, #b45309, transparent); }
+  .h-diamond { margin: 0 20px; font-size: 22px; color: #92400e; }
 
   /* Section 2: Couple Hero Section */
   .couple-hero-unit {
@@ -798,50 +792,50 @@ async function renderStartPosters() {
   }
   .celebrating-tag {
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: 7px;
-    color: #b45309;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 9px;
+    color: #92400e;
     text-transform: uppercase;
-    margin-bottom: 24px;
+    margin-bottom: 14px;
   }
   .couple-names-calligraphy {
     font-family: 'GreatVibesLocal', cursive;
-    font-size: 165px;
+    font-size: 255px;
     line-height: 1.05;
-    color: #1c1917;
-    margin: 0 0 8px 0;
-    text-shadow: 0 2px 14px rgba(0,0,0,0.15);
+    color: #0c0a09;
+    margin: 0 0 12px 0;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.18);
   }
   .quest-main-badge {
     display: inline-flex;
     align-items: center;
-    gap: 18px;
-    background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
-    border: 2.8px solid #fef08a;
-    padding: 12px 52px;
-    border-radius: 36px;
-    box-shadow: 0 12px 35px rgba(217, 119, 6, 0.4);
+    gap: 22px;
+    background: linear-gradient(135deg, #d97706 0%, #92400e 100%);
+    border: 3.5px solid #fef08a;
+    padding: 18px 76px;
+    border-radius: 44px;
+    box-shadow: 0 12px 35px rgba(217, 119, 6, 0.45);
   }
   .quest-main-badge span {
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 26px;
-    font-weight: 700;
-    letter-spacing: 6px;
+    font-size: 38px;
+    font-weight: 800;
+    letter-spacing: 8px;
     color: #ffffff;
     text-transform: uppercase;
   }
   .quest-sub-tagline {
     font-family: 'PlayfairLocal', Georgia, serif;
     font-style: italic;
-    font-size: 20px;
+    font-size: 32px;
     color: #78350f;
-    letter-spacing: 1.2px;
-    margin-top: 10px;
+    letter-spacing: 1.8px;
+    margin-top: 14px;
     font-weight: 700;
   }
 
-  /* Section 3: Massive Central Start QR Section (1080 x 1080 px) */
+  /* Section 3: Central Start QR Section */
   .qr-centerpiece-unit {
     display: flex;
     flex-direction: column;
@@ -852,44 +846,44 @@ async function renderStartPosters() {
   .scan-call-cartouche {
     display: inline-flex;
     align-items: center;
-    gap: 14px;
-    padding: 12px 48px;
-    background: #1c1917;
-    border: 2.5px solid #b45309;
-    border-radius: 32px;
-    box-shadow: 0 10px 30px rgba(217, 119, 6, 0.3);
-    margin-bottom: 16px;
+    gap: 18px;
+    padding: 18px 72px;
+    background: #0c0a09;
+    border: 3px solid #b45309;
+    border-radius: 40px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    margin-bottom: 22px;
     position: relative;
   }
   .scan-call-cartouche-inner {
     position: absolute;
     inset: 4px;
-    border: 1.2px solid #d97706;
-    border-radius: 26px;
+    border: 1.4px solid #d97706;
+    border-radius: 34px;
     opacity: 0.45;
     pointer-events: none;
   }
   .scan-call-text {
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 21px;
-    font-weight: 700;
-    letter-spacing: 4.5px;
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: 5.5px;
     color: #ffffff;
     text-transform: uppercase;
   }
 
   .start-qr-pad {
-    width: 1080px;
-    height: 1080px;
+    width: 960px;
+    height: 960px;
     background: #ffffff;
     border-radius: 40px;
-    border: 6.5px solid #b45309;
+    border: 8px solid #b45309;
     display: flex;
     align-items: center;
     justify-content: center;
     position: relative;
-    padding: 24px;
-    box-shadow: 0 30px 85px rgba(217, 119, 6, 0.35), 0 0 45px rgba(217, 119, 6, 0.22);
+    padding: 22px;
+    box-shadow: 0 25px 65px rgba(217, 119, 6, 0.28), 0 0 45px rgba(217, 119, 6, 0.2);
   }
   .start-qr-inner-ring {
     position: absolute;
@@ -900,15 +894,15 @@ async function renderStartPosters() {
     pointer-events: none;
   }
   .start-qr-img {
-    width: 1020px;
-    height: 1020px;
+    width: 890px;
+    height: 890px;
     display: block;
     object-fit: contain;
   }
   .qr-center-disc {
     position: absolute;
-    width: 220px;
-    height: 220px;
+    width: 216px;
+    height: 216px;
     border-radius: 50%;
     background: #111111;
     border: 5.5px solid #b45309;
@@ -922,39 +916,40 @@ async function renderStartPosters() {
   .qr-center-logo-img { width: 100%; height: 100%; object-fit: cover; }
 
   .qr-scan-instructions {
-    margin-top: 18px;
+    margin-top: 22px;
     display: flex;
     flex-direction: column;
     align-items: center;
   }
   .qr-prompt-primary {
     font-family: 'PlayfairLocal', Georgia, serif;
-    font-size: 24px;
-    font-weight: 700;
-    color: #1c1917;
-    letter-spacing: 0.8px;
+    font-size: 44px;
+    font-weight: 800;
+    color: #0c0a09;
+    letter-spacing: 1.2px;
   }
   .qr-prompt-secondary {
-    font-size: 16.5px;
-    color: #b45309;
-    margin-top: 4px;
-    letter-spacing: 1.4px;
-    font-weight: 700;
+    font-size: 30px;
+    color: #92400e;
+    margin-top: 10px;
+    letter-spacing: 2px;
+    font-weight: 800;
   }
   .direct-url-pill {
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 16px;
     background: #ffffff;
-    border: 2px solid #b45309;
-    padding: 7px 32px;
-    border-radius: 26px;
+    border: 3px solid #92400e;
+    padding: 13px 56px;
+    border-radius: 38px;
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: 3px;
-    color: #b45309;
-    margin-top: 10px;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 4px;
+    color: #92400e;
+    margin-top: 16px;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.08);
   }
 
   /* Section 4: How To Play: 3 Elegant Cards */
@@ -969,107 +964,79 @@ async function renderStartPosters() {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 16px;
-    margin-bottom: 14px;
+    gap: 24px;
+    margin-bottom: 18px;
   }
   .how-to-play-title {
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 22px;
-    font-weight: 700;
-    letter-spacing: 5px;
-    color: #1c1917;
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: 7px;
+    color: #0c0a09;
     text-transform: uppercase;
   }
   .steps-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 28px;
+    gap: 32px;
     width: 100%;
   }
   .step-card {
     background: #ffffff;
-    border: 2.2px solid rgba(180, 83, 9, 0.45);
-    border-radius: 22px;
-    padding: 22px 24px;
+    border: 3px solid #b45309;
+    border-radius: 26px;
+    padding: 30px 28px;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
-    box-shadow: 0 10px 28px rgba(217, 119, 6, 0.1);
+    box-shadow: 0 12px 32px rgba(217, 119, 6, 0.18);
     position: relative;
   }
   .step-card::before {
     content: '';
     position: absolute;
     inset: 5px;
-    border: 1.2px solid #d97706;
-    opacity: 0.3;
-    border-radius: 16px;
+    border: 1.5px solid #d97706;
+    opacity: 0.35;
+    border-radius: 20px;
     pointer-events: none;
   }
   .step-badge {
-    width: 54px;
-    height: 54px;
+    width: 86px;
+    height: 86px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
-    border: 2.2px solid #fef08a;
+    background: linear-gradient(135deg, #d97706 0%, #92400e 100%);
+    border: 3.5px solid #fef08a;
     display: flex;
     align-items: center;
     justify-content: center;
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 24px;
-    font-weight: 700;
+    font-size: 40px;
+    font-weight: 800;
     color: #ffffff;
-    margin-bottom: 12px;
-    box-shadow: 0 4px 14px rgba(217, 119, 6, 0.4);
+    margin-bottom: 16px;
+    box-shadow: 0 6px 20px rgba(217, 119, 6, 0.45);
   }
   .step-title {
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    color: #1c1917;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    color: #92400e;
     text-transform: uppercase;
-    margin-bottom: 8px;
+    margin-bottom: 12px;
   }
   .step-desc {
-    font-size: 15px;
+    font-size: 26px;
     line-height: 1.45;
-    color: #44403c;
-    font-weight: 500;
+    color: #0c0a09;
+    font-weight: 600;
   }
   .step-highlight {
     color: #b45309;
-    font-weight: 700;
+    font-weight: 800;
   }
-
-  /* Section 5: Four Quest Rounds Ribbon Badges */
-  .rounds-ribbon-unit {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 20px;
-    width: 100%;
-    z-index: 10;
-  }
-  .round-pill {
-    padding: 10px 30px;
-    border-radius: 26px;
-    font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 15px;
-    font-weight: 700;
-    letter-spacing: 2.8px;
-    text-transform: uppercase;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    color: #ffffff;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.18);
-  }
-  .round-yellow { background: linear-gradient(135deg, #d97706 0%, #b45309 100%); border: 2px solid #fef08a; }
-  .round-green { background: linear-gradient(135deg, #059669 0%, #047857 100%); border: 2px solid #a7f3d0; }
-  .round-pink { background: linear-gradient(135deg, #db2777 0%, #be185d 100%); border: 2px solid #fbcfe8; }
-  .round-red { background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); border: 2px solid #fecaca; }
 
   /* Section 6: Promotional Footer Unit */
   .promo-footer-unit {
@@ -1082,20 +1049,21 @@ async function renderStartPosters() {
   .promo-footer-group {
     display: flex;
     align-items: center;
-    gap: 28px;
-    padding: 16px 36px;
-    border-radius: 24px;
-    border: 2.2px solid rgba(180, 83, 9, 0.45);
+    justify-content: space-between;
+    gap: 36px;
+    padding: 22px 48px;
+    border-radius: 28px;
+    border: 2.5px solid rgba(180, 83, 9, 0.55);
     background: #ffffff;
-    box-shadow: 0 12px 35px rgba(217, 119, 6, 0.15);
-    width: 96%;
+    box-shadow: 0 12px 35px rgba(217, 119, 6, 0.18);
+    width: 100%;
   }
   .mini-qr-box {
-    width: 148px;
-    height: 148px;
+    width: 176px;
+    height: 176px;
     background: #ffffff;
-    border-radius: 16px;
-    border: 2.5px solid #b45309;
+    border-radius: 20px;
+    border: 3px solid #b45309;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1103,23 +1071,38 @@ async function renderStartPosters() {
     flex-shrink: 0;
     box-shadow: 0 4px 18px rgba(217, 119, 6, 0.25);
   }
-  .mini-qr-img { width: 136px; height: 136px; display: block; object-fit: contain; }
-  .promo-text-column { display: flex; flex-direction: column; align-items: flex-start; flex: 1; }
-  .promo-quote-line { font-family: 'PlayfairLocal', Georgia, serif; font-size: 18px; font-style: italic; font-weight: 700; color: #1c1917; letter-spacing: 0.5px; }
-  .promo-sub-note { font-size: 14px; color: #b45309; margin: 4px 0 10px 0; font-weight: 600; }
+  .mini-qr-img { width: 162px; height: 162px; display: block; object-fit: contain; }
+  .promo-text-column { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; flex: 1; padding: 0 10px; }
+  .promo-quote-line { 
+    font-family: 'PlayfairLocal', Georgia, serif; 
+    font-size: 32px; 
+    font-style: italic; 
+    font-weight: 800; 
+    color: #0c0a09; 
+    letter-spacing: 0.8px; 
+  }
+  .promo-sub-note { 
+    font-size: 24px; 
+    color: #78350f; 
+    margin: 8px 0 0 0; 
+    font-weight: 700; 
+    letter-spacing: 0.5px;
+  }
   .brand-website-tag {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 24px;
-    border-radius: 18px;
-    border: 1.5px solid #b45309;
+    gap: 12px;
+    padding: 16px 36px;
+    border-radius: 26px;
+    border: 2.5px solid #92400e;
     background: #ffffff;
     font-family: 'CinzelLocal', Georgia, serif;
-    font-size: 14.5px;
-    font-weight: 700;
-    letter-spacing: 2.5px;
-    color: #b45309;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 3px;
+    color: #92400e;
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 </style>
 </head>
@@ -1137,18 +1120,14 @@ async function renderStartPosters() {
 
   <!-- Section 1: The Imperial Heraldic Brand Crest -->
   <div class="brand-crest-unit">
-    <div class="crest-wings-row">
-      <div class="crest-wing-line"></div>
+    <div class="brand-lockup-horizontal">
       <div class="crest-logo-disc">
         <img src="data:image/png;base64,${logoBase64}" class="crest-logo-img" alt="Healing Milestones Logo" />
       </div>
-      <div class="crest-wing-line right"></div>
-    </div>
-    <div class="crest-title">HEALING MILESTONES</div>
-    <div class="crest-subline">
-      <span class="diamond">❖</span>
-      <span>Celebrate Love • Track Your Health</span>
-      <span class="diamond">❖</span>
+      <div class="brand-text-column">
+        <div class="crest-title">HEALING MILESTONES</div>
+        <div class="crest-subline">Celebrate Love • Track Your Health</div>
+      </div>
     </div>
 
     <div class="header-couple-divider">
@@ -1161,7 +1140,7 @@ async function renderStartPosters() {
   <!-- Section 2: Couple Hero Section -->
   <div class="couple-hero-unit">
     <div class="celebrating-tag">Celebrating The Wedding Of</div>
-    <div class="couple-names-calligraphy">Ankita &amp; Harshit</div>
+    <div class="couple-names-calligraphy"><span class="cap-a">A</span>nkita &amp; Harshit</div>
     
     <div class="quest-main-badge">
       <span>✦</span>
@@ -1171,7 +1150,7 @@ async function renderStartPosters() {
     <div class="quest-sub-tagline">An Interactive Wedding Scavenger Hunt</div>
   </div>
 
-  <!-- Section 3: Massive Central Start QR Section (1080 x 1080 px) -->
+  <!-- Section 3: Central Start QR Section -->
   <div class="qr-centerpiece-unit">
     <div class="scan-call-cartouche">
       <div class="scan-call-cartouche-inner"></div>
@@ -1202,9 +1181,9 @@ async function renderStartPosters() {
   <!-- Section 4: How To Play: 3 Elegant Cards -->
   <div class="how-to-play-unit">
     <div class="how-to-play-header">
-      <div class="gold-divider-line" style="width: 140px; height: 1.5px; background: linear-gradient(90deg, transparent, #b45309);"></div>
+      <div class="gold-divider-line" style="width: 160px; height: 2px; background: linear-gradient(90deg, transparent, #b45309);"></div>
       <div class="how-to-play-title">❖ How To Play The Quest ❖</div>
-      <div class="gold-divider-line" style="width: 140px; height: 1.5px; background: linear-gradient(90deg, #b45309, transparent);"></div>
+      <div class="gold-divider-line" style="width: 160px; height: 2px; background: linear-gradient(90deg, #b45309, transparent);"></div>
     </div>
 
     <div class="steps-grid">
@@ -1234,14 +1213,6 @@ async function renderStartPosters() {
     </div>
   </div>
 
-  <!-- Section 5: Four Quest Rounds Ribbon Badges -->
-  <div class="rounds-ribbon-unit">
-    <div class="round-pill round-yellow"><span>✦</span><span>Yellow Round</span></div>
-    <div class="round-pill round-green"><span>✦</span><span>Green Round</span></div>
-    <div class="round-pill round-pink"><span>✦</span><span>Pink Round</span></div>
-    <div class="round-pill round-red"><span>✦</span><span>Red Round</span></div>
-  </div>
-
   <!-- Section 6: Promotional Footer Unit -->
   <div class="promo-footer-unit">
     <div class="promo-footer-group">
@@ -1251,11 +1222,11 @@ async function renderStartPosters() {
       <div class="promo-text-column">
         <div class="promo-quote-line">"Celebrate Love • Cherish Life's Milestones"</div>
         <div class="promo-sub-note">Scan mini QR to explore personalized health, habits &amp; life milestone journeys</div>
-        <div class="brand-website-tag">
-          <span style="color: #b45309;">✦</span>
-          <span>healingmilestones.in</span>
-          <span style="color: #b45309;">✦</span>
-        </div>
+      </div>
+      <div class="brand-website-tag">
+        <span style="color: #92400e;">✦</span>
+        <span>healingmilestones.in</span>
+        <span style="color: #92400e;">✦</span>
       </div>
     </div>
   </div>

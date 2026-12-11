@@ -12,13 +12,16 @@ export default function Footer() {
           <p className="footer-tagline">Nurturing hope and positivity, one milestone at a time.</p>
         </div>
         <div className="footer-links">
+          <Link href="/awareness">Emergency Care</Link>
+          <Link href="/tag">Vehicle QR Tags</Link>
+          <Link href="/awareness/cpr-coach">CPR Coach</Link>
           <Link href="/privacy">Privacy Policy</Link>
           <Link href="/terms">Terms of Service</Link>
           <a href="mailto:support@healingmilestones.in">Contact Us</a>
         </div>
       </div>
       <div className="footer-bottom">
-        &copy; {new Date().getFullYear()} Healing Milestones. All rights reserved.
+        &copy; {new Date().getFullYear()} Healing Milestones • Operated by GenesisApps. All rights reserved.
       </div>
     </footer>
   );

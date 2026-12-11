@@ -78,10 +78,24 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return unsubscribe;
   }, []); // Only run once on mount
 
-  // Watch for route changes to enforce onboarding
+  // Watch for route changes to enforce onboarding on main app features (allow /tag* direct login)
   useEffect(() => {
-    if (!loading && user && needsOnboarding) {
-      if (pathname && !pathname.startsWith('/onboarding') && (pathname.startsWith('/connect') || pathname.startsWith('/snapshot'))) {
+    if (!loading && user && needsOnboarding && pathname) {
+      const protectedAppPrefixes = [
+        '/connect',
+        '/snapshot',
+        '/journey',
+        '/story',
+        '/share',
+        '/sync',
+        '/user',
+        '/web',
+      ];
+      if (
+        !pathname.startsWith('/onboarding') &&
+        !pathname.startsWith('/tag') &&
+        protectedAppPrefixes.some((prefix) => pathname.startsWith(prefix))
+      ) {
         router.push('/onboarding');
       }
     }

@@ -22,7 +22,7 @@ export default function PrivacyPolicy() {
           
           <div className="legal-body">
             <h2>1. Introduction</h2>
-            <p>Welcome to Healing Milestones. Your privacy is critically important to us. This Privacy Policy explains how we collect, use, and protect your personal information when you use our mobile application, website, and related services.</p>
+            <p>Welcome to Healing Milestones, operated by <strong>GenesisApps</strong>. Your privacy is critically important to us. This Privacy Policy explains how we collect, use, and protect your personal information when you use our mobile application, website, and related services.</p>
             
             <h2>2. Information We Collect</h2>
             <p>We may collect personal information that you voluntarily provide to us when you register on the App, express an interest in obtaining information about us or our products and services, or otherwise when you contact us.</p>

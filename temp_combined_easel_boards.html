@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  @page { size: 24in 36in; margin: 0; }
+  html, body { width: 24in; margin: 0; padding: 0; background: #050403; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pdf-page { width: 24in; height: 36in; page-break-after: always; break-after: page; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .pdf-page:last-child { page-break-after: auto; break-after: auto; }
+  .pdf-page img { width: 100%; height: 100%; object-fit: contain; display: block; }
+</style>
+</head>
+<body>
+  <div class="pdf-page"><img src="file://public/qr_codes_for_print/EASEL_BOARD_1_THE_MISSION_AND_QR.png" alt="Board 1" /></div>
+  <div class="pdf-page"><img src="file://public/qr_codes_for_print/EASEL_BOARD_2_ECOSYSTEM_SHOWCASE.png" alt="Board 2" /></div>
+</body>
+</html>

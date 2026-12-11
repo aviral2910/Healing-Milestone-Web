@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { MonitorSmartphone, ExternalLink, Users } from "lucide-react";
+import { Download, MonitorSmartphone, ExternalLink, Users } from "lucide-react";
 import StoryCard from "@/components/StoryCard";
 import StoriesCarousel from "@/components/StoriesCarousel";
 import AuthAwareLogo from '@/components/AuthAwareLogo';
+import NavbarActions from '@/components/NavbarActions';
 
 
 async function getFeaturedStories() {
@@ -29,7 +30,7 @@ async function getFeaturedStories() {
   }
 }
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export default async function Home() {
   const featuredStories = await getFeaturedStories();
@@ -39,16 +40,7 @@ export default async function Home() {
       {/* 1. Header / Navbar */}
       <header className="banner">
         <AuthAwareLogo showConnect={false} />
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <Link href="/connect" className="nav-btn">
-            <Users size={16} />
-            HM Connect
-          </Link>
-          <Link href="/web" className="nav-btn">
-            <MonitorSmartphone size={16} />
-            Web Sync
-          </Link>
-        </div>
+        <NavbarActions />
       </header>
 
       {/* 2. Hero Section */}
@@ -65,18 +57,18 @@ export default async function Home() {
           </p>
           
           <div className="app-buttons">
-            <button className="nav-btn disabled" disabled>
+            <Link href="/download" className="nav-btn nav-btn-gold hero-store-btn">
+              <div className="btn-icon"><Download size={20} /></div>
+              <div className="btn-text">
+                <span className="small">Play Store Soon &bull; Early Access</span>
+                <span className="large">Download Android</span>
+              </div>
+            </Link>
+            <button className="nav-btn disabled hero-store-btn" disabled>
               <div className="btn-icon">🍏</div>
               <div className="btn-text">
                 <span className="small">Coming Soon</span>
                 <span className="large">App Store</span>
-              </div>
-            </button>
-            <button className="nav-btn disabled" disabled>
-              <div className="btn-icon">🤖</div>
-              <div className="btn-text">
-                <span className="small">Coming Soon</span>
-                <span className="large">Google Play</span>
               </div>
             </button>
           </div>
@@ -129,6 +121,21 @@ export default async function Home() {
           <div style={{ marginTop: '2.5rem' }}>
             <Link href="/connect" className="download-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
               Open HM Connect <ExternalLink size={18} />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Vehicle Safety QR Tags Section */}
+      <section className="share-journey-section" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+        <div style={{ maxWidth: '800px', margin: '0 auto', textAlign: 'center' }}>
+          <h2 className="section-title">Vehicle Safety <span className="text-gold">QR Tags</span></h2>
+          <p className="section-subtitle">
+            Put a smart QR tag on your car or bike windshield. Anyone can alert you for blocking, lights left on, towing, or emergencies—with optional Privacy Shield to keep your phone &amp; WhatsApp number hidden.
+          </p>
+          <div style={{ marginTop: '2.5rem' }}>
+            <Link href="/tag" className="download-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
+              Get Vehicle QR Tag <ExternalLink size={18} />
             </Link>
           </div>
         </div>
@@ -198,6 +205,8 @@ export default async function Home() {
             <p className="footer-tagline">Nurturing hope and positivity, one milestone at a time.</p>
           </div>
           <div className="footer-links">
+            <Link href="/awareness" style={{ color: 'var(--primary)', fontWeight: 'bold' }}>Emergency Care</Link>
+            <Link href="/tag" style={{ color: 'var(--primary)', fontWeight: 'bold' }}>Vehicle QR Tags</Link>
             <Link href="/connect" style={{ color: 'var(--primary)', fontWeight: 'bold' }}>HM Connect</Link>
             <Link href="/web" style={{ color: 'var(--primary)', fontWeight: 'bold' }}>Web Sync</Link>
             <Link href="/privacy">Privacy Policy</Link>
@@ -206,7 +215,7 @@ export default async function Home() {
           </div>
         </div>
         <div className="footer-bottom">
-          &copy; {new Date().getFullYear()} Healing Milestones. All rights reserved.
+          &copy; {new Date().getFullYear()} Healing Milestones &bull; Operated by GenesisApps. All rights reserved.
         </div>
       </footer>
     </div>

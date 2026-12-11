@@ -1,0 +1,3978 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import QRCode from "react-qr-code";
+import { renderStickerCardDataUrl } from "@/lib/stickerRenderer";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bell,
+  Camera,
+  Car,
+  CheckCircle2,
+  CreditCard,
+  Download,
+  ExternalLink,
+  Loader2,
+  LogIn,
+  Moon,
+  Package,
+  Pencil,
+  Phone,
+  Plus,
+  QrCode,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Truck,
+  Unlink,
+  X,
+} from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { AwarenessShell } from "@/components/awareness/AwarenessShell";
+
+const API_BASE = "https://healing-milestones-api.onrender.com/api/tags-qr";
+const VEHICLE_NUMBER_RE =
+  /^([A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{4}|[0-9]{2}BH[0-9]{4}[A-Z]{1,2})$/;
+
+function normalizeVehicleNumber(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+interface TagAlertItem {
+  id: string;
+  reason: string;
+  reasonLabel: string;
+  message?: string | null;
+  createdAt?: string | null;
+}
+
+interface PrivacyPlanState {
+  planType: string;
+  isActive: boolean;
+  planStartedAt?: string | null;
+  planExpiresAt?: string | null;
+  planCallsRemaining: number;
+  bonusCallsRemaining: number;
+  totalCallsRemaining: number;
+  baseQrSlots?: number;
+  bonusQrSlots?: number;
+  maxQrSlots?: number;
+  usedQrSlots?: number;
+  billingEnforced: boolean;
+  orders: Array<{
+    id: string;
+    orderKind: string;
+    label: string;
+    category: string;
+    totalPaise: number;
+    shippingPaise: number;
+    fulfillmentStatus: string;
+    tagCode?: string | null;
+    stickerTemplate?: string | null;
+    courierName?: string | null;
+    etaDays?: string | null;
+    awbTracking?: string | null;
+    createdAt?: string | null;
+  }>;
+}
+
+interface OwnerTag {
+  tagCode: string;
+  vehicleNumber?: string | null;
+  vehicleLabel: string;
+  isAssigned?: boolean;
+  isActive: boolean;
+  dndActive?: boolean;
+  dndUntil?: string | null;
+  showPhone: boolean;
+  showIce: boolean;
+  iceBloodGroup?: string | null;
+  iceContactName?: string | null;
+  iceContactPhone?: string | null;
+  whatsappNumber?: string | null;
+  alerts: TagAlertItem[];
+}
+
+export default function MyVehicleTagsPage() {
+  const { user, loading: authLoading, loginWithGoogle } = useAuth();
+  const [tags, setTags] = useState<OwnerTag[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Per-vehicle DND Mode state
+  const [dndModalVehicle, setDndModalVehicle] = useState<{
+    vehicleNumber?: string | null;
+    tagCode: string;
+    label: string;
+  } | null>(null);
+  const [dndMinutes, setDndMinutes] = useState<number>(30);
+  const [savingDnd, setSavingDnd] = useState(false);
+
+  const DND_OPTIONS = [
+    { minutes: 10, label: "10 min" },
+    { minutes: 20, label: "20 min" },
+    { minutes: 30, label: "30 min" },
+    { minutes: 40, label: "40 min" },
+    { minutes: 50, label: "50 min" },
+    { minutes: 60, label: "1 hr" },
+    { minutes: 120, label: "2 hrs" },
+    { minutes: 180, label: "3 hrs" },
+    { minutes: 360, label: "6 hrs" },
+  ] as const;
+
+  const formatDndUntil = (iso?: string | null) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  };
+
+  const handleSetVehicleDnd = async (
+    target: { vehicleNumber?: string | null; tagCode: string },
+    durationMinutes: number
+  ) => {
+    if (!user || savingDnd) return;
+    setSavingDnd(true);
+    setError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_BASE}/vehicle-dnd`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          vehicleNumber: target.vehicleNumber || undefined,
+          tagCode: target.tagCode,
+          durationMinutes,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.detail || "Could not update DND Mode.");
+        return;
+      }
+      const nextActive = Boolean(data.dndActive);
+      const nextUntil = (data.dndUntil as string | null) ?? null;
+      const normVeh = target.vehicleNumber
+        ? normalizeVehicleNumber(target.vehicleNumber)
+        : null;
+      setTags((prev) =>
+        prev.map((t) => {
+          const sameVeh =
+            normVeh && t.vehicleNumber
+              ? normalizeVehicleNumber(t.vehicleNumber) === normVeh
+              : t.tagCode === target.tagCode;
+          return sameVeh
+            ? { ...t, dndActive: nextActive, dndUntil: nextUntil }
+            : t;
+        })
+      );
+      setDndModalVehicle(null);
+    } catch {
+      setError("Network error while updating DND Mode.");
+    } finally {
+      setSavingDnd(false);
+    }
+  };
+
+  // 3-Step Create Wizard state
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+  const [creating, setCreating] = useState(false);
+  const [newVehicleNumber, setNewVehicleNumber] = useState("");
+  const [newLabel, setNewLabel] = useState("");
+  const [newWhatsapp, setNewWhatsapp] = useState("");
+  const [newPrivacyMode, setNewPrivacyMode] = useState(false);
+  const [newShowIce, setNewShowIce] = useState(false);
+  const [newIceBlood, setNewIceBlood] = useState("");
+  const [newIceName, setNewIceName] = useState("");
+  const [newIcePhone, setNewIcePhone] = useState("");
+
+  // Edit Modal state
+  const [editingTag, setEditingTag] = useState<OwnerTag | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editVehicleNumber, setEditVehicleNumber] = useState("");
+  const [editLabel, setEditLabel] = useState("");
+  const [editWhatsapp, setEditWhatsapp] = useState("");
+  const [editPrivacyMode, setEditPrivacyMode] = useState(true);
+  const [editShowIce, setEditShowIce] = useState(false);
+  const [editIceBlood, setEditIceBlood] = useState("");
+  const [editIceName, setEditIceName] = useState("");
+  const [editIcePhone, setEditIcePhone] = useState("");
+
+  // Release / Unlink & Delete Unassigned Confirmation Modal states
+  const [confirmReleaseTag, setConfirmReleaseTag] = useState<OwnerTag | null>(
+    null
+  );
+  const [releasingTag, setReleasingTag] = useState(false);
+  const [confirmDeleteTag, setConfirmDeleteTag] = useState<OwnerTag | null>(
+    null
+  );
+  const [deletingTag, setDeletingTag] = useState(false);
+
+  // Printable Card Preview Modal state
+  const [cardTag, setCardTag] = useState<OwnerTag | null>(null);
+  const [cardTheme, setCardTheme] = useState<"dark" | "light" | "shield">("dark");
+  const [cardVehicleSize, setCardVehicleSize] = useState<"car" | "bike">("car");
+  const [cardPreviewUrl, setCardPreviewUrl] = useState<string | null>(null);
+  const [orderPreviewUrl, setOrderPreviewUrl] = useState<string | null>(null);
+
+  // Regular User Tag Dashboard: Tabs + Privacy-Safe Search + QR Scanner
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<
+    "vehicles" | "alerts" | "unassigned"
+  >("vehicles");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchResult, setSearchResult] = useState<{
+    found: boolean;
+    tagCode?: string;
+    vehicleLabel?: string;
+    query?: string;
+  } | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanCodeInput, setScanCodeInput] = useState("");
+  const [scanError, setScanError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const [privacyPlan, setPrivacyPlan] = useState<PrivacyPlanState | null>(null);
+  const [plansModalOpen, setPlansModalOpen] = useState(false);
+  const [plansModalTab, setPlansModalTab] = useState<"plans" | "topups">("plans");
+  const [activationSuccess, setActivationSuccess] = useState<{
+    title: string;
+    subtitle: string;
+  } | null>(null);
+  const [stickerModalOpen, setStickerModalOpen] = useState(false);
+  const [stickerStep, setStickerStep] = useState<1 | 2 | 3>(1);
+  const goToStickerStep = (step: 1 | 2 | 3) => {
+    setCheckoutError(null);
+    setStickerStep(step);
+  };
+  const [cartPrivacyAddon, setCartPrivacyAddon] = useState<
+    "" | "privacy_starter" | "privacy_plus" | "privacy_pro"
+  >("");
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const modalHistoryPushedRef = useRef(false);
+  const [checkoutLoadingKind, setCheckoutLoadingKind] = useState<string | null>(null);
+  const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [stickerPack, setStickerPack] = useState<"sticker_1" | "sticker_2">("sticker_1");
+  const [selectedOrderTagCode, setSelectedOrderTagCode] = useState("");
+  const [selectedOrderTemplate, setSelectedOrderTemplate] = useState<"dark" | "light" | "shield">("dark");
+  const [selectedOrderVehicleSize, setSelectedOrderVehicleSize] = useState<"car" | "bike">("car");
+  const [selectedOrderQty, setSelectedOrderQty] = useState(1);
+  const [stickerCart, setStickerCart] = useState<
+    { template: "dark" | "light" | "shield"; size: "car" | "bike"; qty: number }[]
+  >([]);
+  const [shipName, setShipName] = useState("");
+  const [shipPhone, setShipPhone] = useState("");
+  const [shipAddress, setShipAddress] = useState("");
+  const [shipCity, setShipCity] = useState("");
+  const [shipState, setShipState] = useState("");
+  const [shipPincode, setShipPincode] = useState("");
+  const [shipQuote, setShipQuote] = useState<{
+    deliverable: boolean;
+    shippingFee: number;
+    etaDays: string;
+    courier: string;
+  } | null>(null);
+  const [quotingShipping, setQuotingShipping] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+
+  const loadPrivacyPlan = async () => {
+    if (!user) return;
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_BASE}/privacy-plan`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPrivacyPlan(data);
+        setNewPrivacyMode(Boolean(data?.isActive));
+      }
+    } catch {}
+  };
+
+  const loadTags = async () => {
+    if (!user) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_BASE}/mine`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error("Failed to load your vehicle tags.");
+      const data = await res.json();
+      setTags(Array.isArray(data.tags) ? data.tags : []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Error loading tags.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user) {
+      loadTags();
+      loadPrivacyPlan();
+    }
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("upgrade") === "1") {
+        setPlansModalTab("plans");
+        setPlansModalOpen(true);
+      } else if (params.get("addSlots") === "1") {
+        setQrModalOpen(true);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+
+  useEffect(() => {
+    const anyModalOpen =
+      plansModalOpen ||
+      stickerModalOpen ||
+      qrModalOpen ||
+      Boolean(cardTag) ||
+      Boolean(editingTag) ||
+      wizardOpen ||
+      scanOpen ||
+      Boolean(confirmReleaseTag) ||
+      Boolean(confirmDeleteTag) ||
+      Boolean(activationSuccess);
+    if (!anyModalOpen) {
+      if (modalHistoryPushedRef.current) {
+        modalHistoryPushedRef.current = false;
+        if (typeof window !== "undefined" && window.history.state?.hmModal) {
+          window.history.back();
+        }
+      }
+      return;
+    }
+
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overscrollBehavior = "none";
+
+    if (typeof window !== "undefined" && !modalHistoryPushedRef.current) {
+      window.history.pushState({ hmModal: true }, "");
+      modalHistoryPushedRef.current = true;
+    }
+
+    const handlePopState = () => {
+      modalHistoryPushedRef.current = false;
+      if (activationSuccess) {
+        setActivationSuccess(null);
+      } else if (plansModalOpen) {
+        setPlansModalOpen(false);
+      } else if (stickerModalOpen) {
+        setStickerModalOpen(false);
+      } else if (qrModalOpen) {
+        setQrModalOpen(false);
+      } else if (cardTag) {
+        setCardTag(null);
+      } else if (editingTag) {
+        setEditingTag(null);
+      } else if (confirmReleaseTag) {
+        setConfirmReleaseTag(null);
+      } else if (confirmDeleteTag) {
+        setConfirmDeleteTag(null);
+      } else if (scanOpen) {
+        setScanOpen(false);
+      } else if (wizardOpen) {
+        setWizardOpen(false);
+      }
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
+    };
+  }, [
+    plansModalOpen,
+    stickerModalOpen,
+    qrModalOpen,
+    cardTag,
+    editingTag,
+    wizardOpen,
+    scanOpen,
+    confirmReleaseTag,
+    confirmDeleteTag,
+    activationSuccess,
+  ]);
+
+  const handleCheckShippingQuote = async () => {
+    const clean = shipPincode.trim();
+    if (!/^\d{6}$/.test(clean)) {
+      setQuoteError("Enter a valid 6-digit Indian pincode.");
+      return;
+    }
+    setQuotingShipping(true);
+    setQuoteError(null);
+    try {
+      const res = await fetch(
+        `${API_BASE}/shipping-quote?pincode=${encodeURIComponent(clean)}`
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Could not check pincode.");
+      setShipQuote(data);
+    } catch (e) {
+      setQuoteError(e instanceof Error ? e.message : "Shipping check failed.");
+      setShipQuote(null);
+    } finally {
+      setQuotingShipping(false);
+    }
+  };
+
+  const loadRazorpayScript = () =>
+    new Promise<boolean>((resolve) => {
+      if (typeof window === "undefined") return resolve(false);
+      if ((window as unknown as { Razorpay?: unknown }).Razorpay) {
+        return resolve(true);
+      }
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+
+  const handleRazorpayCheckout = async (orderKind: string) => {
+    if (!user) return;
+    setCheckoutLoadingKind(orderKind);
+    setCheckoutError(null);
+    setCheckoutMessage(null);
+    try {
+      const token = await user.getIdToken();
+      const body: Record<string, unknown> = { orderKind };
+      if (orderKind.startsWith("sticker_")) {
+        const effectiveCart =
+          stickerCart.length > 0
+            ? stickerCart
+            : [
+                {
+                  template: selectedOrderTemplate,
+                  size: selectedOrderVehicleSize,
+                  qty: selectedOrderQty,
+                },
+              ];
+        if (orderKind === "sticker_custom") {
+          body.stickerItems = effectiveCart;
+          if (!privacyPlan?.isActive && cartPrivacyAddon) {
+            body.privacyAddonKind = cartPrivacyAddon;
+          }
+        } else if (selectedOrderTagCode) {
+          body.tagCode = selectedOrderTagCode;
+        }
+        body.stickerTemplate = `${selectedOrderTemplate}_${selectedOrderVehicleSize}`;
+        body.recipientName = shipName.trim();
+        body.recipientPhone = shipPhone.trim();
+        body.addressLine = shipAddress.trim();
+        body.city = shipCity.trim();
+        body.state = shipState.trim();
+        body.pincode = shipPincode.trim();
+      }
+      const createRes = await fetch(`${API_BASE}/orders/create`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+      const createData = await createRes.json().catch(() => ({}));
+      if (!createRes.ok) {
+        throw new Error(createData.detail || "Could not initiate payment.");
+      }
+
+      const loaded = await loadRazorpayScript();
+      if (!loaded) {
+        throw new Error("Could not load Razorpay checkout SDK.");
+      }
+
+      const RazorpayCtor = (
+        window as unknown as {
+          Razorpay: new (opts: Record<string, unknown>) => { open: () => void };
+        }
+      ).Razorpay;
+
+      const rzp = new RazorpayCtor({
+        key: createData.razorpayKeyId,
+        amount: createData.amountPaise,
+        currency: createData.currency || "INR",
+        name: "Healing Milestones",
+        description: createData.label || "Vehicle Safety QR",
+        order_id: createData.razorpayOrderId,
+        prefill: {
+          email: user.email || undefined,
+          name: shipName.trim() || user.displayName || undefined,
+          contact: shipPhone.trim() || undefined,
+        },
+        theme: { color: "#D4AF37" },
+        handler: async (resp: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          try {
+            const verifyRes = await fetch(`${API_BASE}/orders/verify`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                razorpayOrderId: resp.razorpay_order_id,
+                razorpayPaymentId: resp.razorpay_payment_id,
+                razorpaySignature: resp.razorpay_signature,
+              }),
+            });
+            const verifyData = await verifyRes.json().catch(() => ({}));
+            if (!verifyRes.ok) {
+              setCheckoutError(verifyData.detail || "Payment verification failed.");
+              return;
+            }
+            setCheckoutMessage(`Payment successful: ${createData.label}`);
+            const updatedCalls =
+              verifyData?.privacyPlan?.totalCallsRemaining ??
+              privacyPlan?.totalCallsRemaining ??
+              0;
+            if (orderKind.startsWith("sticker_")) {
+              const hadAddon = Boolean(
+                !privacyPlan?.isActive && cartPrivacyAddon
+              );
+              setStickerModalOpen(false);
+              setCartPrivacyAddon("");
+              setActivationSuccess({
+                title: `${createData.label} Ordered!`,
+                subtitle: hadAddon
+                  ? `Your physical sticker order is confirmed and Privacy Shield is now active with ${updatedCalls} masked calls.`
+                  : "Your physical sticker order is confirmed and queued for printing & dispatch.",
+              });
+            } else if (orderKind.startsWith("qr_topup_")) {
+              setQrModalOpen(false);
+              const updatedSlots =
+                verifyData?.privacyPlan?.maxQrSlots ??
+                privacyPlan?.maxQrSlots ??
+                2;
+              setActivationSuccess({
+                title: `${createData.label} Added!`,
+                subtitle: `You now have ${updatedSlots} Vehicle Slots (2 QRs per vehicle, never expires).`,
+              });
+            } else if (orderKind.startsWith("topup_")) {
+              setActivationSuccess({
+                title: `${createData.label} Added!`,
+                subtitle: `Your Call Wallet now has ${updatedCalls} masked calls remaining (never expires).`,
+              });
+            } else {
+              setActivationSuccess({
+                title: `${createData.label} Activated!`,
+                subtitle: `Privacy Shield is now active forever with ${updatedCalls} masked calls in your Call Wallet.`,
+              });
+            }
+            await loadPrivacyPlan();
+          } catch {
+            setCheckoutError("Network error while verifying payment.");
+          }
+        },
+      });
+      rzp.open();
+    } catch (e) {
+      setCheckoutError(e instanceof Error ? e.message : "Payment failed.");
+    } finally {
+      setCheckoutLoadingKind(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!scanOpen) return;
+    let stream: MediaStream | null = null;
+    let rafId = 0;
+    let cancelled = false;
+
+    const startCamera = async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          setScanError("Camera not available — enter the sticker code below.");
+          return;
+        }
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+        const BarcodeDetectorCtor = (
+          window as unknown as {
+            BarcodeDetector?: new (opts: { formats: string[] }) => {
+              detect: (
+                src: HTMLVideoElement
+              ) => Promise<Array<{ rawValue?: string }>>;
+            };
+          }
+        ).BarcodeDetector;
+        if (!BarcodeDetectorCtor) return;
+        const detector = new BarcodeDetectorCtor({ formats: ["qr_code"] });
+        const tick = async () => {
+          if (cancelled || !videoRef.current) return;
+          try {
+            const codes = await detector.detect(videoRef.current);
+            const raw = codes?.[0]?.rawValue || "";
+            if (raw) {
+              const match = raw.match(/\/tag\/([A-Za-z0-9]+)/i);
+              const extracted = (match?.[1] || raw.trim()).toUpperCase();
+              if (extracted.startsWith("HM")) {
+                setScanOpen(false);
+                router.push(`/tag/${extracted}`);
+                return;
+              }
+            }
+          } catch {}
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      } catch {
+        setScanError(
+          "Camera permission denied — enter the sticker code manually below."
+        );
+      }
+    };
+
+    startCamera();
+    return () => {
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+    };
+  }, [scanOpen, router]);
+
+  const handleSearchVehicle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = searchQuery.trim();
+    if (cleaned.length < 4) {
+      setSearchError("Enter at least 4 characters (e.g. KA01AB1234 or HM...).");
+      return;
+    }
+    setSearching(true);
+    setSearchError(null);
+    setSearchResult(null);
+    try {
+      const res = await fetch(
+        `${API_BASE}/search?q=${encodeURIComponent(cleaned)}`
+      );
+      if (!res.ok) {
+        const d = await res.json().catch(() => null);
+        throw new Error(d?.detail || "Could not search right now.");
+      }
+      const data = await res.json();
+      setSearchResult({ ...data, query: cleaned.toUpperCase() });
+    } catch (err) {
+      setSearchError(
+        err instanceof Error ? err.message : "Vehicle search failed."
+      );
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const openWizard = () => {
+    setNewLabel("");
+    setNewWhatsapp("");
+    setNewPrivacyMode(true);
+    setNewShowIce(false);
+    setNewIceBlood("");
+    setNewIceName("");
+    setNewIcePhone("");
+    setWizardStep(1);
+    setWizardOpen(true);
+  };
+
+  const handleCreate = async () => {
+    const normalizedVehicle = normalizeVehicleNumber(newVehicleNumber);
+    const phoneDigits = newWhatsapp.replace(/\D/g, "");
+    if (!user || !VEHICLE_NUMBER_RE.test(normalizedVehicle) || phoneDigits.length < 10)
+      return;
+    setCreating(true);
+    setError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_BASE}/create`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          vehicleNumber: normalizedVehicle,
+          vehicleLabel: newLabel.trim() || undefined,
+          whatsappNumber: newWhatsapp.trim(),
+          showPhone: !newPrivacyMode,
+          showIce: newShowIce,
+          iceBloodGroup: newIceBlood.trim() || undefined,
+          iceContactName: newIceName.trim() || undefined,
+          iceContactPhone: newIcePhone.trim() || undefined,
+        }),
+      });
+      if (!res.ok) throw new Error("Could not create tag.");
+      setWizardOpen(false);
+      await loadTags();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to create tag.");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const openEditModal = (tag: OwnerTag) => {
+    setEditingTag(tag);
+    setEditError(null);
+    setEditVehicleNumber(tag.vehicleNumber || "");
+    setEditLabel(tag.vehicleLabel || "");
+    setEditWhatsapp(tag.whatsappNumber || "");
+    setEditPrivacyMode(!tag.showPhone);
+    setEditShowIce(Boolean(tag.showIce));
+    setEditIceBlood(tag.iceBloodGroup || "");
+    setEditIceName(tag.iceContactName || "");
+    setEditIcePhone(tag.iceContactPhone || "");
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !editingTag) return;
+    const normalizedVehicle = normalizeVehicleNumber(editVehicleNumber);
+    if (!VEHICLE_NUMBER_RE.test(normalizedVehicle)) {
+      setEditError(
+        "Enter a valid vehicle number (e.g. KA01AB1234 or 22BH1234AA)."
+      );
+      return;
+    }
+    const phoneDigits = editWhatsapp.replace(/\D/g, "");
+    if (phoneDigits.length < 10) {
+      setEditError("Enter a valid 10-digit WhatsApp / phone number.");
+      return;
+    }
+    const existingForVehicleCount = tags.filter(
+      (t) =>
+        t.tagCode !== editingTag.tagCode &&
+        (t.vehicleNumber || "").toUpperCase() === normalizedVehicle
+    ).length;
+    if (existingForVehicleCount >= 2) {
+      setEditError(
+        `${normalizedVehicle} already has 2 QR tags (max 2 per vehicle). Unlink 1 tag first.`
+      );
+      return;
+    }
+    const isReassign = !editingTag.vehicleNumber;
+    setSavingEdit(true);
+    setEditError(null);
+    setError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(
+        `${API_BASE}/${encodeURIComponent(editingTag.tagCode)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            vehicleNumber: normalizedVehicle,
+            vehicleLabel: editLabel.trim(),
+            whatsappNumber: editWhatsapp.trim(),
+            showPhone: !editPrivacyMode,
+            showIce: editShowIce,
+            iceBloodGroup: editIceBlood.trim(),
+            iceContactName: editIceName.trim(),
+            iceContactPhone: editIcePhone.trim(),
+            ...(isReassign ? { isActive: true } : {}),
+          }),
+        }
+      );
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.detail || "Failed to save changes.");
+      }
+      setEditingTag(null);
+      await loadTags();
+    } catch (e) {
+      setEditError(e instanceof Error ? e.message : "Could not update tag.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleToggle = async (tagCode: string, patch: Partial<OwnerTag>) => {
+    if (!user) return;
+    if (patch.showPhone === false && !privacyPlan?.isActive) {
+      setCheckoutError(null);
+      setCheckoutMessage(null);
+      setActivationSuccess(null);
+      setPlansModalTab("plans");
+      setPlansModalOpen(true);
+      return;
+    }
+    const previousTags = tags;
+    setTags((prev) =>
+      prev.map((t) => (t.tagCode === tagCode ? { ...t, ...patch } : t))
+    );
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_BASE}/${encodeURIComponent(tagCode)}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(patch),
+      });
+      if (res.status === 402) {
+        setTags(previousTags);
+        setPlansModalTab("plans");
+        setPlansModalOpen(true);
+        return;
+      }
+      if (!res.ok) {
+        setTags(previousTags);
+        return;
+      }
+      const data = await res.json().catch(() => null);
+      if (data?.tag) {
+        setTags((prev) =>
+          prev.map((t) => (t.tagCode === tagCode ? data.tag : t))
+        );
+      }
+    } catch {
+      setTags(previousTags);
+    }
+  };
+
+  const handleRelease = async (tagCode: string) => {
+    if (!user) return;
+    setReleasingTag(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(
+        `${API_BASE}/${encodeURIComponent(tagCode)}/release`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      if (!res.ok) throw new Error("Failed to release sticker.");
+      setConfirmReleaseTag(null);
+      await loadTags();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not release sticker.");
+    } finally {
+      setReleasingTag(false);
+    }
+  };
+
+  const handleDeleteUnassigned = async (tagCode: string) => {
+    if (!user) return;
+    setDeletingTag(true);
+    setError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(
+        `${API_BASE}/${encodeURIComponent(tagCode)}/discard`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.detail || "Failed to delete sticker.");
+      }
+      setConfirmDeleteTag(null);
+      await loadTags();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not delete sticker.");
+    } finally {
+      setDeletingTag(false);
+    }
+  };
+
+  const renderPrintableCardDataUrl = async (
+    tag: OwnerTag,
+    theme: "dark" | "light" | "shield",
+    vehicleSize: "car" | "bike" = "car"
+  ): Promise<string> => {
+    return renderStickerCardDataUrl({
+      tagCode: tag.tagCode,
+      qrUrl: `https://healingmilestones.in/tag/${tag.tagCode}`,
+      theme,
+      vehicleSize,
+    });
+  };
+
+  useEffect(() => {
+    if (!stickerModalOpen) return;
+    let active = true;
+    renderStickerCardDataUrl({
+      tagCode: "HMXXXXXXXX",
+      qrUrl: "https://healingmilestones.in/tag/HMXXXXXXXX",
+      theme: selectedOrderTemplate,
+      vehicleSize: selectedOrderVehicleSize,
+    }).then((dataUrl) => {
+      if (active) setOrderPreviewUrl(dataUrl);
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    stickerModalOpen,
+    selectedOrderTemplate,
+    selectedOrderVehicleSize,
+  ]);
+
+  useEffect(() => {
+    if (!cardTag) {
+      setCardPreviewUrl(null);
+      return;
+    }
+    let active = true;
+    renderPrintableCardDataUrl(cardTag, cardTheme, cardVehicleSize).then(
+      (dataUrl) => {
+        if (active) setCardPreviewUrl(dataUrl);
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [cardTag, cardTheme, cardVehicleSize]);
+
+  const handleOpenCardModal = (tag: OwnerTag) => {
+    setCardTag(tag);
+  };
+
+  const handleDownloadCardFile = () => {
+    if (!cardTag || !cardPreviewUrl) return;
+    const link = document.createElement("a");
+    link.download = `healing-milestones-${cardTag.tagCode}-${cardTheme}.png`;
+    link.href = cardPreviewUrl;
+    link.click();
+  };
+
+  return (
+    <AwarenessShell>
+      <div className="mx-auto max-w-4xl px-5 py-7 sm:px-8">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-bold tracking-widest text-[#D4AF37] uppercase">
+              Vehicle Safety &amp; Driver Alert
+            </p>
+            <h1 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
+              My Vehicle QR Tags
+            </h1>
+            <p className="mt-1 text-xs text-zinc-400">
+              Manage your vehicle tags, privacy &amp; windshield cards.
+            </p>
+          </div>
+
+          {user && (
+            <button
+              type="button"
+              onClick={() => {
+                const usedSlots = privacyPlan?.usedQrSlots ?? tags.length;
+                const maxSlots = privacyPlan?.maxQrSlots ?? 2;
+                const hasReusable = tags.some(
+                  (t) => t.isAssigned === false || !t.vehicleNumber
+                );
+                if (usedSlots >= maxSlots && !hasReusable) {
+                  setCheckoutError(null);
+                  setCheckoutMessage(null);
+                  setQrModalOpen(true);
+                  return;
+                }
+                router.push("/tag/new");
+              }}
+              className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755]"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Generate New Tag</span>
+            </button>
+          )}
+        </div>
+
+        {/* TOP QUICK-ACTION HUB: Privacy-Safe Vehicle Search + Scan QR */}
+        <div className="mt-6 rounded-3xl border border-[rgba(212,175,55,0.22)] bg-zinc-900/75 p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <form
+              onSubmit={handleSearchVehicle}
+              className="flex flex-1 items-center gap-2"
+            >
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchError(null);
+                    setSearchQuery(e.target.value.toUpperCase());
+                  }}
+                  placeholder="Search Vehicle No. (KA01AB1234) or Tag Code (HM...)"
+                  className="w-full rounded-full border border-zinc-800 bg-zinc-950 py-2.5 pr-4 pl-10 text-xs text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={searching}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+              >
+                {searching ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Search className="h-3.5 w-3.5" />
+                )}
+                <span>Find</span>
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onClick={() => {
+                setScanError(null);
+                setScanCodeInput("");
+                setScanOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-2.5 text-xs font-bold text-[#D4AF37] hover:bg-[#D4AF37]/20"
+            >
+              <QrCode className="h-4 w-4" />
+              <span>Scan QR</span>
+            </button>
+          </div>
+
+          {searchError && (
+            <p className="mt-2.5 text-xs text-amber-300">{searchError}</p>
+          )}
+
+          {searchResult && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/90 px-4 py-3 text-xs">
+              {searchResult.found && searchResult.tagCode ? (
+                <>
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-white">
+                        {searchResult.vehicleLabel}
+                      </span>
+                      <span className="rounded-full bg-[#D4AF37]/15 px-2 py-0.5 text-[10px] font-bold text-[#D4AF37]">
+                        Privacy Protected
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-zinc-400">
+                      Registered on Healing Milestones &bull; Owner contact stays private
+                    </p>
+                  </div>
+                  <Link
+                    href={`/tag/${searchResult.tagCode}`}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+                  >
+                    <span>Alert Driver</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </>
+              ) : (
+                <p className="text-zinc-400">
+                  No active vehicle tag found for{" "}
+                  <strong className="text-white">{searchResult.query}</strong>.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {authLoading ? (
+          <div className="flex min-h-[40vh] items-center justify-center">
+            <Loader2 className="h-7 w-7 animate-spin text-[#D4AF37]" />
+          </div>
+        ) : !user ? (
+          <div className="mt-8 rounded-3xl border border-[rgba(212,175,55,0.28)] bg-zinc-900/80 p-8 text-center">
+            <ShieldCheck className="mx-auto h-12 w-12 text-[#D4AF37]" />
+            <h2 className="mt-4 text-xl font-extrabold text-white">
+              Sign in to Create Your Vehicle QR
+            </h2>
+            <p className="mt-2 text-sm text-zinc-400">
+              Your vehicle tags and private driver alerts are linked to your
+              Healing Milestones account.
+            </p>
+            <button
+              type="button"
+              onClick={() => loginWithGoogle()}
+              className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-sm font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+            >
+              <LogIn className="h-4 w-4" />
+              <span>Sign in with Google</span>
+            </button>
+          </div>
+        ) : (
+          <div className="mt-6 space-y-5">
+            {/* Privacy Shield & Call Wallet Bar */}
+            <div className="rounded-3xl border border-[rgba(212,175,55,0.28)] bg-gradient-to-br from-zinc-900/95 via-zinc-900/80 to-zinc-950 p-4 sm:p-5">
+              {/* Row 1: Plan Identity + 2 Clean Actions */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold ${
+                      privacyPlan?.isActive
+                        ? "bg-gradient-to-r from-[#D4AF37] via-[#F3D878] to-[#C89B2B] text-zinc-950 shadow-[0_0_14px_rgba(212,175,55,0.28)]"
+                        : "border border-zinc-700 bg-zinc-900 text-zinc-200"
+                    }`}
+                  >
+                    <ShieldCheck
+                      className={`h-3.5 w-3.5 ${
+                        privacyPlan?.isActive
+                          ? "text-zinc-950"
+                          : "text-[#D4AF37]"
+                      }`}
+                    />
+                    {privacyPlan?.isActive
+                      ? privacyPlan.planType === "privacy_pro"
+                        ? "Shield Ultra"
+                        : privacyPlan.planType === "privacy_plus"
+                          ? "Shield Pro"
+                          : privacyPlan.planType === "privacy_starter"
+                            ? "Shield Plus"
+                            : "Privacy Shield"
+                      : "Free Direct Mode"}
+                  </span>
+                  {privacyPlan?.isActive ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      Lifetime Privacy &bull; No Renewal
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-zinc-400">
+                      Phone visible on scan
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckoutError(null);
+                      setCheckoutMessage(null);
+                      setActivationSuccess(null);
+                      setPlansModalTab(
+                        privacyPlan?.isActive &&
+                          privacyPlan.planType === "privacy_pro"
+                          ? "topups"
+                          : "plans"
+                      );
+                      setPlansModalOpen(true);
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold transition ${
+                      privacyPlan?.isActive
+                        ? "bg-gradient-to-r from-[#D4AF37]/20 via-[#F3D878]/15 to-[#D4AF37]/20 text-[#F5DC84] ring-1 ring-[#D4AF37]/45 hover:from-[#D4AF37]/30 hover:to-[#D4AF37]/30"
+                        : "bg-gradient-to-r from-[#D4AF37] via-[#ECC95E] to-[#C89B2B] text-zinc-950 shadow-sm hover:brightness-110"
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>
+                      {!privacyPlan?.isActive
+                        ? "Unlock Shield (₹99)"
+                        : privacyPlan.planType === "privacy_pro"
+                          ? "Top-Up Calls"
+                          : "Upgrade Plan"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckoutError(null);
+                      setCheckoutMessage(null);
+                      if (!selectedOrderTagCode && tags.length > 0) {
+                        setSelectedOrderTagCode(tags[0].tagCode);
+                      }
+                      setStickerStep(1);
+                      setCartPrivacyAddon(
+                        privacyPlan?.isActive ? "" : "privacy_starter"
+                      );
+                      setStickerModalOpen(true);
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-4 py-2 text-xs font-bold text-zinc-200 hover:border-[#D4AF37]/50 hover:text-white"
+                  >
+                    <Package className="h-3.5 w-3.5 text-[#D4AF37]" />
+                    <span>Order Sticker</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Row 2: Two Calm Stat Tiles (Call Wallet + Vehicle Slots) */}
+              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-zinc-800/90 bg-zinc-950/70 px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
+                      Masked Calls
+                    </p>
+                    <p className="mt-0.5 text-sm font-extrabold text-white">
+                      {privacyPlan?.isActive ? (
+                        <>
+                          <span className="text-[#D4AF37]">
+                            {privacyPlan.totalCallsRemaining}
+                          </span>{" "}
+                          <span className="text-xs font-semibold text-zinc-400">
+                            remaining
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-xs font-semibold text-zinc-400">
+                          Locked (Direct Mode)
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckoutError(null);
+                      setCheckoutMessage(null);
+                      setActivationSuccess(null);
+                      setPlansModalTab(
+                        privacyPlan?.isActive ? "topups" : "plans"
+                      );
+                      setPlansModalOpen(true);
+                    }}
+                    className="shrink-0 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-3 py-1 text-[11px] font-bold text-[#D4AF37] hover:bg-[#D4AF37]/20"
+                  >
+                    {privacyPlan?.isActive ? "+ Top Up" : "Unlock"}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-zinc-800/90 bg-zinc-950/70 px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
+                      Vehicle Slots
+                    </p>
+                    <p className="mt-0.5 text-sm font-extrabold text-white">
+                      <span className="text-[#D4AF37]">
+                        {privacyPlan?.usedQrSlots ??
+                          new Set(tags.map((t) => t.vehicleNumber || t.tagCode))
+                            .size}{" "}
+                        / {privacyPlan?.maxQrSlots ?? 2}
+                      </span>{" "}
+                      <span className="text-xs font-semibold text-zinc-400">
+                        used (2 QRs each)
+                      </span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckoutError(null);
+                      setCheckoutMessage(null);
+                      setQrModalOpen(true);
+                    }}
+                    className="shrink-0 rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-[11px] font-bold text-zinc-200 hover:border-[#D4AF37]/50 hover:text-[#D4AF37]"
+                  >
+                    + Add Slots
+                  </button>
+                </div>
+              </div>
+
+              {/* Row 3: Slim Golden Strip when spare Vehicle Slots exist */}
+              {(() => {
+                const usedVehicles =
+                  privacyPlan?.usedQrSlots ??
+                  new Set(tags.map((t) => t.vehicleNumber || t.tagCode)).size;
+                const maxVehicles = privacyPlan?.maxQrSlots ?? 2;
+                const freeLeft = maxVehicles - usedVehicles;
+                if (tags.length > 0 && freeLeft > 0) {
+                  return (
+                    <Link
+                      href="/tag/new"
+                      className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-[#D4AF37]/30 bg-gradient-to-r from-[#D4AF37]/12 via-[#F3D878]/8 to-transparent px-3.5 py-2 text-xs transition hover:border-[#D4AF37]/55"
+                    >
+                      <span className="truncate font-semibold text-zinc-200">
+                        <strong className="text-[#F5DC84]">
+                          {freeLeft} Family Vehicle slot
+                          {freeLeft === 1 ? "" : "s"} left
+                        </strong>{" "}
+                        &mdash; protect your family&apos;s Bike, Dad&apos;s Car,
+                        or Spouse&apos;s Scooter
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold text-[#D4AF37]">
+                        <span>+ Add Family Vehicle</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </span>
+                    </Link>
+                  );
+                }
+                return null;
+              })()}
+
+              {privacyPlan &&
+                privacyPlan.orders.filter((o) => o.category === "sticker")
+                  .length > 0 && (
+                  <div className="mt-4 border-t border-zinc-800/80 pt-3">
+                    <p className="mb-2 text-[10px] font-bold tracking-wider text-zinc-500 uppercase">
+                      Physical Sticker Orders
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {privacyPlan.orders
+                        .filter((o) => o.category === "sticker")
+                        .slice(0, 4)
+                        .map((o) => (
+                          <div
+                            key={o.id}
+                            className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950/70 px-3 py-2 text-xs"
+                          >
+                            <div>
+                              <p className="font-bold text-white">
+                                {o.label}
+                                {o.tagCode ? ` • ${o.tagCode}` : ""}
+                              </p>
+                              <p className="text-[10px] text-zinc-400">
+                                {o.stickerTemplate
+                                  ? `${o.stickerTemplate.toUpperCase()} theme • `
+                                  : ""}
+                                {o.courierName || "Courier"} &bull;{" "}
+                                {o.etaDays || "3-5 days"}
+                                {o.awbTracking ? ` • AWB: ${o.awbTracking}` : ""}
+                              </p>
+                            </div>
+                            <span className="rounded-full bg-[#D4AF37]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#D4AF37] uppercase">
+                              {o.fulfillmentStatus}
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+            </div>
+
+            {checkoutMessage && (
+              <p className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+                {checkoutMessage}
+              </p>
+            )}
+
+            {error && (
+              <p className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+                {error}
+              </p>
+            )}
+
+            {loading ? (
+              <div className="flex justify-center py-12">
+                <Loader2 className="h-6 w-6 animate-spin text-[#D4AF37]" />
+              </div>
+            ) : tags.length === 0 ? (
+              <div className="rounded-3xl border border-zinc-800 bg-zinc-900/60 p-10 text-center">
+                <Car className="mx-auto h-12 w-12 text-[#D4AF37]/80" />
+                <h2 className="mt-4 text-lg font-extrabold text-white">
+                  No Vehicle Tags Yet
+                </h2>
+                <p className="mx-auto mt-1 max-w-md text-xs text-zinc-400">
+                  Create your first QR tag in 3 quick steps. You can add
+                  multiple cars or bikes anytime.
+                </p>
+                <Link
+                  href="/tag/new"
+                  className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Generate Your First Tag</span>
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {(() => {
+                  const assignedTags = tags.filter(
+                    (t) => t.isAssigned !== false && Boolean(t.vehicleNumber)
+                  );
+                  const unassignedTags = tags.filter(
+                    (t) => t.isAssigned === false || !t.vehicleNumber
+                  );
+                  const allAlerts = assignedTags
+                    .flatMap((t) =>
+                      (t.alerts || []).map((a) => ({
+                        ...a,
+                        tagCode: t.tagCode,
+                        vehicleTitle: t.vehicleNumber || t.vehicleLabel,
+                      }))
+                    )
+                    .sort((a, b) =>
+                      (b.createdAt || "").localeCompare(a.createdAt || "")
+                    );
+                  return (
+                    <>
+                      {/* 3-Tab Switcher */}
+                      <div className="flex flex-wrap gap-2 border-b border-zinc-800 pb-3">
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("vehicles")}
+                          className={`rounded-full px-4 py-2 text-xs font-bold transition ${
+                            activeTab === "vehicles"
+                              ? "bg-[#D4AF37] text-zinc-950"
+                              : "border border-zinc-800 bg-zinc-900/75 text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          My Vehicles (
+                          {
+                            new Set(
+                              assignedTags.map((t) =>
+                                (t.vehicleNumber || t.tagCode).toUpperCase()
+                              )
+                            ).size
+                          }
+                          )
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("alerts")}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+                            activeTab === "alerts"
+                              ? "bg-[#D4AF37] text-zinc-950"
+                              : "border border-zinc-800 bg-zinc-900/75 text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          <Bell className="h-3.5 w-3.5" />
+                          <span>Alerts Inbox ({allAlerts.length})</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("unassigned")}
+                          className={`rounded-full px-4 py-2 text-xs font-bold transition ${
+                            activeTab === "unassigned"
+                              ? "bg-[#D4AF37] text-zinc-950"
+                              : "border border-zinc-800 bg-zinc-900/75 text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          Unassigned Stickers ({unassignedTags.length})
+                        </button>
+                      </div>
+
+                      {activeTab === "vehicles" && (
+                        assignedTags.length > 0 ? (
+                        <div className="space-y-4">
+                          {assignedTags
+                            .reduce<
+                              {
+                                key: string;
+                                primary: OwnerTag;
+                                qrs: OwnerTag[];
+                              }[]
+                            >((groups, t) => {
+                              const k = (
+                                t.vehicleNumber || t.tagCode
+                              ).toUpperCase();
+                              const found = groups.find((g) => g.key === k);
+                              if (found) {
+                                found.qrs.push(t);
+                              } else {
+                                groups.push({ key: k, primary: t, qrs: [t] });
+                              }
+                              return groups;
+                            }, [])
+                            .map((group) => {
+                              const tag = group.primary;
+                              const allAlerts = group.qrs
+                                .flatMap((q) => q.alerts || [])
+                                .sort(
+                                  (a, b) =>
+                                    new Date(b.createdAt || 0).getTime() -
+                                    new Date(a.createdAt || 0).getTime()
+                                );
+                              return (
+                                <div
+                                  key={group.key}
+                                  className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4 sm:p-5"
+                                >
+                                  {/* Vehicle Header */}
+                                  <div className="flex flex-wrap items-start justify-between gap-3">
+                                    <div>
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <Car className="h-4 w-4 text-[#D4AF37]" />
+                                        <h3 className="text-base font-extrabold text-white sm:text-lg">
+                                          {tag.vehicleNumber ||
+                                            tag.vehicleLabel}
+                                        </h3>
+                                        {tag.vehicleNumber &&
+                                          tag.vehicleLabel && (
+                                            <span className="rounded-full border border-[#D4AF37]/40 bg-gradient-to-r from-[#D4AF37]/20 via-[#F3D878]/15 to-[#D4AF37]/20 px-2.5 py-0.5 text-[11px] font-bold text-[#F5DC84] shadow-[0_0_10px_rgba(212,175,55,0.12)]">
+                                              {tag.vehicleLabel}
+                                            </span>
+                                          )}
+                                        <span
+                                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                                            group.qrs.length >= 2
+                                              ? "bg-[#D4AF37]/15 text-[#D4AF37]"
+                                              : "bg-zinc-800 text-zinc-300"
+                                          }`}
+                                        >
+                                          {group.qrs.length}/2 QRs
+                                        </span>
+                                      </div>
+                                      {tag.whatsappNumber && (
+                                        <p className="mt-1 flex items-center gap-1.5 text-xs text-zinc-400">
+                                          <Phone className="h-3 w-3 text-zinc-500" />
+                                          <span>{tag.whatsappNumber}</span>
+                                        </p>
+                                      )}
+                                    </div>
+
+                                    <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-start sm:gap-2.5">
+                                      <div className="flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950/70 px-3 py-1">
+                                        <span
+                                          className={`text-[11px] font-bold ${
+                                            !tag.showPhone
+                                              ? "text-[#D4AF37]"
+                                              : "text-zinc-400"
+                                          }`}
+                                        >
+                                          Privacy Shield{" "}
+                                          {!tag.showPhone ? "ON" : "OFF"}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          role="switch"
+                                          aria-checked={!tag.showPhone}
+                                          onClick={() => {
+                                            const nextShow = !tag.showPhone;
+                                            group.qrs.forEach((q) =>
+                                              handleToggle(q.tagCode, {
+                                                showPhone: nextShow,
+                                              })
+                                            );
+                                          }}
+                                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out ${
+                                            !tag.showPhone
+                                              ? "bg-[#D4AF37]"
+                                              : "bg-zinc-700"
+                                          }`}
+                                        >
+                                          <span
+                                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform duration-200 ease-in-out ${
+                                              !tag.showPhone
+                                                ? "translate-x-4"
+                                                : "translate-x-1"
+                                            }`}
+                                          />
+                                        </button>
+                                      </div>
+
+                                      <div
+                                        className={`flex items-center gap-2 rounded-full border px-3 py-1 ${
+                                          tag.dndActive
+                                            ? "border-indigo-400/50 bg-indigo-500/15"
+                                            : "border-zinc-800 bg-zinc-950/70"
+                                        }`}
+                                      >
+                                        <Moon
+                                          className={`h-3 w-3 ${
+                                            tag.dndActive
+                                              ? "text-indigo-300"
+                                              : "text-zinc-400"
+                                          }`}
+                                        />
+                                        <span
+                                          className={`text-[11px] font-bold ${
+                                            tag.dndActive
+                                              ? "text-indigo-200"
+                                              : "text-zinc-400"
+                                          }`}
+                                        >
+                                          {tag.dndActive
+                                            ? `DND • until ${formatDndUntil(tag.dndUntil)}`
+                                            : "DND"}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          role="switch"
+                                          aria-checked={Boolean(tag.dndActive)}
+                                          disabled={savingDnd}
+                                          onClick={() => {
+                                            if (tag.dndActive) {
+                                              handleSetVehicleDnd(
+                                                {
+                                                  vehicleNumber:
+                                                    tag.vehicleNumber,
+                                                  tagCode: tag.tagCode,
+                                                },
+                                                0
+                                              );
+                                            } else {
+                                              setDndMinutes(30);
+                                              setDndModalVehicle({
+                                                vehicleNumber:
+                                                  tag.vehicleNumber,
+                                                tagCode: tag.tagCode,
+                                                label:
+                                                  tag.vehicleLabel ||
+                                                  tag.vehicleNumber ||
+                                                  tag.tagCode,
+                                              });
+                                            }
+                                          }}
+                                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out disabled:opacity-50 ${
+                                            tag.dndActive
+                                              ? "bg-indigo-400"
+                                              : "bg-zinc-700"
+                                          }`}
+                                        >
+                                          <span
+                                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform duration-200 ease-in-out ${
+                                              tag.dndActive
+                                                ? "translate-x-4"
+                                                : "translate-x-1"
+                                            }`}
+                                          />
+                                        </button>
+                                      </div>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const nextActive = !tag.isActive;
+                                          group.qrs.forEach((q) =>
+                                            handleToggle(q.tagCode, {
+                                              isActive: nextActive,
+                                            })
+                                          );
+                                        }}
+                                        className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                                          tag.isActive
+                                            ? "bg-emerald-500/15 text-emerald-300"
+                                            : "bg-zinc-800 text-zinc-400"
+                                        }`}
+                                      >
+                                        {tag.isActive ? "Active" : "Paused"}
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditModal(tag)}
+                                        className="inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-zinc-950 px-3 py-1 text-[11px] font-bold text-white hover:border-[#D4AF37]/60"
+                                      >
+                                        <Pencil className="h-3 w-3 text-[#D4AF37]" />
+                                        <span>Edit</span>
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {/* Linked QR Stickers (up to 2 per vehicle) */}
+                                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    {group.qrs.map((qrItem, idx) => {
+                                      const scanUrl = `https://healingmilestones.in/tag/${qrItem.tagCode}`;
+                                      return (
+                                        <div
+                                          key={qrItem.tagCode}
+                                          className="flex items-center gap-3.5 rounded-2xl border border-zinc-800 bg-zinc-950/75 p-3"
+                                        >
+                                          <div className="flex shrink-0 flex-col items-center rounded-xl bg-white p-2">
+                                            <QRCode value={scanUrl} size={64} />
+                                          </div>
+                                          <div className="min-w-0 flex-1 space-y-2">
+                                            <span className="block font-mono text-xs font-extrabold text-[#D4AF37]">
+                                              QR {idx + 1}: {qrItem.tagCode}
+                                            </span>
+                                            <div className="flex flex-wrap gap-1.5">
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  handleOpenCardModal(qrItem)
+                                                }
+                                                className="inline-flex items-center gap-1 rounded-full bg-[#D4AF37]/15 px-2.5 py-1 text-[11px] font-bold text-[#D4AF37] hover:bg-[#D4AF37]/25"
+                                              >
+                                                <Download className="h-3 w-3" />
+                                                <span>Print</span>
+                                              </button>
+                                              <Link
+                                                href={`/tag/${qrItem.tagCode}`}
+                                                className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-2.5 py-1 text-[11px] font-semibold text-zinc-300 hover:text-white"
+                                              >
+                                                <ExternalLink className="h-3 w-3" />
+                                                <span>Preview</span>
+                                              </Link>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setConfirmReleaseTag(qrItem)
+                                                }
+                                                className="inline-flex items-center gap-1 rounded-full border border-zinc-800 px-2.5 py-1 text-[11px] font-semibold text-zinc-400 hover:border-amber-500/40 hover:text-amber-300"
+                                              >
+                                                <Unlink className="h-3 w-3" />
+                                                <span>Discard</span>
+                                              </button>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+
+                                  {/* Recent Alerts */}
+                                  <div className="mt-4 border-t border-zinc-800/80 pt-3">
+                                    <p className="flex items-center gap-1.5 text-xs font-bold text-zinc-400">
+                                      <Bell className="h-3.5 w-3.5 text-[#D4AF37]" />
+                                      <span>
+                                        Recent Alerts ({allAlerts.length})
+                                      </span>
+                                    </p>
+                                    {allAlerts.length > 0 ? (
+                                      <div className="mt-2 space-y-1.5">
+                                        {allAlerts.slice(0, 5).map((a) => (
+                                          <div
+                                            key={a.id}
+                                            className="rounded-xl border border-zinc-800 bg-zinc-950/70 px-3 py-2 text-xs"
+                                          >
+                                            <span className="font-bold text-[#e8c755]">
+                                              {a.reasonLabel}
+                                            </span>
+                                            {a.message && (
+                                              <span className="text-zinc-300">
+                                                {" "}
+                                                — &ldquo;{a.message}&rdquo;
+                                              </span>
+                                            )}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <p className="mt-1 text-xs text-zinc-500">
+                                        No alerts yet.
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                        </div>
+                        ) : (
+                          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center text-xs text-zinc-400">
+                            No active vehicles assigned. Check{" "}
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab("unassigned")}
+                              className="font-bold text-[#D4AF37] underline"
+                            >
+                              Unassigned Stickers
+                            </button>{" "}
+                            or generate a new tag.
+                          </div>
+                        )
+                      )}
+
+                      {activeTab === "alerts" && (
+                        allAlerts.length > 0 ? (
+                          <div className="space-y-2.5">
+                            {allAlerts.map((a) => (
+                              <div
+                                key={a.id}
+                                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/80 px-4 py-3.5 text-xs"
+                              >
+                                <div className="space-y-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="rounded-full bg-[#D4AF37]/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#D4AF37]">
+                                      {a.vehicleTitle}
+                                    </span>
+                                    <span className="font-bold text-white">
+                                      {a.reasonLabel}
+                                    </span>
+                                  </div>
+                                  {a.message && (
+                                    <p className="text-zinc-300">
+                                      &ldquo;{a.message}&rdquo;
+                                    </p>
+                                  )}
+                                </div>
+                                {a.createdAt && (
+                                  <span className="text-[11px] text-zinc-500">
+                                    {new Date(a.createdAt).toLocaleString()}
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center text-xs text-zinc-400">
+                            No alerts received yet. When someone scans your tag,
+                            alerts appear here.
+                          </div>
+                        )
+                      )}
+
+                      {activeTab === "unassigned" && (
+                        unassignedTags.length > 0 ? (
+                        <div className="rounded-2xl border border-[#D4AF37]/25 bg-zinc-900/60 p-5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <h2 className="text-sm font-extrabold text-[#D4AF37]">
+                                Unassigned / Released Stickers ({unassignedTags.length})
+                              </h2>
+                              <p className="mt-0.5 text-xs text-zinc-400">
+                                These QR stickers are still owned by your account. Reassign one to any vehicle anytime.
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            {unassignedTags.map((tag) => {
+                              const scanUrl = `https://healingmilestones.in/tag/${tag.tagCode}`;
+                              return (
+                                <div
+                                  key={tag.tagCode}
+                                  className="flex items-center gap-4 rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5"
+                                >
+                                  <div className="flex flex-col items-center rounded-xl bg-white p-2">
+                                    <QRCode value={scanUrl} size={64} />
+                                  </div>
+                                  <div className="flex-1 space-y-2">
+                                    <div>
+                                      <span className="font-mono text-sm font-bold text-[#D4AF37]">
+                                        {tag.tagCode}
+                                      </span>
+                                      <p className="text-[11px] text-zinc-400">
+                                        Unassigned &bull; Ready to reuse
+                                      </p>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditModal(tag)}
+                                        className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-3.5 py-1.5 text-[11px] font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+                                      >
+                                        <Plus className="h-3 w-3" />
+                                        <span>Reassign to Vehicle</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenCardModal(tag)}
+                                        className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1.5 text-[11px] font-bold text-zinc-300 hover:text-white"
+                                      >
+                                        <Download className="h-3 w-3" />
+                                        <span>Card</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteTag(tag)}
+                                        className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-[11px] font-bold text-red-300 hover:bg-red-500/20"
+                                      >
+                                        <Trash2 className="h-3 w-3" />
+                                        <span>Delete</span>
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        ) : (
+                          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center text-xs text-zinc-400">
+                            No unassigned stickers. Released stickers appear
+                            here so you can reassign them anytime.
+                          </div>
+                        )
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* QR SCANNER MODAL */}
+      {scanOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setScanOpen(false)}
+        >
+          <div
+            className="max-h-[92vh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-[rgba(212,175,55,0.28)] bg-zinc-950 p-5 shadow-2xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Camera className="h-4 w-4 text-[#D4AF37]" />
+                <h2 className="text-base font-extrabold text-white">
+                  Scan Vehicle QR Sticker
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setScanOpen(false)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 overflow-hidden rounded-2xl border border-zinc-800 bg-black">
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                className="aspect-square w-full object-cover"
+              />
+            </div>
+
+            {scanError && (
+              <p className="mt-2.5 text-xs text-amber-300">{scanError}</p>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const code = scanCodeInput.trim().toUpperCase();
+                if (!code) return;
+                setScanOpen(false);
+                router.push(`/tag/${code}`);
+              }}
+              className="mt-4 flex gap-2"
+            >
+              <input
+                type="text"
+                value={scanCodeInput}
+                onChange={(e) =>
+                  setScanCodeInput(e.target.value.toUpperCase())
+                }
+                placeholder="Or enter Sticker Code (e.g. HM8492A)"
+                className="flex-1 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 font-mono text-xs uppercase text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-[#D4AF37] px-4 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+              >
+                Open
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 3-STEP GUIDED CREATE WIZARD MODAL */}
+      {wizardOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setWizardOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-t-3xl border border-[rgba(212,175,55,0.28)] bg-zinc-950 p-6 shadow-2xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-extrabold tracking-widest text-[#D4AF37] uppercase">
+                Step {wizardStep} of 3
+              </span>
+              <button
+                type="button"
+                onClick={() => setWizardOpen(false)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Step Progress Bar */}
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {[1, 2, 3].map((step) => (
+                <div
+                  key={step}
+                  className={`h-1.5 rounded-full ${
+                    step <= wizardStep ? "bg-[#D4AF37]" : "bg-zinc-800"
+                  }`}
+                />
+              ))}
+            </div>
+
+            {wizardStep === 1 && (
+              <div className="mt-6 space-y-4">
+                <h2 className="text-xl font-extrabold text-white">
+                  Which vehicle is this tag for?
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Enter your vehicle registration number (mandatory) and an
+                  optional nickname.
+                </p>
+                <label className="block">
+                  <span className="text-xs font-semibold text-zinc-300">
+                    Vehicle Number *
+                  </span>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={newVehicleNumber}
+                    onChange={(e) =>
+                      setNewVehicleNumber(normalizeVehicleNumber(e.target.value))
+                    }
+                    placeholder="e.g. KA01AB1234 or 22BH1234AA"
+                    className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 font-mono text-sm uppercase tracking-wider text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-semibold text-zinc-300">
+                    Nickname / Vehicle Name (Optional)
+                  </span>
+                  <input
+                    type="text"
+                    value={newLabel}
+                    onChange={(e) => setNewLabel(e.target.value)}
+                    placeholder="e.g. White Swift"
+                    className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                  />
+                </label>
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="button"
+                    disabled={!VEHICLE_NUMBER_RE.test(normalizeVehicleNumber(newVehicleNumber))}
+                    onClick={() => setWizardStep(2)}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-40"
+                  >
+                    <span>Next</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {wizardStep === 2 && (
+              <div className="mt-6 space-y-4">
+                <h2 className="text-xl font-extrabold text-white">
+                  Where should we send alerts?
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Enter your WhatsApp / phone number (required) so Healing
+                  Milestones can notify you when someone scans your tag.
+                </p>
+                <label className="block">
+                  <span className="text-xs font-semibold text-zinc-300">
+                    WhatsApp / Phone Number *
+                  </span>
+                  <input
+                    type="tel"
+                    autoFocus
+                    required
+                    value={newWhatsapp}
+                    onChange={(e) => setNewWhatsapp(e.target.value)}
+                    placeholder="e.g. +91 98765 43210"
+                    className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                  />
+                </label>
+                {newWhatsapp.trim().length > 0 &&
+                  newWhatsapp.replace(/\D/g, "").length < 10 && (
+                    <p className="text-[11px] text-amber-300">
+                      Enter at least 10 digits for a valid phone number.
+                    </p>
+                  )}
+                <div className="flex items-center justify-between pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setWizardStep(1)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 px-4 py-2.5 text-xs font-bold text-zinc-300"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>Back</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={newWhatsapp.replace(/\D/g, "").length < 10}
+                    onClick={() => setWizardStep(3)}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-40"
+                  >
+                    <span>Next</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {wizardStep === 3 && (
+              <div className="mt-6 space-y-4">
+                <h2 className="text-xl font-extrabold text-white">
+                  Choose Your Privacy Mode
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  You can toggle Privacy Shield ON or OFF anytime from your
+                  dashboard.
+                </p>
+
+                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-extrabold text-white">
+                        Privacy Shield (Hide Phone Number)
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-zinc-400">
+                        {newPrivacyMode
+                          ? "ON — Your phone number stays 100% hidden. Scanners reach you via masked calls & private alerts."
+                          : "OFF (Direct Mode • ₹0 Free) — Scanners see a direct Call & WhatsApp button with your number."}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={newPrivacyMode}
+                      onClick={() => {
+                        if (!newPrivacyMode && !privacyPlan?.isActive) {
+                          setWizardOpen(false);
+                          setPlansModalTab("plans");
+                          setPlansModalOpen(true);
+                          return;
+                        }
+                        setNewPrivacyMode((prev) => !prev);
+                      }}
+                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition ${
+                        newPrivacyMode ? "bg-[#D4AF37]" : "bg-zinc-700"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
+                          newPrivacyMode ? "translate-x-6" : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {!privacyPlan?.isActive && (
+                    <div className="rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-[11px] text-zinc-200 space-y-1.5">
+                      <p className="font-bold text-[#D4AF37]">
+                        Want to hide your phone &amp; WhatsApp number? Unlock Privacy Shield (from ₹99 one-time)
+                      </p>
+                      <p className="text-zinc-300">
+                        Hides your phone &amp; WhatsApp number on all your QRs,
+                        enables 1 min masked browser calls, and sends private
+                        WhatsApp &amp; App Push alerts.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWizardOpen(false);
+                          setPlansModalTab("plans");
+                          setPlansModalOpen(true);
+                        }}
+                        className="font-bold text-[#D4AF37] underline"
+                      >
+                        Unlock Privacy Shield &rarr;
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Optional ICE toggle */}
+                <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={newShowIce}
+                    onChange={(e) => setNewShowIce(e.target.checked)}
+                  />
+                  <span>Add In-Case-of-Emergency (ICE) info (optional)</span>
+                </label>
+
+                {newShowIce && (
+                  <div className="grid grid-cols-1 gap-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 sm:grid-cols-3">
+                    <input
+                      type="text"
+                      value={newIceBlood}
+                      onChange={(e) => setNewIceBlood(e.target.value)}
+                      placeholder="Blood (O+)"
+                      className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      type="text"
+                      value={newIceName}
+                      onChange={(e) => setNewIceName(e.target.value)}
+                      placeholder="ICE Name"
+                      className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      type="tel"
+                      value={newIcePhone}
+                      onChange={(e) => setNewIcePhone(e.target.value)}
+                      placeholder="ICE Phone"
+                      className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setWizardStep(2)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 px-4 py-2.5 text-xs font-bold text-zinc-300"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>Back</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={creating}
+                    onClick={handleCreate}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+                  >
+                    {creating && <Loader2 className="h-4 w-4 animate-spin" />}
+                    <span>Generate Vehicle QR</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* EDIT TAG MODAL */}
+      {editingTag && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setEditingTag(null)}
+        >
+          <form
+            onSubmit={handleSaveEdit}
+            className="w-full max-w-lg space-y-4 rounded-t-3xl border border-[rgba(212,175,55,0.28)] bg-zinc-950 p-6 shadow-2xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold text-white">
+                {editingTag.vehicleNumber
+                  ? `Edit Tag (${editingTag.tagCode})`
+                  : `Reassign Sticker (${editingTag.tagCode})`}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditingTag(null)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <label className="block">
+              <span className="text-xs font-semibold text-zinc-400">
+                Vehicle Number <span className="text-[#D4AF37]">*</span>
+              </span>
+              <input
+                type="text"
+                required
+                value={editVehicleNumber}
+                onChange={(e) => {
+                  setEditError(null);
+                  setEditVehicleNumber(normalizeVehicleNumber(e.target.value));
+                }}
+                placeholder="e.g. KA01AB1234 or 22BH1234AA"
+                className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 font-mono text-sm uppercase tracking-wider text-white focus:border-[#D4AF37] focus:outline-none"
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-xs font-semibold text-zinc-400">
+                Nickname / Vehicle Name (Optional)
+              </span>
+              <input
+                type="text"
+                value={editLabel}
+                onChange={(e) => setEditLabel(e.target.value)}
+                placeholder="e.g. White Swift"
+                className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
+              />
+            </label>
+
+            {editError && (
+              <p className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                {editError}
+              </p>
+            )}
+
+            <label className="block">
+              <span className="text-xs font-semibold text-zinc-400">
+                WhatsApp / Phone Number <span className="text-[#D4AF37]">*</span>
+              </span>
+              <input
+                type="tel"
+                required
+                value={editWhatsapp}
+                onChange={(e) => {
+                  setEditError(null);
+                  setEditWhatsapp(e.target.value);
+                }}
+                placeholder="+91 98765 43210"
+                className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
+              />
+            </label>
+
+            <div className="rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-xs text-zinc-200">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <strong className="text-[#D4AF37]">
+                    Privacy Shield (Hide Phone Number)
+                  </strong>
+                  <p className="mt-0.5 text-[11px] text-zinc-300">
+                    {editPrivacyMode
+                      ? "ON — Number hidden behind masked calls & private alerts."
+                      : "OFF — Direct number visible for Call & WhatsApp."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={editPrivacyMode}
+                  onClick={() => {
+                    if (!editPrivacyMode && !privacyPlan?.isActive) {
+                      setEditingTag(null);
+                      setPlansModalTab("plans");
+                      setPlansModalOpen(true);
+                      return;
+                    }
+                    setEditPrivacyMode((prev) => !prev);
+                  }}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
+                    editPrivacyMode ? "bg-[#D4AF37]" : "bg-zinc-700"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
+                      editPrivacyMode ? "translate-x-6" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
+              <input
+                type="checkbox"
+                checked={editShowIce}
+                onChange={(e) => setEditShowIce(e.target.checked)}
+              />
+              <span>Show In-Case-of-Emergency (ICE) info</span>
+            </label>
+
+            {editShowIce && (
+              <div className="grid grid-cols-1 gap-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 sm:grid-cols-3">
+                <input
+                  type="text"
+                  value={editIceBlood}
+                  onChange={(e) => setEditIceBlood(e.target.value)}
+                  placeholder="Blood (O+)"
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                />
+                <input
+                  type="text"
+                  value={editIceName}
+                  onChange={(e) => setEditIceName(e.target.value)}
+                  placeholder="ICE Name"
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                />
+                <input
+                  type="tel"
+                  value={editIcePhone}
+                  onChange={(e) => setEditIcePhone(e.target.value)}
+                  placeholder="ICE Phone"
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                />
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingTag(null)}
+                className="rounded-full border border-zinc-700 px-4 py-2 text-xs font-bold text-zinc-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-5 py-2 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+              >
+                {savingEdit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>Save Changes</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* RELEASE / UNLINK STICKER MODAL */}
+      {confirmReleaseTag && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => !releasingTag && setConfirmReleaseTag(null)}
+        >
+          <div
+            className="max-h-[92vh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-3xl border border-[#D4AF37]/30 bg-zinc-950 p-5 shadow-2xl sm:rounded-3xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#D4AF37]/15 text-[#D4AF37]">
+              <Unlink className="h-5 w-5" />
+            </div>
+            <h2 className="mt-4 text-lg font-extrabold text-white">
+              Release / Unlink Sticker?
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+              Releasing{" "}
+              <strong className="text-white">
+                {confirmReleaseTag.vehicleNumber ||
+                  confirmReleaseTag.vehicleLabel}
+              </strong>{" "}
+              (<span className="font-mono">{confirmReleaseTag.tagCode}</span>)
+              unlinks it from your vehicle and moves it to{" "}
+              <strong className="text-[#D4AF37]">Unassigned Stickers</strong>.
+              The QR code stays in your account so you can reassign it to another
+              vehicle anytime.
+            </p>
+            <div className="mt-6 flex justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={releasingTag}
+                onClick={() => setConfirmReleaseTag(null)}
+                className="rounded-full border border-zinc-700 px-4 py-2 text-xs font-bold text-zinc-300 hover:text-white disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={releasingTag}
+                onClick={() => handleRelease(confirmReleaseTag.tagCode)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-5 py-2 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+              >
+                {releasingTag && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>Yes, Release Sticker</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE UNASSIGNED STICKER CONFIRMATION MODAL */}
+      {confirmDeleteTag && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => !deletingTag && setConfirmDeleteTag(null)}
+        >
+          <div
+            className="max-h-[92vh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-3xl border border-red-500/35 bg-zinc-950 p-5 shadow-2xl sm:rounded-3xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-500/15 text-red-400">
+              <Trash2 className="h-5 w-5" />
+            </div>
+            <h2 className="mt-4 text-lg font-extrabold text-white">
+              Delete Unassigned QR?
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+              Removing{" "}
+              <span className="font-mono font-bold text-white">
+                {confirmDeleteTag.tagCode}
+              </span>{" "}
+              removes it from your account and{" "}
+              <strong className="text-emerald-300">
+                frees up 1 Vehicle QR Slot
+              </strong>
+              . You cannot undo this action.
+            </p>
+            <div className="mt-6 flex justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={deletingTag}
+                onClick={() => setConfirmDeleteTag(null)}
+                className="rounded-full border border-zinc-700 px-4 py-2 text-xs font-bold text-zinc-300 hover:text-white disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingTag}
+                onClick={() => handleDeleteUnassigned(confirmDeleteTag.tagCode)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-red-500 px-5 py-2 text-xs font-extrabold text-white hover:bg-red-400 disabled:opacity-50"
+              >
+                {deletingTag && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>Yes, Delete QR</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PRINTABLE CARD PREVIEW & THEME MODAL */}
+      {cardTag && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setCardTag(null)}
+        >
+          <div
+            className="max-h-[92vh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-[rgba(212,175,55,0.28)] bg-zinc-950 p-4 shadow-2xl sm:rounded-3xl sm:p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-extrabold text-white">
+                Printable Windshield Card
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCardTag(null)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Theme & Vehicle Size Selector */}
+            <div className="mt-3 grid grid-cols-3 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900 p-1">
+              {[
+                { id: "dark" as const, label: "Dark Gold" },
+                { id: "light" as const, label: "Light Pearl" },
+                { id: "shield" as const, label: "Shield Badge" },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setCardTheme(t.id)}
+                  className={`rounded-xl py-2 text-[11px] font-bold transition ${
+                    cardTheme === t.id
+                      ? "bg-[#D4AF37] text-zinc-950"
+                      : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900 p-1">
+              <button
+                type="button"
+                onClick={() => setCardVehicleSize("car")}
+                className={`rounded-xl py-1.5 text-[11px] font-bold transition ${
+                  cardVehicleSize === "car"
+                    ? "bg-zinc-800 text-[#D4AF37]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Car (2.7 &times; 3.3 in)
+              </button>
+              <button
+                type="button"
+                onClick={() => setCardVehicleSize("bike")}
+                className={`rounded-xl py-1.5 text-[11px] font-bold transition ${
+                  cardVehicleSize === "bike"
+                    ? "bg-zinc-800 text-[#D4AF37]"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Bike / Scooter (2.0 &times; 2.4 in)
+              </button>
+            </div>
+
+            {/* Live Card Preview */}
+            <div className="mt-3 flex justify-center overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
+              {cardPreviewUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={cardPreviewUrl}
+                  alt={`Printable QR card for ${cardTag.tagCode}`}
+                  className={`w-auto rounded-xl shadow-lg transition-all ${
+                    cardVehicleSize === "bike" ? "max-h-[40vh]" : "max-h-[52vh]"
+                  }`}
+                />
+              ) : (
+                <div className="flex h-64 items-center justify-center">
+                  <Loader2 className="h-6 w-6 animate-spin text-[#D4AF37]" />
+                </div>
+              )}
+            </div>
+
+            {/* Recommended Print Size Note (outside card) */}
+            <div className="mt-3 rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-3.5 py-2 text-center text-[11px] text-zinc-200">
+              Recommended print size:{" "}
+              <strong className="text-[#D4AF37]">
+                {cardVehicleSize === "bike"
+                  ? "2.0 × 2.4 in (5.1 × 6.1 cm)"
+                  : "2.7 × 3.3 in (6.8 × 8.4 cm)"}
+              </strong>{" "}
+              &bull; {cardVehicleSize === "bike" ? "Outdoor vinyl" : "Matte finish"}
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setCardTag(null)}
+                className="rounded-full border border-zinc-700 px-4 py-2 text-xs font-bold text-zinc-300"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                disabled={!cardPreviewUrl}
+                onClick={handleDownloadCardFile}
+                className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-5 py-2 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Download PNG</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Privacy Plans & Top-Up Modal */}
+      {plansModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-800 bg-zinc-950 p-4 sm:rounded-3xl sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-extrabold text-white sm:text-lg">
+                  Privacy Shield &amp; Call Wallet
+                </h3>
+                <p className="mt-0.5 text-[11px] text-zinc-400 sm:text-xs">
+                  One Privacy Shield protects up to 8 family vehicles — separate
+                  driver numbers &amp; ICE contacts.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPlansModalOpen(false)}
+                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {checkoutError && (
+              <p className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+                {checkoutError}
+              </p>
+            )}
+
+            {/* 2-Tab Switcher: Segmented control on mobile */}
+            <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1 sm:inline-flex sm:gap-2 sm:rounded-full">
+              <button
+                type="button"
+                onClick={() => setPlansModalTab("topups")}
+                className={`rounded-lg px-3 py-2 text-xs font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 ${
+                  plansModalTab === "topups"
+                    ? "bg-[#D4AF37] text-zinc-950"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Call Top-Ups
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlansModalTab("plans")}
+                className={`rounded-lg px-3 py-2 text-xs font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 ${
+                  plansModalTab === "plans"
+                    ? "bg-[#D4AF37] text-zinc-950"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Privacy Shield Packs
+              </button>
+            </div>
+
+            {plansModalTab === "plans" && (
+              <div className="mt-4 space-y-3">
+                {/* Shared benefits strip (compact on mobile) */}
+                <div className="flex flex-wrap gap-x-3 gap-y-1 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 px-3.5 py-2.5 text-[11px] text-zinc-300 sm:hidden">
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3 text-[#D4AF37]" />
+                    Hides phone &amp; WhatsApp
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3 text-[#D4AF37]" />
+                    1 min/call
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3 text-[#D4AF37]" />
+                    Never expires
+                  </span>
+                </div>
+
+                <div className="grid gap-2.5 sm:grid-cols-3 sm:gap-3">
+                {[
+                  {
+                    kind: "privacy_starter",
+                    rank: 1,
+                    name: "Shield Plus",
+                    mrp: "₹149",
+                    price: "₹99",
+                    sub: "one-time",
+                    slotsLabel: "3 Vehicle Slots",
+                    callsLabel: "10 Masked Calls",
+                    badge: "Save ₹50",
+                    badgeTone: "emerald",
+                    points: [
+                      "3 Family Vehicle Slots (2 QRs/vehicle)",
+                      "Lifetime Number Privacy (Push & WhatsApp forever)",
+                      "10 Masked Calls (1 min/call • never expire)",
+                      "Separate driver numbers & ICE per vehicle",
+                    ],
+                  },
+                  {
+                    kind: "privacy_plus",
+                    rank: 2,
+                    name: "Shield Pro",
+                    mrp: "₹349",
+                    price: "₹199",
+                    sub: "one-time",
+                    slotsLabel: "5 Vehicle Slots",
+                    callsLabel: "28 Masked Calls",
+                    badge: "Best for Families",
+                    badgeTone: "gold",
+                    points: [
+                      "5 Family Vehicle Slots (2 QRs/vehicle)",
+                      "Lifetime Number Privacy (Push & WhatsApp forever)",
+                      "28 Masked Calls (1 min/call • never expire)",
+                      "Separate driver numbers & ICE per vehicle",
+                    ],
+                  },
+                  {
+                    kind: "privacy_pro",
+                    rank: 3,
+                    name: "Shield Ultra",
+                    mrp: "₹799",
+                    price: "₹449",
+                    sub: "one-time",
+                    slotsLabel: "8 Vehicle Slots",
+                    callsLabel: "70 Masked Calls",
+                    badge: "Max Value • 44% OFF",
+                    badgeTone: "emerald",
+                    points: [
+                      "8 Family Vehicle Slots (2 QRs/vehicle)",
+                      "Lifetime Number Privacy (Push & WhatsApp forever)",
+                      "70 Masked Calls (1 min/call • never expire)",
+                      "Separate driver numbers & ICE per vehicle",
+                    ],
+                  },
+                ].map((plan) => {
+                  const rankMap: Record<string, number> = {
+                    privacy_starter: 1,
+                    privacy_plus: 2,
+                    privacy_pro: 3,
+                    privacy_lifetime: 4,
+                  };
+                  const currentRank = privacyPlan?.isActive
+                    ? rankMap[privacyPlan.planType || ""] ?? 0
+                    : 0;
+                  const isCurrent =
+                    Boolean(privacyPlan?.isActive) && currentRank === plan.rank;
+                  const isLower =
+                    Boolean(privacyPlan?.isActive) && plan.rank < currentRank;
+                  const isUpgrade =
+                    Boolean(privacyPlan?.isActive) && plan.rank > currentRank;
+                  const ctaLabel = isCurrent
+                    ? "Current Plan"
+                    : isLower
+                      ? "Included"
+                      : isUpgrade
+                        ? `Upgrade to ${plan.name}`
+                        : `Unlock ${plan.name}`;
+                  const mobileCtaLabel = isCurrent
+                    ? "Current"
+                    : isLower
+                      ? "Included"
+                      : isUpgrade
+                        ? "Upgrade"
+                        : "Unlock";
+
+                  return (
+                  <div
+                    key={plan.kind}
+                    className={`flex flex-col justify-between rounded-2xl border p-3.5 sm:p-4 ${
+                      isCurrent
+                        ? "border-emerald-500/60 bg-emerald-500/10"
+                        : plan.kind === "privacy_plus"
+                          ? "border-[#D4AF37]/60 bg-zinc-900/90"
+                          : "border-zinc-800 bg-zinc-900/70"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-extrabold text-white sm:text-xs sm:font-bold sm:text-zinc-300">
+                          {plan.name}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            isCurrent
+                              ? "bg-emerald-500/20 text-emerald-300"
+                              : plan.badgeTone === "gold"
+                                ? "bg-[#D4AF37]/20 text-[#D4AF37]"
+                                : "bg-emerald-500/15 text-emerald-300"
+                          }`}
+                        >
+                          {isCurrent ? "Active Plan" : plan.badge}
+                        </span>
+                      </div>
+
+                      {/* Mobile compact row: Key perks + price + button */}
+                      <div className="mt-2 flex items-center justify-between gap-3 sm:hidden">
+                        <div className="space-y-0.5">
+                          <p className="text-xs font-bold text-[#D4AF37]">
+                            {plan.slotsLabel} &bull; {plan.callsLabel}
+                          </p>
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-xs text-zinc-500 line-through">
+                              {plan.mrp}
+                            </span>
+                            <span className="text-xl font-black text-white">
+                              {plan.price}
+                            </span>
+                            <span className="text-[10px] text-zinc-400">
+                              {plan.sub}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={
+                            checkoutLoadingKind !== null || isCurrent || isLower
+                          }
+                          onClick={() => handleRazorpayCheckout(plan.kind)}
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold disabled:opacity-50 ${
+                            isCurrent || isLower
+                              ? "border border-zinc-700 bg-zinc-900 text-zinc-300"
+                              : "bg-[#D4AF37] text-zinc-950 hover:bg-[#e8c755]"
+                          }`}
+                        >
+                          {checkoutLoadingKind === plan.kind ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : !isCurrent && !isLower ? (
+                            <CreditCard className="h-3.5 w-3.5" />
+                          ) : null}
+                          <span>{mobileCtaLabel}</span>
+                        </button>
+                      </div>
+
+                      {/* Desktop full card layout */}
+                      <div className="hidden sm:block">
+                        <div className="mt-2 flex items-baseline gap-2">
+                          <span className="text-xs font-semibold text-zinc-500 line-through">
+                            {plan.mrp}
+                          </span>
+                          <span className="text-2xl font-black text-white">
+                            {plan.price}
+                          </span>
+                          <span className="text-[11px] font-normal text-zinc-400">
+                            {plan.sub}
+                          </span>
+                        </div>
+                        <ul className="mt-3 space-y-1.5">
+                          {plan.points.map((pt) => (
+                            <li
+                              key={pt}
+                              className="flex items-start gap-1.5 text-[11px] text-zinc-300"
+                            >
+                              <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-[#D4AF37]" />
+                              <span>{pt}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        {isUpgrade && (
+                          <p className="mt-2.5 text-[10px] font-semibold text-emerald-300">
+                            Upgrades slots + adds {plan.callsLabel} to your
+                            existing wallet.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={
+                        checkoutLoadingKind !== null || isCurrent || isLower
+                      }
+                      onClick={() => handleRazorpayCheckout(plan.kind)}
+                      className={`mt-4 hidden items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold disabled:opacity-50 sm:inline-flex ${
+                        isCurrent || isLower
+                          ? "border border-zinc-700 bg-zinc-900 text-zinc-300"
+                          : "bg-[#D4AF37] text-zinc-950 hover:bg-[#e8c755]"
+                      }`}
+                    >
+                      {checkoutLoadingKind === plan.kind ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : !isCurrent && !isLower ? (
+                        <CreditCard className="h-3.5 w-3.5" />
+                      ) : null}
+                      <span>{ctaLabel}</span>
+                    </button>
+                  </div>
+                  );
+                })}
+                </div>
+              </div>
+            )}
+
+            {plansModalTab === "topups" && (
+              <div className="mt-4">
+                <div>
+                  <h4 className="text-sm font-extrabold text-white">
+                    Masked Call Top-Ups (No Expiry)
+                  </h4>
+                  <p className="text-[11px] text-zinc-400">
+                    Credits never expire — App Push stays free even at 0 calls.
+                  </p>
+                </div>
+                {!privacyPlan?.isActive && (
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-3.5 py-2.5 text-xs text-zinc-200">
+                    <span className="text-[11px]">
+                      Unlock any Privacy Shield pack first to add Call Top-Ups.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPlansModalTab("plans")}
+                      className="shrink-0 rounded-full bg-[#D4AF37] px-3 py-1 text-[11px] font-extrabold text-zinc-950"
+                    >
+                      View Packs
+                    </button>
+                  </div>
+                )}
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-3 sm:gap-3">
+                  {[
+                    {
+                      kind: "topup_49",
+                      title: "+6 Masked Calls",
+                      mrp: "₹69",
+                      price: "₹49",
+                      tag: "Save ₹20",
+                    },
+                    {
+                      kind: "topup_99",
+                      title: "+13 Masked Calls",
+                      mrp: "₹149",
+                      price: "₹99",
+                      tag: "34% OFF",
+                    },
+                    {
+                      kind: "topup_199",
+                      title: "+26 Masked Calls",
+                      mrp: "₹299",
+                      price: "₹199",
+                      tag: "Best Rate",
+                    },
+                  ].map((t) => (
+                    <button
+                      key={t.kind}
+                      type="button"
+                      disabled={
+                        !privacyPlan?.isActive || checkoutLoadingKind !== null
+                      }
+                      onClick={() => handleRazorpayCheckout(t.kind)}
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3.5 text-left transition hover:border-[#D4AF37]/50 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-col sm:items-stretch sm:justify-between"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 sm:justify-between">
+                          <span className="text-xs font-bold text-white">
+                            {t.title}
+                          </span>
+                          <span className="rounded-full bg-[#D4AF37]/15 px-2 py-0.5 text-[9px] font-bold text-[#D4AF37]">
+                            {t.tag}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-zinc-400">
+                          1 min/call &bull; Never expires
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-baseline gap-1.5 sm:pt-1">
+                        <span className="text-[11px] text-zinc-500 line-through">
+                          {t.mrp}
+                        </span>
+                        <span className="rounded-full bg-[#D4AF37]/15 px-3 py-1 text-xs font-extrabold text-[#D4AF37]">
+                          {checkoutLoadingKind === t.kind ? "..." : t.price}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Physical Sticker Order Modal (Clean 2-Step Wizard) */}
+      {stickerModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-800 bg-zinc-950 p-4 sm:rounded-3xl sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-[#D4AF37]/15 px-2.5 py-0.5 text-[10px] font-extrabold text-[#D4AF37]">
+                    Step{" "}
+                    {privacyPlan?.isActive
+                      ? stickerStep === 3
+                        ? 2
+                        : 1
+                      : stickerStep}{" "}
+                    of {privacyPlan?.isActive ? 2 : 3}
+                  </span>
+                  <span className="text-[11px] font-semibold text-zinc-400">
+                    {stickerStep === 1
+                      ? "Customize Sticker"
+                      : stickerStep === 2
+                        ? "Privacy Shield Plan"
+                        : "Delivery & Payment"}
+                  </span>
+                  {stickerCart.length > 0 && (
+                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-300">
+                      In Cart: {stickerCart.reduce((a, b) => a + b.qty, 0)} &bull; ₹
+                      {99 +
+                        Math.max(
+                          0,
+                          stickerCart.reduce((a, b) => a + b.qty, 0) - 1
+                        ) *
+                          50}
+                    </span>
+                  )}
+                </div>
+                <h3 className="mt-1.5 text-base font-extrabold text-white sm:text-lg">
+                  Order QR Tag Sticker
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStickerModalOpen(false)}
+                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {checkoutError && (
+              <p className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+                {checkoutError}
+              </p>
+            )}
+
+            {stickerStep === 1 && (
+              <>
+                {/* Step 1: Select Vehicle QR & Sticker Template + Live Preview */}
+                <div className="mt-3.5 flex flex-col-reverse gap-3.5 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3.5 sm:grid sm:grid-cols-[1fr_176px] sm:items-center sm:p-4">
+                  <div className="min-w-0 space-y-3">
+                    <div className="rounded-xl border border-[#D4AF37]/25 bg-[#D4AF37]/5 px-3 py-2 text-[11px] text-zinc-300">
+                      <strong className="text-[#D4AF37]">Scan-to-Link Sticker:</strong>{" "}
+                      Ships ready to stick. Scan on arrival to link to an existing or new vehicle (up to 2 QRs/vehicle).
+                    </div>
+
+                    {/* Quick Family Combos (1-tap presets) */}
+                    <div>
+                      <label className="text-[11px] font-bold text-zinc-300">
+                        Quick Family Combos
+                      </label>
+                      <div className="mt-1 grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setStickerCart([
+                              { template: "dark", size: "car", qty: 1 },
+                              { template: "shield", size: "bike", qty: 1 },
+                            ])
+                          }
+                          className="rounded-xl border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2.5 py-2 text-left transition hover:bg-[#D4AF37]/20"
+                        >
+                          <p className="text-[11px] font-extrabold text-white">
+                            Car + Bike
+                          </p>
+                          <p className="text-[10px] font-bold text-[#D4AF37]">
+                            2 Stickers &bull; ₹149
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setStickerCart([
+                              { template: "dark", size: "car", qty: 2 },
+                              { template: "shield", size: "bike", qty: 2 },
+                            ])
+                          }
+                          className="rounded-xl border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2.5 py-2 text-left transition hover:bg-[#D4AF37]/20"
+                        >
+                          <p className="text-[11px] font-extrabold text-white">
+                            Family 4-Pack
+                          </p>
+                          <p className="text-[10px] font-bold text-[#D4AF37]">
+                            2 Car + 2 Bike &bull; ₹249
+                          </p>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold text-zinc-300">
+                        1. Vehicle Size
+                      </label>
+                      <div className="mt-1 grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOrderVehicleSize("car")}
+                          className={`rounded-xl border px-2.5 py-2 text-[11px] font-bold transition ${
+                            selectedOrderVehicleSize === "car"
+                              ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white"
+                              : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          Car (2.7&times;3.3&quot;)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOrderVehicleSize("bike")}
+                          className={`rounded-xl border px-2.5 py-2 text-[11px] font-bold transition ${
+                            selectedOrderVehicleSize === "bike"
+                              ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white"
+                              : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          Bike (2.0&times;2.4&quot;)
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold text-zinc-300">
+                        2. Sticker Template
+                      </label>
+                      <div className="mt-1 grid grid-cols-3 gap-1.5">
+                        {[
+                          {
+                            id: "dark" as const,
+                            name: "Dark",
+                            swatch:
+                              "bg-zinc-950 border-[#D4AF37]/60 text-[#D4AF37]",
+                          },
+                          {
+                            id: "light" as const,
+                            name: "Light",
+                            swatch:
+                              "bg-stone-100 border-stone-400 text-zinc-900",
+                          },
+                          {
+                            id: "shield" as const,
+                            name: "Shield",
+                            swatch:
+                              "bg-zinc-900 border-[#D4AF37] text-[#D4AF37]",
+                          },
+                        ].map((tpl) => (
+                          <button
+                            key={tpl.id}
+                            type="button"
+                            onClick={() => setSelectedOrderTemplate(tpl.id)}
+                            className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11px] font-bold transition ${
+                              selectedOrderTemplate === tpl.id
+                                ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white"
+                                : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white"
+                            }`}
+                          >
+                            <span
+                              className={`h-2.5 w-2.5 shrink-0 rounded-full border ${tpl.swatch}`}
+                            />
+                            <span className="truncate">{tpl.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Live Sticker Showcase (exact canvas render matching Car/Bike & Template) */}
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-zinc-800/80 bg-[radial-gradient(circle_at_center,rgba(212,175,55,0.12),transparent_72%)] bg-zinc-950/90 p-3">
+                    {orderPreviewUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={orderPreviewUrl}
+                        alt={`Sticker preview (${selectedOrderTemplate}, ${selectedOrderVehicleSize})`}
+                        className={`h-auto drop-shadow-[0_10px_24px_rgba(0,0,0,0.6)] transition-all ${
+                          selectedOrderVehicleSize === "bike"
+                            ? "w-[116px] sm:w-[132px]"
+                            : "w-[138px] sm:w-[152px]"
+                        }`}
+                      />
+                    ) : (
+                      <div className="flex h-[160px] w-[132px] items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950">
+                        <Loader2 className="h-5 w-5 animate-spin text-[#D4AF37]" />
+                      </div>
+                    )}
+                    <span className="mt-2 rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#D4AF37]">
+                      {selectedOrderVehicleSize === "bike"
+                        ? "2.0 × 2.4 in • Bike"
+                        : "2.7 × 3.3 in • Car"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Quantity + Add to Multi-Sticker Order */}
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold text-zinc-300">
+                      Qty:
+                    </span>
+                    <div className="inline-flex items-center rounded-full border border-zinc-700 bg-zinc-950">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedOrderQty((q) => Math.max(1, q - 1))
+                        }
+                        className="px-2.5 py-1 text-xs font-extrabold text-zinc-300 hover:text-white"
+                      >
+                        -
+                      </button>
+                      <span className="min-w-[24px] text-center text-xs font-extrabold text-[#D4AF37]">
+                        {selectedOrderQty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedOrderQty((q) => Math.min(20, q + 1))
+                        }
+                        className="px-2.5 py-1 text-xs font-extrabold text-zinc-300 hover:text-white"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStickerCart((prev) => {
+                        const idx = prev.findIndex(
+                          (item) =>
+                            item.template === selectedOrderTemplate &&
+                            item.size === selectedOrderVehicleSize
+                        );
+                        if (idx >= 0) {
+                          return prev.map((item, i) =>
+                            i === idx
+                              ? {
+                                  ...item,
+                                  qty: Math.min(20, item.qty + selectedOrderQty),
+                                }
+                              : item
+                          );
+                        }
+                        return [
+                          ...prev,
+                          {
+                            template: selectedOrderTemplate,
+                            size: selectedOrderVehicleSize,
+                            qty: selectedOrderQty,
+                          },
+                        ];
+                      });
+                      setSelectedOrderQty(1);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/50 bg-[#D4AF37]/15 px-3.5 py-1.5 text-[11px] font-extrabold text-[#D4AF37] hover:bg-[#D4AF37]/25"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>
+                      Add {selectedOrderQty}&times;{" "}
+                      {selectedOrderTemplate === "shield"
+                        ? "Shield"
+                        : selectedOrderTemplate === "light"
+                          ? "Light"
+                          : "Dark"}{" "}
+                      ({selectedOrderVehicleSize === "bike" ? "Bike" : "Car"})
+                    </span>
+                  </button>
+                </div>
+
+                {/* Order Cart Items (Always visible so user sees added count & total) */}
+                <div className="mt-3 rounded-2xl border border-[#D4AF37]/30 bg-zinc-900/50 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-extrabold text-white">
+                      Your Cart (
+                      {stickerCart.reduce((a, b) => a + b.qty, 0)} added
+                      {stickerCart.length > 0
+                        ? ` • ₹${99 + Math.max(0, stickerCart.reduce((a, b) => a + b.qty, 0) - 1) * 50}`
+                        : ""}
+                      )
+                    </span>
+                    {stickerCart.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setStickerCart([])}
+                        className="text-[10px] font-bold text-red-400 hover:text-red-300"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  {stickerCart.length > 0 ? (
+                    <div className="mt-2 space-y-1.5">
+                      {stickerCart.map((c, idx) => (
+                        <div
+                          key={`${c.template}-${c.size}`}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-[11px]"
+                        >
+                          <span className="font-bold text-zinc-200">
+                            {c.template === "shield"
+                              ? "Shield"
+                              : c.template === "light"
+                                ? "Light Pearl"
+                                : "Dark Gold"}{" "}
+                            &bull;{" "}
+                            <span className="text-[#D4AF37]">
+                              {c.size === "bike"
+                                ? 'Bike (2.0×2.4")'
+                                : 'Car (2.7×3.3")'}
+                            </span>
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStickerCart((prev) =>
+                                  prev
+                                    .map((x, i) =>
+                                      i === idx ? { ...x, qty: x.qty - 1 } : x
+                                    )
+                                    .filter((x) => x.qty > 0)
+                                )
+                              }
+                              className="rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] font-bold text-zinc-300"
+                            >
+                              -
+                            </button>
+                            <span className="min-w-[16px] text-center font-mono font-bold text-white">
+                              {c.qty}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStickerCart((prev) =>
+                                  prev.map((x, i) =>
+                                    i === idx
+                                      ? { ...x, qty: Math.min(20, x.qty + 1) }
+                                      : x
+                                  )
+                                )
+                              }
+                              className="rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] font-bold text-zinc-300"
+                            >
+                              +
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStickerCart((prev) =>
+                                  prev.filter((_, i) => i !== idx)
+                                )
+                              }
+                              className="ml-1 text-zinc-500 hover:text-red-400"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-1.5 text-[11px] text-zinc-400">
+                      Cart is empty &mdash; tap{" "}
+                      <strong className="text-[#D4AF37]">+ Add</strong> above to
+                      mix Car &amp; Bike stickers, or click Next to order{" "}
+                      {selectedOrderQty}&times;{" "}
+                      {selectedOrderTemplate === "shield"
+                        ? "Shield"
+                        : selectedOrderTemplate === "light"
+                          ? "Light"
+                          : "Dark"}{" "}
+                      ({selectedOrderVehicleSize === "bike" ? "Bike" : "Car"}).
+                    </p>
+                  )}
+                </div>
+
+                <p className="mt-3 text-center text-[11px] text-zinc-400">
+                  ₹99 for 1st sticker + ₹50 each extra sticker &bull; Shipping
+                  calculated at delivery
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (stickerCart.length === 0) {
+                      setStickerCart([
+                        {
+                          template: selectedOrderTemplate,
+                          size: selectedOrderVehicleSize,
+                          qty: selectedOrderQty,
+                        },
+                      ]);
+                    }
+                    goToStickerStep(privacyPlan?.isActive ? 3 : 2);
+                  }}
+                  className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] py-3 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+                >
+                  <span>
+                    {privacyPlan?.isActive
+                      ? "Next: Delivery & Pay"
+                      : "Next: Privacy Shield"}{" "}
+                    (
+                    {stickerCart.length > 0
+                      ? stickerCart.reduce((a, b) => a + b.qty, 0)
+                      : selectedOrderQty}{" "}
+                    sticker
+                    {(stickerCart.length > 0
+                      ? stickerCart.reduce((a, b) => a + b.qty, 0)
+                      : selectedOrderQty) > 1
+                      ? "s"
+                      : ""}{" "}
+                    &bull; ₹
+                    {99 +
+                      Math.max(
+                        0,
+                        (stickerCart.length > 0
+                          ? stickerCart.reduce((a, b) => a + b.qty, 0)
+                          : selectedOrderQty) - 1
+                      ) *
+                        50}
+                    )
+                  </span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </>
+            )}
+
+            {stickerStep === 2 && !privacyPlan?.isActive && (
+              <>
+                <div className="mt-4 rounded-2xl border border-[#D4AF37]/45 bg-gradient-to-br from-[#D4AF37]/12 via-zinc-900/90 to-zinc-950 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <ShieldCheck className="h-5 w-5 shrink-0 text-[#D4AF37]" />
+                      <div>
+                        <p className="text-sm font-extrabold text-white">
+                          Protect Your Family&apos;s Vehicles with Privacy Shield
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-zinc-300">
+                          One pack protects up to 8 family vehicles — lifetime
+                          number privacy (Push &amp; WhatsApp forever) + masked
+                          call credits.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3.5 space-y-2">
+                    {(
+                      [
+                        {
+                          id: "",
+                          name: "Skip — Free Direct Mode",
+                          price: "₹0",
+                          badge: "",
+                          meta: "Your phone & WhatsApp number are visible to scanners",
+                        },
+                        {
+                          id: "privacy_starter",
+                          name: "Shield Plus",
+                          price: "+₹99",
+                          badge: "Recommended",
+                          meta: "3 Family Vehicles • 10 Masked Calls • Lifetime Push/WA Privacy",
+                        },
+                        {
+                          id: "privacy_plus",
+                          name: "Shield Pro",
+                          price: "+₹199",
+                          badge: "Best for Families",
+                          meta: "5 Family Vehicles • 28 Masked Calls • Lifetime Push/WA Privacy",
+                        },
+                        {
+                          id: "privacy_pro",
+                          name: "Shield Ultra",
+                          price: "+₹449",
+                          badge: "Max Value",
+                          meta: "8 Family Vehicles • 70 Masked Calls • Lifetime Push/WA Privacy",
+                        },
+                      ] as const
+                    ).map((opt) => {
+                      const active = cartPrivacyAddon === opt.id;
+                      return (
+                        <button
+                          key={opt.id || "none"}
+                          type="button"
+                          onClick={() => setCartPrivacyAddon(opt.id)}
+                          className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition ${
+                            active
+                              ? "border-[#D4AF37] bg-[#D4AF37]/18 text-white"
+                              : "border-zinc-800 bg-zinc-950/75 text-zinc-300 hover:border-zinc-700"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-extrabold">
+                                {opt.name}
+                              </span>
+                              {opt.badge && (
+                                <span className="rounded-full bg-[#D4AF37]/20 px-2 py-0.5 text-[10px] font-bold text-[#D4AF37]">
+                                  {opt.badge}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-zinc-400">
+                              {opt.meta}
+                            </p>
+                          </div>
+                          <span className="shrink-0 text-sm font-black text-[#D4AF37]">
+                            {opt.price}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => goToStickerStep(1)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-700 px-4 py-2.5 text-xs font-bold text-zinc-300 hover:text-white"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Back</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToStickerStep(3)}
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#D4AF37] py-3 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+                  >
+                    <span>
+                      Next: Delivery &amp; Pay (₹
+                      {99 +
+                        Math.max(
+                          0,
+                          (stickerCart.length > 0
+                            ? stickerCart.reduce((a, b) => a + b.qty, 0)
+                            : selectedOrderQty) - 1
+                        ) *
+                          50 +
+                        (cartPrivacyAddon === "privacy_starter"
+                          ? 99
+                          : cartPrivacyAddon === "privacy_plus"
+                            ? 199
+                            : cartPrivacyAddon === "privacy_pro"
+                              ? 449
+                              : 0)}
+                      )
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </>
+            )}
+
+            {stickerStep === 3 && (
+              <>
+                {/* Selected Summary Pill */}
+                <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-[11px]">
+                  <span className="truncate font-bold text-zinc-200">
+                    {stickerCart.length > 0
+                      ? stickerCart
+                          .map(
+                            (c) =>
+                              `${c.qty}× ${c.template.toUpperCase()} (${c.size.toUpperCase()})`
+                          )
+                          .join(", ")
+                      : `${selectedOrderQty}× ${selectedOrderTemplate.toUpperCase()} (${selectedOrderVehicleSize.toUpperCase()})`}
+                    {!privacyPlan?.isActive && cartPrivacyAddon && (
+                      <span className="ml-1.5 text-[#D4AF37]">
+                        +{" "}
+                        {cartPrivacyAddon === "privacy_starter"
+                          ? "Shield Plus (₹99)"
+                          : cartPrivacyAddon === "privacy_plus"
+                            ? "Shield Pro (₹199)"
+                            : "Shield Ultra (₹449)"}
+                      </span>
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      goToStickerStep(privacyPlan?.isActive ? 1 : 2)
+                    }
+                    className="shrink-0 font-bold text-[#D4AF37] underline"
+                  >
+                    Change
+                  </button>
+                </div>
+
+                {/* Pincode Delivery Check */}
+                <div className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3">
+                  <label className="text-[11px] font-bold text-zinc-300">
+                    Delivery Pincode &amp; Rate
+                  </label>
+                  <div className="mt-1.5 flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={shipPincode}
+                      onChange={(e) => {
+                        setShipPincode(e.target.value.replace(/\D/g, ""));
+                        setShipQuote(null);
+                      }}
+                      placeholder="6-digit pincode (e.g. 110024)"
+                      className="min-w-0 flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-[#D4AF37] sm:text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={quotingShipping}
+                      onClick={handleCheckShippingQuote}
+                      className="shrink-0 rounded-xl bg-zinc-800 px-4 py-2 text-xs font-bold text-white hover:bg-zinc-700 disabled:opacity-50"
+                    >
+                      {quotingShipping ? "..." : "Check"}
+                    </button>
+                  </div>
+                  {quoteError && (
+                    <p className="mt-2 text-[11px] text-red-400">
+                      {quoteError}
+                    </p>
+                  )}
+                  {shipQuote && (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-emerald-300">
+                      <span className="inline-flex items-center gap-1">
+                        <Truck className="h-3.5 w-3.5" />
+                        {shipQuote.courier} &bull; {shipQuote.etaDays}
+                      </span>
+                      <span className="font-bold">
+                        Shipping: ₹{shipQuote.shippingFee}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-3 space-y-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      value={shipName}
+                      onChange={(e) => setShipName(e.target.value)}
+                      placeholder="Recipient Full Name"
+                      className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white outline-none focus:border-[#D4AF37] sm:py-2 sm:text-xs"
+                    />
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      value={shipPhone}
+                      onChange={(e) => setShipPhone(e.target.value)}
+                      placeholder="10-digit Mobile"
+                      className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white outline-none focus:border-[#D4AF37] sm:py-2 sm:text-xs"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    value={shipAddress}
+                    onChange={(e) => setShipAddress(e.target.value)}
+                    placeholder="House / Flat, Street, Landmark"
+                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white outline-none focus:border-[#D4AF37] sm:py-2 sm:text-xs"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={shipCity}
+                      onChange={(e) => setShipCity(e.target.value)}
+                      placeholder="City"
+                      className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white outline-none focus:border-[#D4AF37] sm:py-2 sm:text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={shipState}
+                      onChange={(e) => setShipState(e.target.value)}
+                      placeholder="State"
+                      className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white outline-none focus:border-[#D4AF37] sm:py-2 sm:text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="sticky bottom-0 mt-4 flex items-center justify-between gap-2 border-t border-zinc-800 bg-zinc-950/95 pt-3 pb-1 backdrop-blur-sm sm:static sm:mt-5 sm:pt-4 sm:pb-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      goToStickerStep(privacyPlan?.isActive ? 1 : 2)
+                    }
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-700 px-3.5 py-2.5 text-xs font-bold text-zinc-300 hover:text-white"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Back</span>
+                  </button>
+                  <div className="text-right">
+                    <p className="text-[10px] text-zinc-400">
+                      Total (incl. ₹{shipQuote?.shippingFee ?? 49} ship)
+                    </p>
+                    <p className="text-base font-black text-white">
+                      ₹
+                      {99 +
+                        Math.max(
+                          0,
+                          (stickerCart.length > 0
+                            ? stickerCart.reduce((a, b) => a + b.qty, 0)
+                            : selectedOrderQty) - 1
+                        ) *
+                          50 +
+                        (!privacyPlan?.isActive &&
+                        cartPrivacyAddon === "privacy_starter"
+                          ? 99
+                          : !privacyPlan?.isActive &&
+                              cartPrivacyAddon === "privacy_plus"
+                            ? 199
+                            : !privacyPlan?.isActive &&
+                                cartPrivacyAddon === "privacy_pro"
+                              ? 449
+                              : 0) +
+                        (shipQuote?.shippingFee ?? 49)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={checkoutLoadingKind !== null}
+                    onClick={() => handleRazorpayCheckout("sticker_custom")}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+                  >
+                    {checkoutLoadingKind === "sticker_custom" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <CreditCard className="h-3.5 w-3.5" />
+                    )}
+                    <span>Pay &amp; Order</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      {/* QR Slot Top-Ups Modal (Available to Free & Paid users) */}
+      {qrModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="max-h-[92vh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-800 bg-zinc-950 p-5 sm:rounded-3xl sm:p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-extrabold text-white">
+                  Add Extra Vehicle Slots
+                </h3>
+                <p className="text-xs text-zinc-400">
+                  Using{" "}
+                  {privacyPlan?.usedQrSlots ??
+                    new Set(tags.map((t) => t.vehicleNumber || t.tagCode))
+                      .size}{" "}
+                  of {privacyPlan?.maxQrSlots ?? 2} Vehicle Slots (up to 2 QRs
+                  per vehicle). Extra slots never expire.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrModalOpen(false)}
+                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {(privacyPlan?.usedQrSlots ??
+              new Set(tags.map((t) => t.vehicleNumber || t.tagCode)).size) >=
+              (privacyPlan?.maxQrSlots ?? 2) && (
+              <div className="mt-3 rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-xs text-zinc-200">
+                <p className="font-bold text-[#D4AF37]">
+                  All {privacyPlan?.maxQrSlots ?? 2} Vehicle Slots are in use
+                </p>
+                <p className="mt-0.5 text-[11px] text-zinc-300">
+                  Add extra Vehicle Slots below, or{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQrModalOpen(false);
+                      setPlansModalTab("plans");
+                      setPlansModalOpen(true);
+                    }}
+                    className="font-bold text-[#D4AF37] underline"
+                  >
+                    upgrade your Privacy Shield pack
+                  </button>{" "}
+                  for more vehicle slots + masked calls.
+                </p>
+              </div>
+            )}
+
+            {checkoutError && (
+              <p className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+                {checkoutError}
+              </p>
+            )}
+
+            <div className="mt-4 space-y-3">
+              {[
+                {
+                  kind: "qr_topup_49",
+                  title: "+2 Vehicle Slots",
+                  mrp: "₹69",
+                  price: "₹49",
+                  tag: "Save ₹20",
+                },
+                {
+                  kind: "qr_topup_99",
+                  title: "+5 Vehicle Slots",
+                  mrp: "₹149",
+                  price: "₹99",
+                  tag: "Best Value",
+                },
+              ].map((slotPack) => (
+                <button
+                  key={slotPack.kind}
+                  type="button"
+                  disabled={checkoutLoadingKind !== null}
+                  onClick={() => handleRazorpayCheckout(slotPack.kind)}
+                  className="flex w-full items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left transition hover:border-[#D4AF37]/60 disabled:opacity-50"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-extrabold text-white">
+                        {slotPack.title}
+                      </span>
+                      <span className="rounded-full bg-[#D4AF37]/15 px-2 py-0.5 text-[10px] font-bold text-[#D4AF37]">
+                        {slotPack.tag}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-zinc-400">
+                      Works with both Free Direct &amp; Privacy Shield modes
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className="block text-[11px] text-zinc-500 line-through">
+                      {slotPack.mrp}
+                    </span>
+                    <span className="text-lg font-black text-[#D4AF37]">
+                      {checkoutLoadingKind === slotPack.kind
+                        ? "..."
+                        : slotPack.price}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Payment / Activation Success Modal */}
+      {activationSuccess && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-3xl border border-emerald-500/40 bg-zinc-950 p-6 text-center shadow-2xl">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/15">
+              <CheckCircle2 className="h-8 w-8 text-emerald-400" />
+            </div>
+            <h3 className="mt-4 text-lg font-black text-white">
+              {activationSuccess.title}
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-300">
+              {activationSuccess.subtitle}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setActivationSuccess(null);
+                setPlansModalOpen(false);
+              }}
+              className="mt-5 w-full rounded-full bg-[#D4AF37] py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+      {/* DND Mode Timer Bottomsheet */}
+      {dndModalVehicle && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="w-full max-w-md rounded-t-3xl border border-zinc-800 bg-zinc-950 p-5 sm:rounded-3xl sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-300">
+                  <Moon className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-white">
+                    Enable DND Mode
+                  </h3>
+                  <p className="text-[11px] font-semibold text-indigo-300">
+                    {dndModalVehicle.label}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDndModalVehicle(null)}
+                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-zinc-400">
+              Temporarily pauses parking alerts &amp; calls for all QRs on this
+              vehicle. Auto-resumes when the timer ends (Emergency ICE stays
+              visible).
+            </p>
+
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {DND_OPTIONS.map((opt) => {
+                const active = dndMinutes === opt.minutes;
+                return (
+                  <button
+                    key={opt.minutes}
+                    type="button"
+                    onClick={() => setDndMinutes(opt.minutes)}
+                    className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold transition ${
+                      active
+                        ? "border-indigo-400 bg-indigo-500/20 text-white"
+                        : "border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDndModalVehicle(null)}
+                className="rounded-full border border-zinc-700 px-4 py-2.5 text-xs font-bold text-zinc-300 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingDnd}
+                onClick={() =>
+                  handleSetVehicleDnd(dndModalVehicle, dndMinutes)
+                }
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-indigo-500 px-5 py-2.5 text-xs font-extrabold text-white hover:bg-indigo-400 disabled:opacity-50"
+              >
+                {savingDnd ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  Turn On DND (
+                  {DND_OPTIONS.find((o) => o.minutes === dndMinutes)?.label})
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AwarenessShell>
+  );
+}

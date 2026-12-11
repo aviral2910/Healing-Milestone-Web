@@ -7,94 +7,94 @@ const SPLIT_ROUNDS = {
   yellow: {
     roundId: 'yellow',
     roundName: 'Yellow Round',
-    lightBg: 'background-color: #fffdfa; background-image: radial-gradient(ellipse at 50% 30%, #fef3c7 0%, #fffbeb 50%, #fffdfa 100%);',
-    lightBorder: '#b45309',
-    lightAccent: '#d97706',
+    lightBg: 'background-color: #ffffff;',
+    lightBorder: '#a16207',
+    lightAccent: '#ca8a04',
     lightText: '#1c1917',
     lightSubtext: '#292524',
     lightMuted: '#57534e',
-    lightGlow: 'rgba(217, 119, 6, 0.22)',
-    darkBg: 'background-color: #0c0a09; background-image: radial-gradient(ellipse at 50% 25%, #38240b 0%, #1c1308 55%, #0c0a09 100%);',
-    darkBorder: '#f59e0b',
-    darkAccent: '#fbbf24',
+    lightGlow: 'rgba(0, 0, 0, 0.08)',
+    darkBg: 'background-color: #140d02; background-image: radial-gradient(ellipse at 50% 25%, #422a05 0%, #241703 55%, #140d02 100%);',
+    darkBorder: '#eab308',
+    darkAccent: '#facc15',
     darkText: '#ffffff',
-    darkGlow: 'rgba(245, 158, 11, 0.45)',
-    darkGlowLight: 'rgba(251, 191, 36, 0.3)',
-    darkPlaqueBg: 'linear-gradient(135deg, rgba(30, 22, 10, 0.96) 0%, rgba(18, 14, 8, 0.98) 100%)',
-    darkRibbon: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
+    darkGlow: 'rgba(234, 179, 8, 0.45)',
+    darkGlowLight: 'rgba(250, 204, 21, 0.35)',
+    darkPlaqueBg: 'linear-gradient(135deg, rgba(46, 30, 6, 0.96) 0%, rgba(24, 16, 3, 0.98) 100%)',
+    darkRibbon: 'linear-gradient(135deg, #ca8a04 0%, #854d0e 100%)',
     darkRibbonBorder: '#fef08a',
-    darkFooterBg: 'rgba(26, 20, 12, 0.96)',
-    darkFooterBorder: 'rgba(245, 158, 11, 0.4)',
-    foldGuide: '#d97706'
+    darkFooterBg: 'rgba(24, 16, 3, 0.96)',
+    darkFooterBorder: 'rgba(234, 179, 8, 0.4)',
+    foldGuide: '#a16207'
   },
   green: {
     roundId: 'green',
     roundName: 'Green Round',
-    lightBg: 'background-color: #fffdfa; background-image: radial-gradient(ellipse at 50% 30%, #d1fae5 0%, #ecfdf5 50%, #fffdfa 100%);',
-    lightBorder: '#047857',
-    lightAccent: '#059669',
+    lightBg: 'background-color: #ffffff;',
+    lightBorder: '#3f5e1b',
+    lightAccent: '#ca8a04',
     lightText: '#1c1917',
     lightSubtext: '#292524',
     lightMuted: '#57534e',
-    lightGlow: 'rgba(5, 150, 105, 0.22)',
-    darkBg: 'background-color: #050e09; background-image: radial-gradient(ellipse at 50% 25%, #0a3322 0%, #061c12 55%, #050e09 100%);',
-    darkBorder: '#10b981',
-    darkAccent: '#34d399',
+    lightGlow: 'rgba(0, 0, 0, 0.08)',
+    darkBg: 'background-color: #0c1308; background-image: radial-gradient(ellipse at 50% 25%, #2a3813 0%, #16210b 55%, #0c1308 100%);',
+    darkBorder: '#eab308',
+    darkAccent: '#facc15',
     darkText: '#ffffff',
-    darkGlow: 'rgba(16, 185, 129, 0.45)',
-    darkGlowLight: 'rgba(52, 211, 153, 0.3)',
-    darkPlaqueBg: 'linear-gradient(135deg, rgba(12, 35, 24, 0.96) 0%, rgba(8, 22, 15, 0.98) 100%)',
-    darkRibbon: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
-    darkRibbonBorder: '#a7f3d0',
-    darkFooterBg: 'rgba(10, 26, 18, 0.96)',
-    darkFooterBorder: 'rgba(16, 185, 129, 0.4)',
-    foldGuide: '#059669'
+    darkGlow: 'rgba(234, 179, 8, 0.45)',
+    darkGlowLight: 'rgba(250, 204, 21, 0.35)',
+    darkPlaqueBg: 'linear-gradient(135deg, rgba(35, 46, 17, 0.96) 0%, rgba(20, 27, 9, 0.98) 100%)',
+    darkRibbon: 'linear-gradient(135deg, #5c741e 0%, #3b4e13 100%)',
+    darkRibbonBorder: '#fef08a',
+    darkFooterBg: 'rgba(20, 27, 9, 0.96)',
+    darkFooterBorder: 'rgba(234, 179, 8, 0.4)',
+    foldGuide: '#3f5e1b'
   },
   pink: {
     roundId: 'pink',
     roundName: 'Pink Round',
-    lightBg: 'background-color: #fffdfa; background-image: radial-gradient(ellipse at 50% 30%, #fce7f3 0%, #fdf2f8 50%, #fffdfa 100%);',
-    lightBorder: '#be185d',
-    lightAccent: '#db2777',
+    lightBg: 'background-color: #ffffff;',
+    lightBorder: '#831843',
+    lightAccent: '#ca8a04',
     lightText: '#1c1917',
     lightSubtext: '#292524',
     lightMuted: '#57534e',
-    lightGlow: 'rgba(219, 39, 119, 0.22)',
-    darkBg: 'background-color: #0e0509; background-image: radial-gradient(ellipse at 50% 25%, #3b0d24 0%, #1f0714 55%, #0e0509 100%);',
-    darkBorder: '#ec4899',
-    darkAccent: '#f472b6',
+    lightGlow: 'rgba(0, 0, 0, 0.08)',
+    darkBg: 'background-color: #120409; background-image: radial-gradient(ellipse at 50% 25%, #3f0d23 0%, #200612 55%, #120409 100%);',
+    darkBorder: '#eab308',
+    darkAccent: '#facc15',
     darkText: '#ffffff',
-    darkGlow: 'rgba(236, 72, 153, 0.45)',
-    darkGlowLight: 'rgba(244, 114, 182, 0.3)',
-    darkPlaqueBg: 'linear-gradient(135deg, rgba(40, 12, 26, 0.96) 0%, rgba(24, 8, 16, 0.98) 100%)',
-    darkRibbon: 'linear-gradient(135deg, #db2777 0%, #be185d 100%)',
-    darkRibbonBorder: '#fbcfe8',
-    darkFooterBg: 'rgba(28, 10, 20, 0.96)',
-    darkFooterBorder: 'rgba(236, 72, 153, 0.4)',
-    foldGuide: '#db2777'
+    darkGlow: 'rgba(234, 179, 8, 0.45)',
+    darkGlowLight: 'rgba(250, 204, 21, 0.35)',
+    darkPlaqueBg: 'linear-gradient(135deg, rgba(46, 12, 26, 0.96) 0%, rgba(24, 6, 14, 0.98) 100%)',
+    darkRibbon: 'linear-gradient(135deg, #831843 0%, #500728 100%)',
+    darkRibbonBorder: '#fef08a',
+    darkFooterBg: 'rgba(24, 6, 14, 0.96)',
+    darkFooterBorder: 'rgba(234, 179, 8, 0.4)',
+    foldGuide: '#831843'
   },
   red: {
     roundId: 'red',
     roundName: 'Red Round',
-    lightBg: 'background-color: #fffdfa; background-image: radial-gradient(ellipse at 50% 30%, #fee2e2 0%, #fef2f2 50%, #fffdfa 100%);',
-    lightBorder: '#b91c1c',
-    lightAccent: '#dc2626',
+    lightBg: 'background-color: #ffffff;',
+    lightBorder: '#7f1d1d',
+    lightAccent: '#ca8a04',
     lightText: '#1c1917',
     lightSubtext: '#292524',
     lightMuted: '#57534e',
-    lightGlow: 'rgba(220, 38, 38, 0.22)',
-    darkBg: 'background-color: #0e0505; background-image: radial-gradient(ellipse at 50% 25%, #3b0a0a 0%, #1f0606 55%, #0e0505 100%);',
-    darkBorder: '#ef4444',
-    darkAccent: '#f87171',
+    lightGlow: 'rgba(0, 0, 0, 0.08)',
+    darkBg: 'background-color: #120303; background-image: radial-gradient(ellipse at 50% 25%, #420808 0%, #200404 55%, #120303 100%);',
+    darkBorder: '#eab308',
+    darkAccent: '#facc15',
     darkText: '#ffffff',
-    darkGlow: 'rgba(239, 68, 68, 0.45)',
-    darkGlowLight: 'rgba(248, 113, 113, 0.3)',
-    darkPlaqueBg: 'linear-gradient(135deg, rgba(40, 10, 10, 0.96) 0%, rgba(24, 6, 6, 0.98) 100%)',
-    darkRibbon: 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)',
-    darkRibbonBorder: '#fecaca',
-    darkFooterBg: 'rgba(28, 8, 8, 0.96)',
-    darkFooterBorder: 'rgba(239, 68, 68, 0.4)',
-    foldGuide: '#dc2626'
+    darkGlow: 'rgba(234, 179, 8, 0.45)',
+    darkGlowLight: 'rgba(250, 204, 21, 0.35)',
+    darkPlaqueBg: 'linear-gradient(135deg, rgba(48, 8, 8, 0.96) 0%, rgba(24, 4, 4, 0.98) 100%)',
+    darkRibbon: 'linear-gradient(135deg, #991b1b 0%, #680f0f 100%)',
+    darkRibbonBorder: '#fef08a',
+    darkFooterBg: 'rgba(24, 4, 4, 0.96)',
+    darkFooterBorder: 'rgba(234, 179, 8, 0.4)',
+    foldGuide: '#7f1d1d'
   }
 };
 
@@ -141,7 +141,7 @@ const QUEST_DATA = {
   ]
 };
 
-function renderUpgradedSplitCard(round, qrDataUrl, logoBase64, miniQrDataUrl, clueNum) {
+function renderUpgradedSplitCard(round, qrDataUrl, logoBase64, clueNum) {
   return `
   <div class="card-unit">
     <!-- LEFT HALF (LIGHT): QR CODE WITH CLUE # ABOVE AND FLOURISHES IN ALL 4 CORNERS -->
@@ -157,7 +157,7 @@ function renderUpgradedSplitCard(round, qrDataUrl, logoBase64, miniQrDataUrl, cl
 
       <!-- Top Group: Couple + Wedding Quest + CLUE # PLAQUE ABOVE QR -->
       <div class="qr-header-group">
-        <div class="qr-couple-title" style="color: ${round.lightText};">Ankita &amp; Harshit</div>
+        <div class="qr-couple-title" style="color: ${round.lightText};"><span class="cap-a">A</span>nkita &amp; Harshit</div>
         <div class="qr-quest-sub" style="color: ${round.lightBorder};">The Wedding Quest</div>
         
         <div class="clue-plaque-above" style="background: ${round.darkPlaqueBg}; border-color: ${round.lightBorder}; box-shadow: 0 4px 14px ${round.lightGlow};">
@@ -179,11 +179,11 @@ function renderUpgradedSplitCard(round, qrDataUrl, logoBase64, miniQrDataUrl, cl
       <div class="qr-footer-group">
         <div class="qr-prompt-line" style="color: ${round.lightSubtext};">Point your camera to unlock the clue</div>
         <div class="qr-prompt-sub" style="color: ${round.lightMuted};">Instant riddle scan • No app required</div>
-        <div class="qr-website-url" style="color: ${round.lightBorder};">healingmilestones.in</div>
+        <div class="qr-website-url" style="color: ${round.lightBorder};">HEALINGMILESTONES.IN</div>
       </div>
     </div>
 
-    <!-- RIGHT HALF (DARK): FRONT COVER WITH LOGO, AT LEAST 1.05 CM MINI QR, AND FLOURISHES IN ALL 4 CORNERS -->
+    <!-- RIGHT HALF (DARK): FRONT COVER WITH LOGO, NO MINI QR, AND LARGE READABLE TYPOGRAPHY -->
     <div class="card-half front-half" style="${round.darkBg}">
       <div class="half-outer-border" style="border-color: ${round.darkBorder}; box-shadow: inset 0 0 14px ${round.darkGlowLight}, 0 0 14px ${round.darkGlowLight};"></div>
       <div class="half-inner-border" style="border-color: ${round.darkBorder}; opacity: 0.35;"></div>
@@ -208,7 +208,7 @@ function renderUpgradedSplitCard(round, qrDataUrl, logoBase64, miniQrDataUrl, cl
           </div>
         </div>
 
-        <div class="gold-divider" style="margin: 12px 0 0 0;">
+        <div class="gold-divider" style="margin: 20px 0 0 0;">
           <div class="gold-divider-line" style="background: linear-gradient(90deg, transparent, ${round.darkBorder}, transparent);"></div>
           <span class="gold-divider-diamond" style="color: ${round.darkAccent};">❖</span>
           <div class="gold-divider-line" style="background: linear-gradient(90deg, transparent, ${round.darkBorder}, transparent);"></div>
@@ -218,7 +218,7 @@ function renderUpgradedSplitCard(round, qrDataUrl, logoBase64, miniQrDataUrl, cl
       <!-- 2. Middle Hero: Grand Ankita & Harshit + Round Ribbon Badge -->
       <div class="middle-hero-group">
         <div class="celebrating-tag" style="color: ${round.darkAccent};">Celebrating The Wedding Of</div>
-        <div class="couple-names-calligraphy" style="color: #ffffff; text-shadow: 0 0 28px ${round.darkGlowLight}, 0 2px 10px rgba(0,0,0,0.85);">Ankita &amp; Harshit</div>
+        <div class="couple-names-calligraphy" style="color: #ffffff; text-shadow: 0 0 28px ${round.darkGlowLight}, 0 2px 10px rgba(0,0,0,0.85);"><span class="cap-a">A</span>nkita &amp; Harshit</div>
         <div class="hunt-subheading" style="color: ${round.darkAccent};">Wedding Scavenger Hunt</div>
 
         <div class="round-ribbon-badge" style="background: ${round.darkRibbon}; border-color: ${round.darkRibbonBorder}; box-shadow: 0 8px 25px ${round.darkGlow};">
@@ -228,27 +228,21 @@ function renderUpgradedSplitCard(round, qrDataUrl, logoBase64, miniQrDataUrl, cl
         </div>
       </div>
 
-      <!-- 3. Promotional Brand Footer with >= 1.05 CM MINI QR -->
+      <!-- 3. Promotional Brand Footer (Centered, Clean, Highly Legible) -->
       <div class="promo-footer-unit">
-        <div class="gold-divider" style="margin: 0 0 12px 0;">
+        <div class="gold-divider" style="margin: 0 0 20px 0;">
           <div class="gold-divider-line" style="background: linear-gradient(90deg, transparent, ${round.darkBorder}, transparent);"></div>
           <span class="gold-divider-diamond" style="color: ${round.darkAccent};">❖</span>
           <div class="gold-divider-line" style="background: linear-gradient(90deg, transparent, ${round.darkBorder}, transparent);"></div>
         </div>
-        <div class="promo-footer-group" style="background: ${round.darkFooterBg}; border-color: ${round.darkFooterBorder};">
-          <!-- Mini QR Pod: 132x132px (QR image 122x122px = 1.05 cm / 0.41 inches) -->
-          <div class="mini-qr-box" style="border-color: ${round.darkBorder}; box-shadow: 0 4px 18px ${round.darkGlowLight};">
-            <img src="${miniQrDataUrl}" class="mini-qr-img" alt="Mini QR" />
-          </div>
-          <div class="promo-text-column">
-            <div class="promo-quote-line" style="color: #f5f5f4;">"Celebrate Love • Cherish Life's Milestones"</div>
-            <div class="promo-sub-note" style="color: ${round.darkAccent};">Scan mini QR to explore health &amp; life journeys</div>
-            <div class="brand-website-tag" style="background: rgba(18, 14, 10, 0.92); border-color: ${round.darkBorder}; color: ${round.darkAccent};">
-              <span class="sparkle-accent" style="color: ${round.darkAccent};">✦</span>
-              <span>healingmilestones.in</span>
-              <span class="sparkle-accent" style="color: ${round.darkAccent};">✦</span>
-            </div>
-          </div>
+        
+        <div class="promo-quote-line" style="color: #f5f5f4;">"Celebrate Love • Cherish Life's Milestones"</div>
+        <div class="promo-sub-note" style="color: ${round.darkAccent};">Track your health &amp; life journeys together</div>
+        
+        <div class="brand-website-tag" style="background: ${round.darkPlaqueBg}; border-color: ${round.darkBorder}; color: ${round.darkAccent}; box-shadow: 0 4px 14px ${round.darkGlowLight};">
+          <span class="sparkle-accent" style="color: ${round.darkAccent};">✦</span>
+          <span>HEALINGMILESTONES.IN</span>
+          <span class="sparkle-accent" style="color: ${round.darkAccent};">✦</span>
         </div>
       </div>
     </div>
@@ -265,11 +259,7 @@ async function generateAllSplitThemeSheets() {
   const cinzelBase64 = fs.readFileSync(path.join(__dirname, 'fonts/CinzelBold.ttf')).toString('base64');
   const pfBase64 = fs.readFileSync(path.join(__dirname, 'fonts/PlayfairBold.ttf')).toString('base64');
 
-  const miniQrDataUrl = await QRCode.toDataURL('https://healingmilestones.in', {
-    margin: 1,
-    color: { dark: '#121212', light: '#ffffff' },
-    width: 500
-  });
+  const psBase64 = fs.readFileSync(path.join(__dirname, 'fonts/PinyonScript.ttf')).toString('base64');
 
   const chromePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
   const artifactDir = '/Users/aviraldixit/.gemini/antigravity/brain/c46e5759-a13b-4cdf-a016-1ddf31424f36';
@@ -278,8 +268,17 @@ async function generateAllSplitThemeSheets() {
   @font-face { font-family: 'GreatVibesLocal'; src: url('data:font/ttf;base64,${gvBase64}') format('truetype'); }
   @font-face { font-family: 'CinzelLocal'; src: url('data:font/ttf;base64,${cinzelBase64}') format('truetype'); font-weight: 700; }
   @font-face { font-family: 'PlayfairLocal'; src: url('data:font/ttf;base64,${pfBase64}') format('truetype'); font-weight: 700; }
+  @font-face { font-family: 'PinyonLocal'; src: url('data:font/ttf;base64,${psBase64}') format('truetype'); }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  .cap-a {
+    font-family: 'PinyonLocal', cursive;
+    font-size: 1.14em;
+    display: inline-block;
+    vertical-align: baseline;
+    margin-right: -2px;
+  }
   
   body {
     width: 3000px;
@@ -365,7 +364,7 @@ async function generateAllSplitThemeSheets() {
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    padding: 48px 30px 46px 30px;
+    padding: 46px 36px 44px 36px;
     overflow: hidden;
   }
 
@@ -374,36 +373,37 @@ async function generateAllSplitThemeSheets() {
   .fold-guide-line { position: absolute; left: 50%; top: 18px; bottom: 18px; width: 0; border-left: 2px dashed; opacity: 0.6; pointer-events: none; z-index: 10; }
 
   /* Flourishes in ALL 4 corners */
-  .corner-flourish { position: absolute; width: 34px; height: 34px; opacity: 0.8; pointer-events: none; z-index: 5; }
+  .corner-flourish { position: absolute; width: 38px; height: 38px; opacity: 0.8; pointer-events: none; z-index: 5; }
   .c-tl { top: 28px; left: 28px; }
   .c-tr { top: 28px; right: 28px; transform: scaleX(-1); }
   .c-bl { bottom: 28px; left: 28px; transform: scaleY(-1); }
   .c-br { bottom: 28px; right: 28px; transform: scale(-1, -1); }
 
-  /* Left Half: QR Elements */
+  /* Left Half: Scaled Up Typography */
   .qr-header-group { display: flex; flex-direction: column; align-items: center; text-align: center; }
-  .qr-couple-title { font-family: 'GreatVibesLocal', cursive; font-size: 50px; line-height: 1.1; }
-  .qr-quest-sub { font-family: 'CinzelLocal', Georgia, serif; font-size: 13px; font-weight: 700; letter-spacing: 3.5px; text-transform: uppercase; margin: 3px 0 8px 0; }
+  .qr-couple-title { font-family: 'GreatVibesLocal', cursive; font-size: 78px; line-height: 1.1; white-space: nowrap; }
+  .qr-quest-sub { font-family: 'CinzelLocal', Georgia, serif; font-size: 22px; font-weight: 700; letter-spacing: 5px; text-transform: uppercase; margin: 4px 0 12px 0; }
   
   .clue-plaque-above {
-    padding: 6px 32px; border: 2px solid; border-radius: 24px; position: relative;
+    padding: 10px 48px; border: 2.5px solid; border-radius: 30px; position: relative;
     display: inline-flex; align-items: center; justify-content: center;
   }
-  .clue-plaque-above-inner { position: absolute; inset: 3px; border: 1px solid; border-radius: 20px; opacity: 0.45; pointer-events: none; }
-  .clue-plaque-above-text { font-family: 'CinzelLocal', Georgia, serif; font-size: 19px; font-weight: 700; letter-spacing: 4.5px; }
+  .clue-plaque-above-inner { position: absolute; inset: 4px; border: 1px solid; border-radius: 24px; opacity: 0.45; pointer-events: none; }
+  .clue-plaque-above-text { font-family: 'CinzelLocal', Georgia, serif; font-size: 32px; font-weight: 700; letter-spacing: 6px; }
 
+  /* Sized to 540x540 for generous vertical breathing room while maintaining 5x5 cm physical print size */
   .qr-code-pad {
-    width: 650px; height: 650px; background: #ffffff; border-radius: 20px; border: 3.5px solid;
-    display: flex; align-items: center; justify-content: center; position: relative; padding: 10px;
+    width: 540px; height: 540px; background: #ffffff; border-radius: 20px; border: 3.5px solid;
+    display: flex; align-items: center; justify-content: center; position: relative; padding: 12px;
   }
-  .qr-pad-inner-ring { position: absolute; inset: 7px; border: 1.5px solid; border-radius: 14px; opacity: 0.45; pointer-events: none; }
-  .qr-code-image { width: 630px; height: 630px; display: block; object-fit: contain; }
+  .qr-pad-inner-ring { position: absolute; inset: 8px; border: 1.5px solid; border-radius: 14px; opacity: 0.45; pointer-events: none; }
+  .qr-code-image { width: 516px; height: 516px; display: block; object-fit: contain; }
 
   /* Circular Center Logo Disc */
   .qr-center-disc {
     position: absolute;
-    width: 136px;
-    height: 136px;
+    width: 120px;
+    height: 120px;
     border-radius: 50%;
     background: #111111;
     border: 3.5px solid;
@@ -420,62 +420,59 @@ async function generateAllSplitThemeSheets() {
   }
 
   .qr-footer-group { display: flex; flex-direction: column; align-items: center; text-align: center; }
-  .qr-prompt-line { font-family: 'PlayfairLocal', Georgia, serif; font-size: 14.5px; font-weight: 700; letter-spacing: 0.8px; }
-  .qr-prompt-sub { font-size: 11.5px; letter-spacing: 0.5px; margin-top: 2px; font-weight: 500; }
-  .qr-website-url { font-family: 'CinzelLocal', Georgia, serif; font-size: 12.5px; font-weight: 700; letter-spacing: 2px; margin-top: 4px; }
+  .qr-prompt-line { font-family: 'PlayfairLocal', Georgia, serif; font-size: 26px; font-weight: 700; letter-spacing: 1.2px; }
+  .qr-prompt-sub { font-size: 20px; letter-spacing: 1px; margin-top: 5px; font-weight: 600; }
+  .qr-website-url { font-family: 'CinzelLocal', Georgia, serif; font-size: 22px; font-weight: 700; letter-spacing: 3.5px; margin-top: 8px; text-transform: uppercase; }
 
-  /* Right Half: Brand Header */
+  /* Right Half: Brand Header Plaque */
   .brand-header-unit { width: 100%; display: flex; flex-direction: column; align-items: center; }
   .brand-header-plaque {
-    display: flex; align-items: center; padding: 10px 24px; border: 2px solid; border-radius: 44px; position: relative; max-width: 90%;
+    display: flex; align-items: center; padding: 12px 34px; border: 2.5px solid; border-radius: 50px; position: relative; max-width: 92%;
   }
-  .brand-plaque-inner-ring { position: absolute; inset: 3px; border: 1px solid; border-radius: 40px; opacity: 0.35; pointer-events: none; }
+  .brand-plaque-inner-ring { position: absolute; inset: 4px; border: 1px solid; border-radius: 46px; opacity: 0.35; pointer-events: none; }
   
   .brand-logo-disc {
-    width: 60px; height: 60px; border-radius: 50%; border: 2.5px solid; overflow: hidden;
+    width: 74px; height: 74px; border-radius: 50%; border: 3px solid; overflow: hidden;
     background: #111111; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
   .brand-logo-img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
   
-  .brand-plaque-sep { width: 1.5px; height: 40px; margin: 0 16px; }
+  .brand-plaque-sep { width: 2px; height: 50px; margin: 0 20px; }
   .brand-text-col { display: flex; flex-direction: column; align-items: flex-start; }
-  .brand-name-title { font-family: 'CinzelLocal', Georgia, serif; font-size: 18px; font-weight: 700; letter-spacing: 3.2px; line-height: 1.2; }
-  .brand-app-sub { font-size: 11.5px; letter-spacing: 1.5px; margin-top: 2px; font-weight: 600; }
+  .brand-name-title { font-family: 'CinzelLocal', Georgia, serif; font-size: 28px; font-weight: 700; letter-spacing: 4px; line-height: 1.2; }
+  .brand-app-sub { font-size: 19px; letter-spacing: 2px; margin-top: 4px; font-weight: 600; }
 
-  .gold-divider { display: flex; align-items: center; justify-content: center; width: 78%; }
-  .gold-divider-line { flex: 1; height: 1px; }
-  .gold-divider-diamond { margin: 0 10px; font-size: 12px; line-height: 1; }
+  .gold-divider { display: flex; align-items: center; justify-content: center; width: 80%; }
+  .gold-divider-line { flex: 1; height: 1.5px; }
+  .gold-divider-diamond { margin: 0 14px; font-size: 16px; line-height: 1; }
 
-  /* Middle Hero */
-  .middle-hero-group { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 8px 0; }
-  .celebrating-tag { font-family: 'CinzelLocal', Georgia, serif; font-size: 13.5px; font-weight: 700; letter-spacing: 3.6px; text-transform: uppercase; }
-  .couple-names-calligraphy { font-family: 'GreatVibesLocal', cursive; font-size: 86px; line-height: 1.15; margin: 8px 0 4px 0; }
-  .hunt-subheading { font-family: 'CinzelLocal', Georgia, serif; font-size: 14px; font-weight: 700; letter-spacing: 3.6px; text-transform: uppercase; margin-bottom: 20px; }
+  /* Middle Hero: 92px font size with nowrap for perfect 1-line display */
+  .middle-hero-group { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 24px 0; }
+  .celebrating-tag { font-family: 'CinzelLocal', Georgia, serif; font-size: 24px; font-weight: 700; letter-spacing: 5px; text-transform: uppercase; }
+  .couple-names-calligraphy { font-family: 'GreatVibesLocal', cursive; font-size: 92px; line-height: 1.15; margin: 14px 0 10px 0; white-space: nowrap; }
+  .hunt-subheading { font-family: 'CinzelLocal', Georgia, serif; font-size: 24px; font-weight: 700; letter-spacing: 5px; text-transform: uppercase; margin-bottom: 28px; }
   
   .round-ribbon-badge {
-    padding: 9px 36px; border-radius: 26px; border: 1.5px solid;
-    display: inline-flex; align-items: center; gap: 10px; color: #ffffff;
-    font-family: 'CinzelLocal', Georgia, serif; font-size: 14px; font-weight: 700; letter-spacing: 3.6px;
+    padding: 13px 48px; border-radius: 34px; border: 2px solid;
+    display: inline-flex; align-items: center; gap: 14px; color: #ffffff;
+    font-family: 'CinzelLocal', Georgia, serif; font-size: 23px; font-weight: 700; letter-spacing: 5px;
   }
 
-  /* Upgraded Promo Footer with >= 1.05 CM (122px) MINI QR */
-  .promo-footer-unit { width: 100%; display: flex; flex-direction: column; align-items: center; }
-  .promo-footer-group {
-    display: flex; align-items: center; gap: 18px; padding: 12px 20px; border-radius: 16px; border: 1.5px solid; width: 90%;
+  /* Centered Clean Footer (Highly Legible) */
+  .promo-footer-unit {
+    width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center;
   }
-  .mini-qr-box {
-    width: 132px; height: 132px; background: #ffffff; border-radius: 12px; border: 2px solid;
-    display: flex; align-items: center; justify-content: center; padding: 5px; flex-shrink: 0;
+  .promo-quote-line {
+    font-family: 'PlayfairLocal', Georgia, serif; font-size: 25px; font-style: italic; font-weight: 700; letter-spacing: 1px; line-height: 1.3;
   }
-  .mini-qr-img { width: 122px; height: 122px; display: block; object-fit: contain; }
-  .promo-text-column { display: flex; flex-direction: column; align-items: flex-start; flex: 1; }
-  .promo-quote-line { font-family: 'PlayfairLocal', Georgia, serif; font-size: 14px; font-style: italic; font-weight: 700; letter-spacing: 0.5px; line-height: 1.3; }
-  .promo-sub-note { font-size: 11px; margin: 4px 0 8px 0; font-weight: 500; }
+  .promo-sub-note {
+    font-size: 20px; letter-spacing: 1.2px; margin: 8px 0 16px 0; font-weight: 600;
+  }
   .brand-website-tag {
-    display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px; border-radius: 14px; border: 1px solid;
-    font-family: 'CinzelLocal', Georgia, serif; font-size: 11px; font-weight: 700; letter-spacing: 2px;
+    display: inline-flex; align-items: center; gap: 10px; padding: 10px 30px; border-radius: 26px; border: 2px solid;
+    font-family: 'CinzelLocal', Georgia, serif; font-size: 21px; font-weight: 700; letter-spacing: 3.5px; text-transform: uppercase;
   }
-  .sparkle-accent { font-size: 10px; }
+  .sparkle-accent { font-size: 15px; }
   `;
 
   const rounds = ['yellow', 'green', 'pink', 'red'];
@@ -500,15 +497,16 @@ async function generateAllSplitThemeSheets() {
         const clueNum = clue.step;
         const clueUrl = `https://healingmilestones.in/q/${rId}/${clue.step}?secret=${clue.secret}`;
 
-        // Generate Ultra High-Res Clean QR (1200x1200px, Error Correction H for central circular disc)
-        const qrDataUrl = await QRCode.toDataURL(clueUrl, {
+        // Generate Infinite-Resolution Vector SVG QR (Error Correction H for central circular disc)
+        const qrSvg = await QRCode.toString(clueUrl, {
+          type: 'svg',
           margin: 1,
           errorCorrectionLevel: 'H',
-          width: 1200,
           color: { dark: '#0a0a0a', light: '#ffffff' }
         });
+        const qrDataUrl = `data:image/svg+xml;base64,${Buffer.from(qrSvg).toString('base64')}`;
 
-        cardsHtml += renderUpgradedSplitCard(roundConfig, qrDataUrl, logoBase64, miniQrDataUrl, clueNum);
+        cardsHtml += renderUpgradedSplitCard(roundConfig, qrDataUrl, logoBase64, clueNum);
       }
 
       const sheetHtml = `<!DOCTYPE html>
@@ -538,13 +536,14 @@ async function generateAllSplitThemeSheets() {
       const fileName = `SHEET${sheetIndex}_${rId.toUpperCase()}_CLUES_${startClueNum}_TO_${endClueNum}.png`;
       const outputPath = path.join(__dirname, 'public/qr_codes_for_print', fileName);
 
-      console.log(`Rendering Sheet ${sheetIndex} of 8: ${fileName}...`);
-      const cmd = `"${chromePath}" --headless --disable-gpu --screenshot="${outputPath}" --window-size=3000,2400 "file://${tempHtmlPath}"`;
+      console.log(`Rendering Ultra-HD 600 DPI Sheet ${sheetIndex} of 8 (6000x4800 px): ${fileName}...`);
+      const cmd = `"${chromePath}" --headless --disable-gpu --force-device-scale-factor=2 --screenshot="${outputPath}" --window-size=3000,2400 "file://${tempHtmlPath}"`;
       execSync(cmd, { stdio: 'inherit' });
+      execSync(`sips -s dpiWidth 600 -s dpiHeight 600 "${outputPath}"`);
 
       // Copy to artifact directory
       fs.copyFileSync(outputPath, path.join(artifactDir, fileName));
-      console.log(`✅ Saved & Copied to artifacts: ${fileName}`);
+      console.log(`✅ Saved & Copied 600 DPI Master to artifacts: ${fileName}`);
 
       // Clean up temp html
       try { fs.unlinkSync(tempHtmlPath); } catch (_) {}
@@ -553,7 +552,7 @@ async function generateAllSplitThemeSheets() {
     }
   }
 
-  console.log('🎉 ALL 8 FINAL PRINT SHEETS SUCCESSFULLY GENERATED!');
+  console.log('🎉 ALL 8 FINAL PRINT SHEETS (32 CLUE CARDS) SUCCESSFULLY GENERATED AT 6000x4800 (600 DPI)!');
 }
 
 generateAllSplitThemeSheets().catch(err => {

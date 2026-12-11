@@ -1,0 +1,1771 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowRight,
+  BellRing,
+  Car,
+  CheckCircle2,
+  CreditCard,
+  HeartPulse,
+  Lightbulb,
+  Loader2,
+  LogIn,
+  MessageCircle,
+  Moon,
+  PhoneCall,
+  ShieldAlert,
+  ShieldCheck,
+  Siren,
+  X,
+} from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { AwarenessShell } from "@/components/awareness/AwarenessShell";
+
+const API_BASE = "https://healing-milestones-api.onrender.com/api/tags-qr";
+const VEHICLE_NUMBER_RE = /^[A-Z0-9]{4,14}$/;
+const normalizeVehicleNumber = (v: string) =>
+  v.replace(/[\s-]+/g, "").toUpperCase();
+
+type TagStatus = "unclaimed" | "active" | "disabled";
+
+interface PublicTagData {
+  tagCode: string;
+  status: TagStatus;
+  vehicleLabel?: string | null;
+  dndActive?: boolean;
+  privacyProtected?: boolean;
+  contactPhone?: string | null;
+  maskedCallAvailable?: boolean;
+  ice?: {
+    bloodGroup?: string | null;
+    contactName?: string | null;
+    contactPhone?: string | null;
+  } | null;
+}
+
+const ALERT_REASONS = [
+  {
+    id: "blocking",
+    label: "Your car is blocking mine",
+    icon: Car,
+  },
+  {
+    id: "lights_on",
+    label: "Headlights or window left open",
+    icon: Lightbulb,
+  },
+  {
+    id: "towing",
+    label: "Towing / security alert",
+    icon: Siren,
+  },
+  {
+    id: "emergency",
+    label: "Accident / Urgent emergency",
+    icon: ShieldAlert,
+  },
+];
+
+export default function PublicVehicleTagPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const tagCode = (params?.id ?? "").toUpperCase();
+  const { user, loginWithGoogle } = useAuth();
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [tagData, setTagData] = useState<PublicTagData | null>(null);
+
+  // Alert state
+  const [selectedReason, setSelectedReason] = useState("blocking");
+  const [note, setNote] = useState("");
+  const [sendingChannel, setSendingChannel] = useState<
+    "notification" | "whatsapp" | "call" | null
+  >(null);
+  const [alertSent, setAlertSent] = useState<
+    "notification" | "whatsapp" | "call" | null
+  >(null);
+  const [callStatus, setCallStatus] = useState<
+    "idle" | "connecting" | "ringing" | "connected"
+  >("idle");
+  const [callSecondsLeft, setCallSecondsLeft] = useState(59);
+  const twilioDeviceRef = useRef<{ destroy: () => void } | null>(null);
+  const activeCallRef = useRef<{ disconnect: () => void } | null>(null);
+  const callConnectedRef = useRef(false);
+  const callManualHangupRef = useRef(false);
+  const callFallbackSentRef = useRef(false);
+
+  // Claim state
+  const [vehicleNumber, setVehicleNumber] = useState("");
+  const [vehicleLabel, setVehicleLabel] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [privacyMode, setPrivacyMode] = useState(false);
+  const [showIce, setShowIce] = useState(false);
+  const [iceBloodGroup, setIceBloodGroup] = useState("");
+  const [iceContactName, setIceContactName] = useState("");
+  const [iceContactPhone, setIceContactPhone] = useState("");
+  const [claiming, setClaiming] = useState(false);
+  const [myTagsCount, setMyTagsCount] = useState<number | null>(null);
+  const [myActiveTags, setMyActiveTags] = useState<
+    {
+      tagCode: string;
+      vehicleNumber?: string | null;
+      vehicleLabel?: string | null;
+      isActive?: boolean;
+      dndActive?: boolean;
+      dndUntil?: string | null;
+    }[]
+  >([]);
+  const [claimMode, setClaimMode] = useState<"link" | "new">("new");
+  const [selectedLinkVehicle, setSelectedLinkVehicle] = useState<string>("");
+  const [discardTagCode, setDiscardTagCode] = useState<string>("");
+  const [hasPrivacyShield, setHasPrivacyShield] = useState(false);
+  const [togglingPrivacy, setTogglingPrivacy] = useState(false);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [privacyModalError, setPrivacyModalError] = useState<string | null>(
+    null
+  );
+  const [purchasingPackKind, setPurchasingPackKind] = useState<string | null>(
+    null
+  );
+  const [dndModalOpen, setDndModalOpen] = useState(false);
+  const [dndMinutes, setDndMinutes] = useState<number>(30);
+  const [savingDnd, setSavingDnd] = useState(false);
+  const [slotUsage, setSlotUsage] = useState<{
+    used: number;
+    max: number;
+  } | null>(null);
+
+  const DND_OPTIONS = [
+    { minutes: 10, label: "10 min" },
+    { minutes: 20, label: "20 min" },
+    { minutes: 30, label: "30 min" },
+    { minutes: 40, label: "40 min" },
+    { minutes: 50, label: "50 min" },
+    { minutes: 60, label: "1 hr" },
+    { minutes: 120, label: "2 hrs" },
+    { minutes: 180, label: "3 hrs" },
+    { minutes: 360, label: "6 hrs" },
+  ] as const;
+
+  const ownerTagRecord = user
+    ? myActiveTags.find((t) => t.tagCode === tagCode)
+    : undefined;
+  const isOwner = Boolean(ownerTagRecord);
+
+  const formatOwnerDndUntil = (iso?: string | null) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  };
+
+  const handleSetOwnerDnd = async (durationMinutes: number) => {
+    if (!user || !tagData || savingDnd) return;
+    setSavingDnd(true);
+    setError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_BASE}/vehicle-dnd`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          vehicleNumber: ownerTagRecord?.vehicleNumber || undefined,
+          tagCode,
+          durationMinutes,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.detail || "Could not update DND Mode.");
+        return;
+      }
+      const nextActive = Boolean(data.dndActive);
+      const nextUntil = (data.dndUntil as string | null) ?? null;
+      setMyActiveTags((prev) =>
+        prev.map((t) =>
+          t.tagCode === tagCode ||
+          (ownerTagRecord?.vehicleNumber &&
+            t.vehicleNumber === ownerTagRecord.vehicleNumber)
+            ? { ...t, dndActive: nextActive, dndUntil: nextUntil }
+            : t
+        )
+      );
+      // Re-fetch public tag so contactPhone/maskedCallAvailable stay in sync
+      const pubRes = await fetch(`${API_BASE}/${tagCode}`);
+      if (pubRes.ok) {
+        const pubData = await pubRes.json();
+        setTagData(pubData);
+      } else {
+        setTagData((prev) => (prev ? { ...prev, dndActive: nextActive } : prev));
+      }
+      setDndModalOpen(false);
+    } catch {
+      setError("Network error updating DND Mode.");
+    } finally {
+      setSavingDnd(false);
+    }
+  };
+
+  const loadRazorpayScript = () =>
+    new Promise<boolean>((resolve) => {
+      if (typeof window === "undefined") return resolve(false);
+      if ((window as unknown as { Razorpay?: unknown }).Razorpay) {
+        return resolve(true);
+      }
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+
+  const handleToggleOwnerPrivacy = async () => {
+    if (!user || !tagData || togglingPrivacy) return;
+    if (!hasPrivacyShield && !tagData.privacyProtected) {
+      setPrivacyModalError(null);
+      setPrivacyModalOpen(true);
+      return;
+    }
+    const nextShowPhone = Boolean(tagData.privacyProtected);
+    setTogglingPrivacy(true);
+    setError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_BASE}/${tagCode}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ showPhone: nextShowPhone }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 402) {
+        setPrivacyModalError(null);
+        setPrivacyModalOpen(true);
+        return;
+      }
+      if (!res.ok) {
+        setError(data.detail || "Could not update privacy mode.");
+        return;
+      }
+      const nextPrivacy = !nextShowPhone;
+      setTagData((prev) =>
+        prev
+          ? {
+              ...prev,
+              privacyProtected: nextPrivacy,
+              contactPhone: nextPrivacy
+                ? null
+                : data?.tag?.whatsappNumber || prev.contactPhone || null,
+            }
+          : prev
+      );
+    } catch {
+      setError("Network error updating privacy mode.");
+    } finally {
+      setTogglingPrivacy(false);
+    }
+  };
+
+  const handleBuyPrivacyPack = async (orderKind: string) => {
+    if (!user || purchasingPackKind) return;
+    setPurchasingPackKind(orderKind);
+    setPrivacyModalError(null);
+    try {
+      const token = await user.getIdToken();
+      const createRes = await fetch(`${API_BASE}/orders/create`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ orderKind }),
+      });
+      const createData = await createRes.json().catch(() => ({}));
+      if (!createRes.ok) {
+        throw new Error(createData.detail || "Could not initiate payment.");
+      }
+
+      const loaded = await loadRazorpayScript();
+      if (!loaded) {
+        throw new Error("Could not load Razorpay checkout SDK.");
+      }
+
+      const RazorpayCtor = (
+        window as unknown as {
+          Razorpay: new (opts: Record<string, unknown>) => {
+            open: () => void;
+          };
+        }
+      ).Razorpay;
+
+      const rzp = new RazorpayCtor({
+        key: createData.razorpayKeyId,
+        amount: createData.amountPaise,
+        currency: createData.currency || "INR",
+        name: "Healing Milestones",
+        description: createData.label || "Privacy Shield",
+        order_id: createData.razorpayOrderId,
+        prefill: {
+          name: user.displayName || undefined,
+          email: user.email || undefined,
+        },
+        theme: { color: "#D4AF37" },
+        handler: async (resp: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          try {
+            const freshToken = await user.getIdToken();
+            const verifyRes = await fetch(`${API_BASE}/orders/verify`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${freshToken}`,
+              },
+              body: JSON.stringify({
+                razorpayOrderId: resp.razorpay_order_id,
+                razorpayPaymentId: resp.razorpay_payment_id,
+                razorpaySignature: resp.razorpay_signature,
+              }),
+            });
+            const verifyData = await verifyRes.json().catch(() => ({}));
+            if (!verifyRes.ok) {
+              setPrivacyModalError(
+                verifyData.detail || "Payment verification failed."
+              );
+              return;
+            }
+            setHasPrivacyShield(true);
+            setPrivacyMode(true);
+            // Automatically enable Privacy Mode on this tag
+            const patchRes = await fetch(`${API_BASE}/${tagCode}`, {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${freshToken}`,
+              },
+              body: JSON.stringify({ showPhone: false }),
+            });
+            if (patchRes.ok) {
+              setTagData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      privacyProtected: true,
+                      contactPhone: null,
+                    }
+                  : prev
+              );
+            }
+            setPrivacyModalOpen(false);
+          } catch {
+            setPrivacyModalError("Network error while verifying payment.");
+          }
+        },
+      });
+      rzp.open();
+    } catch (e) {
+      setPrivacyModalError(
+        e instanceof Error ? e.message : "Payment failed. Please try again."
+      );
+    } finally {
+      setPurchasingPackKind(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!user) {
+      setMyTagsCount(null);
+      setMyActiveTags([]);
+      setHasPrivacyShield(false);
+      setPrivacyMode(false);
+      setSlotUsage(null);
+      return;
+    }
+    let active = true;
+    (async () => {
+      try {
+        const token = await user.getIdToken();
+        const [mineRes, planRes] = await Promise.all([
+          fetch(`${API_BASE}/mine`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetch(`${API_BASE}/privacy-plan`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        ]);
+        let listLen = 0;
+        if (mineRes.ok && active) {
+          const data = await mineRes.json();
+          const list = Array.isArray(data?.tags) ? data.tags : [];
+          listLen = list.length;
+          setMyTagsCount(list.length);
+          const linked = list.filter(
+            (t: { vehicleNumber?: string | null }) => Boolean(t.vehicleNumber)
+          );
+          setMyActiveTags(linked);
+          if (linked.length > 0) {
+            setClaimMode("link");
+            setSelectedLinkVehicle(linked[0].vehicleNumber || "");
+          }
+        }
+        if (planRes.ok && active) {
+          const planData = await planRes.json();
+          const isActive = Boolean(planData?.isActive);
+          setHasPrivacyShield(isActive);
+          setPrivacyMode(isActive);
+          setSlotUsage({
+            used: Number(planData?.usedQrSlots ?? listLen),
+            max: Number(planData?.maxQrSlots ?? 2),
+          });
+        }
+      } catch {}
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const loadTag = async () => {
+    if (!tagCode) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`${API_BASE}/${encodeURIComponent(tagCode)}`);
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.detail || "Safety tag not found.");
+      }
+      const data = (await res.json()) as PublicTagData;
+      setTagData(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load tag.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadTag();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tagCode]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        activeCallRef.current?.disconnect();
+        twilioDeviceRef.current?.destroy();
+      } catch {}
+    };
+  }, []);
+
+  useEffect(() => {
+    if (callStatus !== "connected") {
+      setCallSecondsLeft(59);
+      return;
+    }
+    const timer = setInterval(() => {
+      setCallSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [callStatus]);
+
+  const handleEndMaskedCall = (manual = true) => {
+    if (manual) {
+      callManualHangupRef.current = true;
+    }
+    try {
+      activeCallRef.current?.disconnect();
+      twilioDeviceRef.current?.destroy();
+    } catch {}
+    activeCallRef.current = null;
+    twilioDeviceRef.current = null;
+    setCallStatus("idle");
+  };
+
+  const triggerFailedCallFallback = async (reasonMsg?: string) => {
+    if (callFallbackSentRef.current) return;
+    callFallbackSentRef.current = true;
+    handleEndMaskedCall(false);
+    setError(
+      reasonMsg ||
+        "Voice carrier couldn't connect right now — sending an instant private alert to the owner instead."
+    );
+    await handleSendAlert("call");
+  };
+
+  const handleStartMaskedCall = async () => {
+    if (callStatus !== "idle") return;
+    callConnectedRef.current = false;
+    callManualHangupRef.current = false;
+    callFallbackSentRef.current = false;
+    setCallStatus("connecting");
+    setError(null);
+    try {
+      const res = await fetch(
+        `${API_BASE}/${encodeURIComponent(tagCode)}/call-token`,
+        { method: "POST" }
+      );
+      if (res.status === 503 || res.status === 402) {
+        setCallStatus("idle");
+        await handleSendAlert("call");
+        return;
+      }
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.detail || "Could not start masked call.");
+      }
+      const data = await res.json();
+      const { Device } = await import("@twilio/voice-sdk");
+      const device = new Device(data.token, {
+        edge: ["singapore", "roaming"],
+      });
+      twilioDeviceRef.current = device;
+
+      const call = await device.connect({ params: { tagCode } });
+      activeCallRef.current = call;
+
+      call.on("ringing", () => setCallStatus("ringing"));
+      call.on("accept", () => {
+        callConnectedRef.current = true;
+        setCallStatus("connected");
+      });
+      call.on("disconnect", () => {
+        if (!callConnectedRef.current && !callManualHangupRef.current) {
+          void triggerFailedCallFallback();
+        } else {
+          handleEndMaskedCall(false);
+        }
+      });
+      call.on("cancel", () => {
+        if (!callConnectedRef.current && !callManualHangupRef.current) {
+          void triggerFailedCallFallback();
+        } else {
+          handleEndMaskedCall(false);
+        }
+      });
+      call.on("error", (err: { message?: string }) => {
+        void triggerFailedCallFallback(
+          err?.message || "Call failed — sending an instant private alert instead."
+        );
+      });
+    } catch (e) {
+      await triggerFailedCallFallback(
+        e instanceof Error
+          ? `${e.message} Sending an instant private alert instead.`
+          : "Could not start masked call — sending an instant private alert instead."
+      );
+    }
+  };
+
+  const handleSendAlert = async (
+    channel: "notification" | "whatsapp" | "call" = "notification"
+  ) => {
+    setSendingChannel(channel);
+    setError(null);
+    try {
+      const res = await fetch(
+        `${API_BASE}/${encodeURIComponent(tagCode)}/alert`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            reason: selectedReason,
+            message: note.trim() || undefined,
+            channel,
+          }),
+        }
+      );
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.detail || "Could not send alert right now.");
+      }
+      setAlertSent(channel);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to send alert.");
+    } finally {
+      setSendingChannel(null);
+    }
+  };
+
+  const groupedExistingVehicles = myActiveTags.reduce<
+    {
+      vehicleNumber: string;
+      vehicleLabel?: string | null;
+      tags: typeof myActiveTags;
+    }[]
+  >((acc, t) => {
+    const vNum = (t.vehicleNumber || "").toUpperCase();
+    if (!vNum) return acc;
+    const found = acc.find((g) => g.vehicleNumber === vNum);
+    if (found) {
+      found.tags.push(t);
+    } else {
+      acc.push({
+        vehicleNumber: vNum,
+        vehicleLabel: t.vehicleLabel,
+        tags: [t],
+      });
+    }
+    return acc;
+  }, []);
+
+  const selectedVehicleGroup = groupedExistingVehicles.find(
+    (g) => g.vehicleNumber === selectedLinkVehicle
+  );
+
+  const handleLinkExisting = async () => {
+    if (!user || !selectedVehicleGroup || selectedVehicleGroup.tags.length === 0)
+      return;
+    if (selectedVehicleGroup.tags.length >= 2 && !discardTagCode) {
+      setError(
+        "This vehicle already has 2 QR tags. Please select 1 QR tag to discard."
+      );
+      return;
+    }
+    const survivingTag =
+      selectedVehicleGroup.tags.find((t) => t.tagCode !== discardTagCode) ||
+      selectedVehicleGroup.tags[0];
+    setClaiming(true);
+    setError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(
+        `${API_BASE}/${encodeURIComponent(tagCode)}/claim`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            linkToTagCode: survivingTag.tagCode,
+            discardTagCode:
+              selectedVehicleGroup.tags.length >= 2
+                ? discardTagCode
+                : undefined,
+          }),
+        }
+      );
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.detail || "Could not link sticker to vehicle.");
+      }
+      router.push("/tag");
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Failed to link sticker to vehicle."
+      );
+      setClaiming(false);
+    }
+  };
+
+  const handleClaim = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedNum = normalizeVehicleNumber(vehicleNumber);
+    const phoneDigits = whatsappNumber.replace(/\D/g, "");
+    if (!user || !cleanedNum) return;
+    if (!VEHICLE_NUMBER_RE.test(cleanedNum)) {
+      setError(
+        "Enter a valid vehicle number (e.g. KA01AB1234 or 22BH1234AA)."
+      );
+      return;
+    }
+    const existingMatch = groupedExistingVehicles.find(
+      (g) => g.vehicleNumber === cleanedNum
+    );
+    if (existingMatch) {
+      setClaimMode("link");
+      setSelectedLinkVehicle(existingMatch.vehicleNumber);
+      setDiscardTagCode("");
+      setError(
+        `${cleanedNum} is already in your account (${existingMatch.tags.length}/2 QRs). Link or replace a QR for it below.`
+      );
+      return;
+    }
+    if (phoneDigits.length < 10) {
+      setError("Please enter a valid 10-digit WhatsApp / phone number.");
+      return;
+    }
+    setClaiming(true);
+    setError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(
+        `${API_BASE}/${encodeURIComponent(tagCode)}/claim`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            vehicleNumber: cleanedNum,
+            vehicleLabel: vehicleLabel.trim() || undefined,
+            whatsappNumber: whatsappNumber.trim(),
+            showPhone: !privacyMode,
+            showIce,
+            iceBloodGroup: iceBloodGroup.trim() || undefined,
+            iceContactName: iceContactName.trim() || undefined,
+            iceContactPhone: iceContactPhone.trim() || undefined,
+          }),
+        }
+      );
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.detail || "Could not activate tag.");
+      }
+      router.push("/tag");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to claim tag.");
+      setClaiming(false);
+    }
+  };
+
+  return (
+    <AwarenessShell>
+      <div className="mx-auto max-w-xl px-5 py-8 sm:px-6">
+        {loading ? (
+          <div className="flex min-h-[45vh] items-center justify-center">
+            <Loader2 className="h-7 w-7 animate-spin text-[#D4AF37]" />
+          </div>
+        ) : error && !tagData ? (
+          <div className="rounded-3xl border border-red-500/30 bg-zinc-900/80 p-8 text-center">
+            <AlertTriangle className="mx-auto h-10 w-10 text-red-400" />
+            <h1 className="mt-3 text-xl font-extrabold text-white">
+              Tag Not Found
+            </h1>
+            <p className="mt-1 text-sm text-zinc-400">{error}</p>
+            <Link
+              href="/awareness"
+              className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950"
+            >
+              <HeartPulse className="h-4 w-4" />
+              <span>Open Emergency Care</span>
+            </Link>
+          </div>
+        ) : tagData?.status === "unclaimed" ? (
+          <div className="rounded-3xl border border-[rgba(212,175,55,0.3)] bg-zinc-900/85 p-6 sm:p-8">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1 text-[11px] font-bold text-[#D4AF37]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>TAG {tagData.tagCode} • UNCLAIMED</span>
+            </div>
+
+            <h1 className="mt-4 text-2xl font-extrabold text-white">
+              Activate Your Vehicle Safety Tag
+            </h1>
+            <p className="mt-1.5 text-sm text-zinc-400">
+              Link this sticker to your Healing Milestones account so passersby
+              can alert you privately without seeing your phone number.
+            </p>
+
+            {error && (
+              <p className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+                {error}
+              </p>
+            )}
+
+            {!user ? (
+              <button
+                type="button"
+                onClick={() => loginWithGoogle()}
+                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3.5 text-sm font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+              >
+                <LogIn className="h-4 w-4" />
+                <span>Sign in with Google to Activate</span>
+              </button>
+            ) : (
+              <div className="mt-6">
+                {groupedExistingVehicles.length > 0 && (
+                  <div className="mb-5 grid grid-cols-2 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-950 p-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setClaimMode("link");
+                        setError(null);
+                      }}
+                      className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                        claimMode === "link"
+                          ? "bg-[#D4AF37] text-zinc-950"
+                          : "text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      Link to Existing Vehicle
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setClaimMode("new");
+                        setError(null);
+                      }}
+                      className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                        claimMode === "new"
+                          ? "bg-[#D4AF37] text-zinc-950"
+                          : "text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      Add as New Vehicle
+                    </button>
+                  </div>
+                )}
+
+                {claimMode === "link" && groupedExistingVehicles.length > 0 ? (
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold text-zinc-300">
+                        Select Vehicle (max 2 QR tags per vehicle)
+                      </p>
+                      {groupedExistingVehicles.map((g) => {
+                        const isSelected =
+                          selectedLinkVehicle === g.vehicleNumber;
+                        return (
+                          <button
+                            key={g.vehicleNumber}
+                            type="button"
+                            onClick={() => {
+                              setSelectedLinkVehicle(g.vehicleNumber);
+                              setDiscardTagCode("");
+                              setError(null);
+                            }}
+                            className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition ${
+                              isSelected
+                                ? "border-[#D4AF37] bg-[#D4AF37]/10"
+                                : "border-zinc-800 bg-zinc-950 hover:border-zinc-700"
+                            }`}
+                          >
+                            <div>
+                              <p className="text-sm font-extrabold text-white">
+                                {g.vehicleLabel || g.vehicleNumber}{" "}
+                                <span className="font-mono text-xs text-zinc-400">
+                                  ({g.vehicleNumber})
+                                </span>
+                              </p>
+                              <p className="mt-1 font-mono text-[11px] text-[#D4AF37]">
+                                Active QRs:{" "}
+                                {g.tags.map((t) => t.tagCode).join(", ")}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                                g.tags.length >= 2
+                                  ? "bg-amber-500/15 text-amber-300"
+                                  : "bg-emerald-500/15 text-emerald-300"
+                              }`}
+                            >
+                              {g.tags.length}/2 QRs
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {selectedVehicleGroup &&
+                      selectedVehicleGroup.tags.length >= 2 && (
+                        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
+                          <p className="text-xs font-extrabold text-amber-200">
+                            This vehicle already has 2 QR tags. Pick 1 to
+                            discard (frees 1 slot):
+                          </p>
+                          <div className="mt-2.5 grid grid-cols-2 gap-2">
+                            {selectedVehicleGroup.tags.map((t) => (
+                              <button
+                                key={t.tagCode}
+                                type="button"
+                                onClick={() => setDiscardTagCode(t.tagCode)}
+                                className={`rounded-xl border px-3 py-2 font-mono text-xs font-extrabold transition ${
+                                  discardTagCode === t.tagCode
+                                    ? "border-red-400 bg-red-500/20 text-red-200"
+                                    : "border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-500"
+                                }`}
+                              >
+                                Discard {t.tagCode}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                    <button
+                      type="button"
+                      disabled={
+                        claiming ||
+                        !selectedVehicleGroup ||
+                        (selectedVehicleGroup.tags.length >= 2 &&
+                          !discardTagCode)
+                      }
+                      onClick={handleLinkExisting}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3.5 text-sm font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+                    >
+                      {claiming && <Loader2 className="h-4 w-4 animate-spin" />}
+                      <span>
+                        {selectedVehicleGroup &&
+                        selectedVehicleGroup.tags.length >= 2
+                          ? `Discard ${discardTagCode || "1"} & Activate ${tagData.tagCode}`
+                          : `Link ${tagData.tagCode} to ${selectedVehicleGroup?.vehicleLabel || selectedVehicleGroup?.vehicleNumber || "Vehicle"}`}
+                      </span>
+                    </button>
+                  </div>
+                ) : slotUsage && slotUsage.used >= slotUsage.max ? (
+                  <div className="mt-2 rounded-2xl border border-[#D4AF37]/35 bg-[#D4AF37]/10 p-5 text-center">
+                    <p className="text-sm font-extrabold text-[#D4AF37]">
+                      All Vehicle Slots Used ({slotUsage.used} / {slotUsage.max})
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
+                      You&apos;ve used all {slotUsage.max} Vehicle Slots on your
+                      account (each vehicle allows up to 2 QRs). Add +2 Vehicle
+                      Slots from ₹49, or switch to{" "}
+                      <strong>Link to Existing Vehicle</strong> to add or
+                      replace a QR on an existing vehicle.
+                    </p>
+                    <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                      <Link
+                        href="/tag?addSlots=1"
+                        className="inline-flex items-center rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+                      >
+                        + Add Vehicle Slots (from ₹49)
+                      </Link>
+                      <Link
+                        href="/tag?upgrade=1"
+                        className="inline-flex items-center rounded-full border border-zinc-700 bg-zinc-950 px-5 py-2.5 text-xs font-bold text-zinc-200 hover:border-[#D4AF37]/60"
+                      >
+                        View Privacy Shield Packs
+                      </Link>
+                    </div>
+                  </div>
+                ) : (
+              <form onSubmit={handleClaim} className="mt-2 space-y-4">
+                <label className="block">
+                  <span className="text-xs font-semibold text-zinc-300">
+                    Vehicle Number *
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={vehicleNumber}
+                    onChange={(e) =>
+                      setVehicleNumber(e.target.value.toUpperCase())
+                    }
+                    placeholder="e.g. KA01AB1234"
+                    className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 font-mono text-sm uppercase text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                  />
+                </label>
+
+                <div>
+                  <span className="text-xs font-semibold text-zinc-300">
+                    Who drives this? (Quick label for family vehicles)
+                  </span>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {[
+                      "My Car",
+                      "My Bike",
+                      "Dad's Car",
+                      "Mom / Wife's Scooter",
+                      "Family Vehicle",
+                    ].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setVehicleLabel(preset)}
+                        className={`rounded-full border px-3.5 py-1.5 text-[11px] font-extrabold transition ${
+                          vehicleLabel === preset
+                            ? "border-[#F3D878] bg-gradient-to-r from-[#D4AF37] via-[#F3D878] to-[#C89B2B] text-zinc-950 shadow-[0_0_14px_rgba(212,175,55,0.35)]"
+                            : "border-[#D4AF37]/30 bg-gradient-to-r from-[#D4AF37]/12 via-[#F3D878]/8 to-[#D4AF37]/12 text-[#F5DC84] hover:border-[#D4AF37]/60 hover:from-[#D4AF37]/20 hover:to-[#D4AF37]/20"
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="block">
+                  <span className="text-xs font-semibold text-zinc-300">
+                    Vehicle Nickname (Optional)
+                  </span>
+                  <input
+                    type="text"
+                    value={vehicleLabel}
+                    onChange={(e) => setVehicleLabel(e.target.value)}
+                    placeholder="e.g. White Swift or Dad's Brezza"
+                    className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-semibold text-zinc-300">
+                    Driver&apos;s WhatsApp / Phone Number *
+                  </span>
+                  <input
+                    type="tel"
+                    required
+                    value={whatsappNumber}
+                    onChange={(e) => setWhatsappNumber(e.target.value)}
+                    placeholder="e.g. +919876543210"
+                    className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                  />
+                  <span className="mt-1 block text-[11px] text-zinc-400">
+                    Can be your parent&apos;s, spouse&apos;s, or your own number
+                    (kept hidden when Privacy Shield is ON).
+                  </span>
+                </label>
+
+                <div className="rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-xs text-zinc-200 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <strong className="text-[#D4AF37]">
+                        Privacy Shield (Hide Phone &amp; WhatsApp Number)
+                      </strong>
+                      <p className="mt-0.5 text-[11px] text-zinc-300">
+                        {privacyMode
+                          ? "ON — Number hidden. Requires a Privacy Shield pack (from ₹99)."
+                          : "OFF (Direct Mode • ₹0 Free) — Number visible for direct Call/WhatsApp. You can unlock Privacy Shield anytime from ₹99 on /tag."}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={privacyMode}
+                      onClick={() => {
+                        if (!privacyMode && !hasPrivacyShield) {
+                          setError(
+                            "Privacy Shield requires an active pack (from ₹99 on /tag). Leave it OFF for free Direct Mode."
+                          );
+                          return;
+                        }
+                        setPrivacyMode((prev) => !prev);
+                      }}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
+                        privacyMode ? "bg-[#D4AF37]" : "bg-zinc-700"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
+                          privacyMode ? "translate-x-6" : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2.5 text-xs font-semibold text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={showIce}
+                    onChange={(e) => setShowIce(e.target.checked)}
+                  />
+                  <span>
+                    Show In-Case-of-Emergency (ICE) info on scan page
+                  </span>
+                </label>
+
+                {showIce && (
+                  <div className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-4">
+                    <input
+                      type="text"
+                      value={iceBloodGroup}
+                      onChange={(e) => setIceBloodGroup(e.target.value)}
+                      placeholder="Blood Group (e.g. O+)"
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      type="text"
+                      value={iceContactName}
+                      onChange={(e) => setIceContactName(e.target.value)}
+                      placeholder="Emergency Contact Name"
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      type="tel"
+                      value={iceContactPhone}
+                      onChange={(e) => setIceContactPhone(e.target.value)}
+                      placeholder="Emergency Contact Phone"
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={claiming}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3.5 text-sm font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+                >
+                  {claiming && <Loader2 className="h-4 w-4 animate-spin" />}
+                  <span>Activate Safety Tag</span>
+                </button>
+              </form>
+                )}
+              </div>
+            )}
+          </div>
+        ) : tagData?.status === "disabled" ? (
+          <div className="rounded-3xl border border-zinc-800 bg-zinc-900/80 p-8 text-center">
+            <Car className="mx-auto h-10 w-10 text-zinc-500" />
+            <h1 className="mt-3 text-xl font-extrabold text-white">
+              Tag Paused by Owner
+            </h1>
+            <p className="mt-1 text-sm text-zinc-400">
+              Alerts for {tagData.vehicleLabel || tagData.tagCode} are currently
+              turned off.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {/* Active Driver Alert Card */}
+            <div className="rounded-3xl border border-[rgba(212,175,55,0.28)] bg-zinc-900/85 p-6 sm:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1 text-[11px] font-bold text-[#D4AF37]">
+                  <Car className="h-3.5 w-3.5" />
+                  <span>{tagData?.vehicleLabel || tagData?.tagCode}</span>
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                    tagData?.contactPhone
+                      ? "bg-emerald-500/15 text-emerald-300"
+                      : "bg-[#D4AF37]/15 text-[#D4AF37]"
+                  }`}
+                >
+                  <ShieldCheck className="h-3 w-3" />
+                  <span>
+                    {tagData?.contactPhone
+                      ? "Direct & Private Options"
+                      : "Privacy Protected"}
+                  </span>
+                </span>
+              </div>
+
+              {isOwner && (
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/80 px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-extrabold text-white">
+                      {tagData?.privacyProtected
+                        ? "Privacy Mode ON"
+                        : "Privacy Mode OFF"}
+                    </p>
+                    <p className="text-[10px] text-zinc-400">
+                      {tagData?.privacyProtected
+                        ? "Phone & WhatsApp hidden from scanners."
+                        : hasPrivacyShield
+                          ? "Number visible below — toggle to hide."
+                          : "Number visible. Enable Privacy Shield to hide."}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {!hasPrivacyShield && !tagData?.privacyProtected && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPrivacyModalError(null);
+                          setPrivacyModalOpen(true);
+                        }}
+                        className="rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 px-2.5 py-1 text-[10px] font-extrabold text-[#D4AF37] hover:bg-[#D4AF37]/25"
+                      >
+                        Unlock
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={togglingPrivacy}
+                      onClick={handleToggleOwnerPrivacy}
+                      aria-label="Toggle Privacy Mode"
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
+                        tagData?.privacyProtected
+                          ? "bg-[#D4AF37]"
+                          : "bg-zinc-700"
+                      } disabled:opacity-50`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-zinc-950 transition ${
+                          tagData?.privacyProtected
+                            ? "translate-x-6"
+                            : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {isOwner && (
+                <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/80 px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 text-[11px] font-extrabold text-white">
+                      <Moon className="h-3.5 w-3.5 text-indigo-300" />
+                      <span>
+                        {tagData?.dndActive
+                          ? `DND Mode ON${
+                              ownerTagRecord?.dndUntil
+                                ? ` • until ${formatOwnerDndUntil(ownerTagRecord.dndUntil)}`
+                                : ""
+                            }`
+                          : "DND Mode OFF"}
+                      </span>
+                    </p>
+                    <p className="text-[10px] text-zinc-400">
+                      {tagData?.dndActive
+                        ? "Alerts & calls paused for this vehicle (ICE stays visible)."
+                        : "Temporarily pause alerts & calls (10 min – 6 hrs)."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={savingDnd}
+                    onClick={() => {
+                      if (tagData?.dndActive) {
+                        handleSetOwnerDnd(0);
+                      } else {
+                        setDndMinutes(30);
+                        setDndModalOpen(true);
+                      }
+                    }}
+                    aria-label="Toggle DND Mode"
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
+                      tagData?.dndActive ? "bg-indigo-400" : "bg-zinc-700"
+                    } disabled:opacity-50`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-zinc-950 transition ${
+                        tagData?.dndActive ? "translate-x-6" : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </div>
+              )}
+
+              {tagData?.dndActive ? (
+                <div className="mt-6 rounded-2xl border border-indigo-500/35 bg-indigo-500/10 p-5 text-center">
+                  <Moon className="mx-auto h-10 w-10 text-indigo-300" />
+                  <h1 className="mt-3 text-lg font-extrabold text-white">
+                    Owner is currently in DND Mode
+                  </h1>
+                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
+                    Parking alerts &amp; calls for this vehicle are temporarily
+                    paused.
+                    {tagData?.ice
+                      ? " For urgent emergencies, please use the ICE Emergency Contact below."
+                      : ""}
+                  </p>
+                </div>
+              ) : alertSent ? (
+                <div className="mt-6 text-center">
+                  <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
+                  <h1 className="mt-3 text-xl font-extrabold text-white">
+                    {alertSent === "call"
+                      ? "Private Callback Request Sent!"
+                      : alertSent === "whatsapp"
+                        ? "Private WhatsApp Alert Sent!"
+                        : "Driver Alerted Privately!"}
+                  </h1>
+                  <p className="mt-1 text-sm text-zinc-400">
+                    The vehicle owner has been notified via Healing Milestones
+                    without exposing anyone&apos;s phone number.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAlertSent(null);
+                      setNote("");
+                    }}
+                    className="mt-5 rounded-full border border-zinc-700 px-4 py-2 text-xs font-bold text-zinc-300 hover:text-white"
+                  >
+                    Send Another Alert
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="mt-5">
+                    <h1 className="text-lg font-extrabold text-white sm:text-xl">
+                      Need to reach the driver?
+                    </h1>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      Pick a reason and tap how you&apos;d like to alert them.
+                    </p>
+                  </div>
+
+                  {error && (
+                    <p className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+                      {error}
+                    </p>
+                  )}
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {ALERT_REASONS.map((r) => {
+                      const Icon = r.icon;
+                      const active = selectedReason === r.id;
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => setSelectedReason(r.id)}
+                          className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-bold transition ${
+                            active
+                              ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white shadow-[0_0_16px_rgba(212,175,55,0.18)]"
+                              : "border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                          }`}
+                        >
+                          <Icon
+                            className={`h-3.5 w-3.5 shrink-0 ${
+                              active ? "text-[#D4AF37]" : "text-zinc-400"
+                            }`}
+                          />
+                          <span>{r.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <input
+                    type="text"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    maxLength={280}
+                    placeholder="Add a quick note (optional, e.g. Gate 2 basement)..."
+                    className="mt-3.5 w-full rounded-2xl border border-zinc-800 bg-zinc-950/80 px-4 py-3 text-xs text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                  />
+
+                  <div className="mt-5 space-y-2.5">
+                    {/* 1. Primary App Notification */}
+                    <button
+                      type="button"
+                      disabled={sendingChannel !== null}
+                      onClick={() => handleSendAlert("notification")}
+                      className="inline-flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#D4AF37] px-5 py-3.5 text-sm font-extrabold text-zinc-950 shadow-lg shadow-[#D4AF37]/15 transition hover:bg-[#e8c755] disabled:opacity-50"
+                    >
+                      {sendingChannel === "notification" ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <BellRing className="h-4 w-4" />
+                      )}
+                      <span>Notify Driver Now</span>
+                    </button>
+
+                    {/* 2 & 3. WhatsApp + Call side-by-side */}
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {tagData?.contactPhone ? (
+                        <a
+                          href={`https://wa.me/${tagData.contactPhone.replace(
+                            /\D/g,
+                            ""
+                          )}?text=${encodeURIComponent(
+                            `Healing Milestones Vehicle Alert (${
+                              tagData.vehicleLabel || tagData.tagCode
+                            }): ${
+                              ALERT_REASONS.find((r) => r.id === selectedReason)
+                                ?.label || "Vehicle alert"
+                            }${note.trim() ? ` — ${note.trim()}` : ""}`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-3 text-center transition hover:bg-emerald-500/20"
+                        >
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+                            <MessageCircle className="h-4 w-4" />
+                            <span>WhatsApp</span>
+                          </div>
+                          <span className="text-[10px] text-emerald-200/70">
+                            {isOwner
+                              ? `Direct: ${tagData.contactPhone}`
+                              : "Direct message"}
+                          </span>
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={sendingChannel !== null}
+                          onClick={() => handleSendAlert("whatsapp")}
+                          className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-3 text-center transition hover:bg-emerald-500/20 disabled:opacity-50"
+                        >
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+                            {sendingChannel === "whatsapp" ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <MessageCircle className="h-4 w-4" />
+                            )}
+                            <span>WhatsApp</span>
+                          </div>
+                          <span className="text-[10px] text-zinc-400">
+                            Private relay
+                          </span>
+                        </button>
+                      )}
+
+                      {tagData?.contactPhone ? (
+                        <a
+                          href={`tel:${tagData.contactPhone}`}
+                          className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-sky-500/35 bg-sky-500/10 px-3 py-3 text-center transition hover:bg-sky-500/20"
+                        >
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-sky-300">
+                            <PhoneCall className="h-4 w-4" />
+                            <span>Call Driver</span>
+                          </div>
+                          <span className="text-[10px] text-sky-200/70">
+                            {isOwner
+                              ? `Direct: ${tagData.contactPhone}`
+                              : "Direct voice call"}
+                          </span>
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={sendingChannel !== null || callStatus !== "idle"}
+                          onClick={
+                            tagData?.maskedCallAvailable === false
+                              ? () => handleSendAlert("call")
+                              : handleStartMaskedCall
+                          }
+                          className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-sky-500/35 bg-sky-500/10 px-3 py-3 text-center transition hover:bg-sky-500/20 disabled:opacity-50"
+                        >
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-sky-300">
+                            {callStatus !== "idle" ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <PhoneCall className="h-4 w-4" />
+                            )}
+                            <span>Call Driver</span>
+                          </div>
+                          <span className="text-[10px] text-zinc-400">
+                            {tagData?.maskedCallAvailable === false
+                              ? "Urgent app alert"
+                              : "Private browser call"}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+
+                    {callStatus !== "idle" && (
+                      <div className="flex items-center justify-between gap-3 rounded-2xl border border-sky-500/40 bg-sky-500/15 px-4 py-3 text-xs">
+                        <div className="flex items-center gap-2.5">
+                          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                          <span className="font-bold text-white">
+                            {callStatus === "connecting"
+                              ? "Connecting private call..."
+                              : callStatus === "ringing"
+                                ? "Ringing driver (numbers hidden)..."
+                                : `Connected — Numbers Hidden (0:${String(
+                                    callSecondsLeft
+                                  ).padStart(2, "0")})`}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleEndMaskedCall(true)}
+                          className="rounded-full bg-red-600 px-3.5 py-1.5 text-[11px] font-extrabold text-white hover:bg-red-500"
+                        >
+                          End Call
+                        </button>
+                      </div>
+                    )}
+
+                    <p className="pt-1 text-center text-[11px] text-zinc-500">
+                      {tagData?.contactPhone
+                        ? "Driver enabled direct WhatsApp & call for faster reach."
+                        : "Privacy active — phone numbers are never shared."}
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Optional ICE Card */}
+            {tagData?.ice && (
+              <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-5">
+                <p className="text-xs font-bold tracking-wider text-red-300 uppercase">
+                  In Case of Emergency (ICE)
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1 text-sm text-zinc-200">
+                    {tagData.ice.bloodGroup && (
+                      <p>
+                        Blood Group:{" "}
+                        <strong className="text-white">
+                          {tagData.ice.bloodGroup}
+                        </strong>
+                      </p>
+                    )}
+                    {tagData.ice.contactName && (
+                      <p>
+                        Emergency Contact:{" "}
+                        <strong className="text-white">
+                          {tagData.ice.contactName}
+                        </strong>
+                      </p>
+                    )}
+                  </div>
+                  {tagData.ice.contactPhone && (
+                    <a
+                      href={`tel:${tagData.ice.contactPhone}`}
+                      className="inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-500"
+                    >
+                      <PhoneCall className="h-3.5 w-3.5" />
+                      <span>Call ICE Contact</span>
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Invite / Personal Dashboard Card (Above Emergency Care) */}
+            <div className="rounded-2xl border border-[#D4AF37]/35 bg-gradient-to-br from-[#D4AF37]/12 via-zinc-900/90 to-zinc-950 p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-[11px] font-extrabold tracking-wider text-[#D4AF37] uppercase">
+                    {user ? "Your Vehicle Tags" : "For Your Own Car or Bike"}
+                  </p>
+                  <h2 className="mt-1 text-base font-extrabold text-white">
+                    {!user
+                      ? "Protect Your Vehicle Too — Free QR Tag"
+                      : myTagsCount === 0
+                        ? "Create Your Own Free Vehicle Tag"
+                        : `Manage Your Vehicle Tags${
+                            myTagsCount !== null ? ` (${myTagsCount})` : ""
+                          }`}
+                  </h2>
+                  <p className="mt-1 text-xs text-zinc-300">
+                    {!user
+                      ? "Create your printable windshield QR in 30 seconds. Get instant alerts & keep your number private with Privacy Shield."
+                      : myTagsCount === 0
+                        ? "You haven't created a tag yet. Generate your free windshield QR in 30 seconds."
+                        : "Open your dashboard to view alerts, print windshield cards, or manage Privacy Shield."}
+                  </p>
+                </div>
+                <Link
+                  href={user && myTagsCount === 0 ? "/tag/new" : "/tag"}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755]"
+                >
+                  <span>
+                    {!user
+                      ? "Get Your Free Tag"
+                      : myTagsCount === 0
+                        ? "Create Tag"
+                        : "Go to Dashboard"}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Healing Milestones Emergency Care Tie-In */}
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-[11px] font-bold tracking-wider text-[#D4AF37] uppercase">
+                    Powered by Healing Milestones
+                  </p>
+                  <h2 className="mt-1 text-base font-bold text-white">
+                    Roadside Emergency? Open First-Aid &amp; CPR Coach
+                  </h2>
+                  <p className="mt-0.5 text-xs text-zinc-400">
+                    Free step-by-step voice guides &amp; 110 BPM CPR metronome.
+                  </p>
+                </div>
+                <HeartPulse className="h-8 w-8 shrink-0 text-[#D4AF37]" />
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2.5">
+                <Link
+                  href="/awareness"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37]/15 px-4 py-2 text-xs font-bold text-[#D4AF37] hover:bg-[#D4AF37]/25"
+                >
+                  <span>Open Emergency Care</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Privacy Shield Upgrade Bottomsheet (Owner Preview) */}
+      {privacyModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-800 bg-zinc-950 p-5 sm:rounded-3xl sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#D4AF37]/15 text-[#D4AF37]">
+                  <ShieldCheck className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-white sm:text-lg">
+                    Unlock Privacy Shield
+                  </h2>
+                  <p className="text-[11px] text-zinc-400">
+                    One Privacy Shield protects up to 8 family vehicles —
+                    lifetime Push &amp; WhatsApp privacy + masked call credits.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPrivacyModalOpen(false)}
+                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {privacyModalError && (
+              <p className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+                {privacyModalError}
+              </p>
+            )}
+
+            <div className="mt-4 space-y-2.5">
+              {[
+                {
+                  kind: "privacy_starter",
+                  name: "Shield Plus",
+                  mrp: "₹149",
+                  price: "₹99",
+                  badge: "Recommended",
+                  meta: "3 Family Vehicles • 10 Masked Calls • Lifetime Push/WA Privacy",
+                },
+                {
+                  kind: "privacy_plus",
+                  name: "Shield Pro",
+                  mrp: "₹349",
+                  price: "₹199",
+                  badge: "Best for Families",
+                  meta: "5 Family Vehicles • 28 Masked Calls • Lifetime Push/WA Privacy",
+                },
+                {
+                  kind: "privacy_pro",
+                  name: "Shield Ultra",
+                  mrp: "₹799",
+                  price: "₹449",
+                  badge: "Max Value • 44% OFF",
+                  meta: "8 Family Vehicles • 70 Masked Calls • Lifetime Push/WA Privacy",
+                },
+              ].map((pack) => (
+                <div
+                  key={pack.kind}
+                  className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 ${
+                    pack.kind === "privacy_starter"
+                      ? "border-[#D4AF37]/60 bg-[#D4AF37]/10"
+                      : "border-zinc-800 bg-zinc-900/70"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-extrabold text-white">
+                        {pack.name}
+                      </span>
+                      <span className="rounded-full bg-[#D4AF37]/20 px-2 py-0.5 text-[10px] font-bold text-[#D4AF37]">
+                        {pack.badge}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-zinc-400">
+                      {pack.meta}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={purchasingPackKind !== null}
+                    onClick={() => handleBuyPrivacyPack(pack.kind)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+                  >
+                    {purchasingPackKind === pack.kind ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <CreditCard className="h-3.5 w-3.5" />
+                    )}
+                    <span>{pack.price}</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Owner DND Mode Timer Bottomsheet */}
+      {dndModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="w-full max-w-md rounded-t-3xl border border-zinc-800 bg-zinc-950 p-5 sm:rounded-3xl sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-300">
+                  <Moon className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-white">
+                    Enable DND Mode
+                  </h2>
+                  <p className="text-[11px] font-semibold text-indigo-300">
+                    {tagData?.vehicleLabel || tagData?.tagCode}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDndModalOpen(false)}
+                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-zinc-400">
+              Temporarily pauses parking alerts &amp; calls for all QRs on this
+              vehicle. Auto-resumes automatically (Emergency ICE stays visible).
+            </p>
+
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {DND_OPTIONS.map((opt) => {
+                const active = dndMinutes === opt.minutes;
+                return (
+                  <button
+                    key={opt.minutes}
+                    type="button"
+                    onClick={() => setDndMinutes(opt.minutes)}
+                    className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold transition ${
+                      active
+                        ? "border-indigo-400 bg-indigo-500/20 text-white"
+                        : "border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDndModalOpen(false)}
+                className="rounded-full border border-zinc-700 px-4 py-2.5 text-xs font-bold text-zinc-300 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingDnd}
+                onClick={() => handleSetOwnerDnd(dndMinutes)}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-indigo-500 px-5 py-2.5 text-xs font-extrabold text-white hover:bg-indigo-400 disabled:opacity-50"
+              >
+                {savingDnd ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  Turn On DND (
+                  {DND_OPTIONS.find((o) => o.minutes === dndMinutes)?.label})
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AwarenessShell>
+  );
+}
