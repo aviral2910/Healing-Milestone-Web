@@ -1132,7 +1132,7 @@ export default function AwarenessAdminPage() {
     if (items.length === 0) return;
     setPrintingSheet(true);
     try {
-      // Pure vector export: no PNG rasterization needed; packSheetPages computes exact mm placement & rotation.
+      // Pure vector export: 1 lightweight unlocked SVG file per sheet (no multi-page mega-files).
       const prepared = items.map((item) => ({ ...item, src: "" }));
       const { pages, sheetW, sheetH, margin, GAP_X, GAP_Y } = packSheetPages(
         prepared,
@@ -1140,35 +1140,21 @@ export default function AwarenessAdminPage() {
       );
       const topMargin = margin;
 
-      const SHEET_GAP_MM = 20;
-      const sheetCols = Math.min(pages.length, 4);
-      const sheetRows = Math.ceil(pages.length / sheetCols);
-      const totalW =
-        sheetCols * sheetW + Math.max(0, sheetCols - 1) * SHEET_GAP_MM;
-      const totalH =
-        sheetRows * sheetH + Math.max(0, sheetRows - 1) * SHEET_GAP_MM;
-
-      const allArtworkEls: string[] = [];
-      const allCutlineEls: string[] = [];
-
       pages.forEach((pageRows, pageIdx) => {
-        const col = pageIdx % sheetCols;
-        const rowIdx = Math.floor(pageIdx / sheetCols);
-        const ox = col * (sheetW + SHEET_GAP_MM);
-        const oy = rowIdx * (sheetH + SHEET_GAP_MM);
-
-        let curY = oy + topMargin;
+        const artworkEls: string[] = [];
+        const cutlineEls: string[] = [];
+        let curY = topMargin;
 
         for (const row of pageRows) {
           const rowTotalW =
             row.reduce((acc, c) => acc + c.wMm, 0) +
             Math.max(0, row.length - 1) * GAP_X;
-          let curX = ox + (sheetW - rowTotalW) / 2;
+          let curX = (sheetW - rowTotalW) / 2;
           const rowMaxH = Math.max(...row.map((c) => c.hMm));
 
           for (const c of row) {
             const yOffset = curY + (rowMaxH - c.hMm) / 2;
-            allArtworkEls.push(
+            artworkEls.push(
               buildPureVectorStickerSvgGroup({
                 tagCode: c.tagCode,
                 qrUrl: c.url,
@@ -1188,16 +1174,16 @@ export default function AwarenessAdminPage() {
                 const cy = yOffset + c.hMm / 2;
                 const sx = cx - origW / 2;
                 const sy = cy - origH / 2;
-                allCutlineEls.push(
+                cutlineEls.push(
                   `<path d="${buildShieldCutPathMm(sx, sy, origW, origH)}" transform="rotate(90 ${cx.toFixed(2)} ${cy.toFixed(2)})" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
                 );
               } else {
-                allCutlineEls.push(
+                cutlineEls.push(
                   `<path d="${buildShieldCutPathMm(curX, yOffset, c.wMm, c.hMm)}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
                 );
               }
             } else {
-              allCutlineEls.push(
+              cutlineEls.push(
                 `<rect x="${curX.toFixed(2)}" y="${yOffset.toFixed(2)}" width="${c.wMm.toFixed(2)}" height="${c.hMm.toFixed(2)}" rx="4.2" ry="4.2" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
               );
             }
@@ -1205,28 +1191,32 @@ export default function AwarenessAdminPage() {
           }
           curY += rowMaxH + GAP_Y;
         }
-      });
 
-      const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${totalW.toFixed(2)}mm" height="${totalH.toFixed(2)}mm" viewBox="0 0 ${totalW.toFixed(2)} ${totalH.toFixed(2)}">
-${buildCorelVectorDefs()}
-${allArtworkEls.join("\n")}
-${allCutlineEls.join("\n")}
+        const defsBlock = buildCorelVectorDefs();
+        const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${sheetW.toFixed(2)}mm" height="${sheetH.toFixed(2)}mm" viewBox="0 0 ${sheetW.toFixed(2)} ${sheetH.toFixed(2)}">${defsBlock ? `\n${defsBlock}` : ""}
+${artworkEls.join("\n")}
+${cutlineEls.join("\n")}
 </svg>`;
 
-      const blob = new Blob([svgContent], {
-        type: "image/svg+xml;charset=utf-8",
+        const blob = new Blob([svgContent], {
+          type: "image/svg+xml;charset=utf-8",
+        });
+        const url = URL.createObjectURL(blob);
+        const pageSuffix =
+          pages.length > 1 ? `-sheet${pageIdx + 1}-of-${pages.length}` : "";
+        setTimeout(() => {
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = `${filePrefix}-${sheetSize}${pageSuffix}.svg`;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+        }, pageIdx * 250);
       });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${filePrefix}-${sheetSize}-${items.length}pcs-${pages.length}sheets-vector.svg`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
 
       setStatusMsg({
         type: "ok",
-        text: `Downloaded 1 pure-vector CorelDRAW SVG (${items.length} stickers across ${pages.length} ${sheetSize === "13x19" ? "13×19 in" : sheetSize === "a4" ? "A4" : "A3"} sheet(s), zero embedded images, with PRINT_ARTWORK & magenta CUTLINE layers).`,
+        text: `Downloaded ${pages.length} lightweight CorelDRAW SVG ${pages.length === 1 ? "file" : "files"} (${items.length} stickers, 1 sheet per file, unlocked pure vectors with magenta cutlines).`,
       });
     } finally {
       setPrintingSheet(false);
@@ -2217,56 +2207,52 @@ ${allCutlineEls.join("\n")}
                           rem -= take;
                         }
 
-                        const allArtworkEls: string[] = [];
-                        const allCutlineEls: string[] = [];
-                        for (let p = 0; p < numPages; p++) {
-                          const xOff = p * (sheetW + PAGE_GAP);
-                          let curY = topMargin;
-                          for (const countInRow of pageRows) {
-                            const rowTotalW =
-                              countInRow * spec.wMm +
-                              Math.max(0, countInRow - 1) * GAP;
-                            let curX = xOff + (sheetW - rowTotalW) / 2;
-                            for (let i = 0; i < countInRow; i++) {
-                              allArtworkEls.push(
-                                buildPureVectorLogoStickerSvgGroup({
-                                  shape: selectedLogoShape,
-                                  xMm: curX,
-                                  yMm: curY,
-                                  wMm: spec.wMm,
-                                  hMm: spec.hMm,
-                                })
+                        // Export 1 lightweight unlocked SVG for a single sheet (avoids multi-page mega-files).
+                        const artworkEls: string[] = [];
+                        const cutlineEls: string[] = [];
+                        let curY = topMargin;
+                        for (const countInRow of pageRows) {
+                          const rowTotalW =
+                            countInRow * spec.wMm +
+                            Math.max(0, countInRow - 1) * GAP;
+                          let curX = (sheetW - rowTotalW) / 2;
+                          for (let i = 0; i < countInRow; i++) {
+                            artworkEls.push(
+                              buildPureVectorLogoStickerSvgGroup({
+                                shape: selectedLogoShape,
+                                xMm: curX,
+                                yMm: curY,
+                                wMm: spec.wMm,
+                                hMm: spec.hMm,
+                              })
+                            );
+                            if (selectedLogoShape === "pill") {
+                              const r = (spec.hMm / 2).toFixed(2);
+                              cutlineEls.push(
+                                `<rect x="${curX.toFixed(2)}" y="${curY.toFixed(2)}" width="${spec.wMm.toFixed(2)}" height="${spec.hMm.toFixed(2)}" rx="${r}" ry="${r}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
                               );
-                              if (selectedLogoShape === "pill") {
-                                const r = (spec.hMm / 2).toFixed(2);
-                                allCutlineEls.push(
-                                  `<rect x="${curX.toFixed(2)}" y="${curY.toFixed(2)}" width="${spec.wMm.toFixed(2)}" height="${spec.hMm.toFixed(2)}" rx="${r}" ry="${r}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
-                                );
-                              } else if (selectedLogoShape === "circle") {
-                                const cx = (curX + spec.wMm / 2).toFixed(2);
-                                const cy = (curY + spec.hMm / 2).toFixed(2);
-                                const r = (spec.wMm / 2).toFixed(2);
-                                allCutlineEls.push(
-                                  `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
-                                );
-                              } else {
-                                allCutlineEls.push(
-                                  `<path d="${buildLogoShieldCutPathMm(curX, curY, spec.wMm, spec.hMm)}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
-                                );
-                              }
-                              curX += spec.wMm + GAP;
+                            } else if (selectedLogoShape === "circle") {
+                              const cx = (curX + spec.wMm / 2).toFixed(2);
+                              const cy = (curY + spec.hMm / 2).toFixed(2);
+                              const r = (spec.wMm / 2).toFixed(2);
+                              cutlineEls.push(
+                                `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
+                              );
+                            } else {
+                              cutlineEls.push(
+                                `<path d="${buildLogoShieldCutPathMm(curX, curY, spec.wMm, spec.hMm)}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
+                              );
                             }
-                            curY += spec.hMm + GAP;
+                            curX += spec.wMm + GAP;
                           }
+                          curY += spec.hMm + GAP;
                         }
 
-                        const totalSvgW =
-                          numPages * sheetW + Math.max(0, numPages - 1) * PAGE_GAP;
+                        const defsBlock = buildLogoVectorDefs();
                         const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${totalSvgW.toFixed(2)}mm" height="${sheetH}mm" viewBox="0 0 ${totalSvgW.toFixed(2)} ${sheetH}">
-  ${buildLogoVectorDefs()}
-${allArtworkEls.join("\n")}
-${allCutlineEls.join("\n")}
+<svg xmlns="http://www.w3.org/2000/svg" width="${sheetW.toFixed(2)}mm" height="${sheetH.toFixed(2)}mm" viewBox="0 0 ${sheetW.toFixed(2)} ${sheetH.toFixed(2)}">${defsBlock ? `\n${defsBlock}` : ""}
+${artworkEls.join("\n")}
+${cutlineEls.join("\n")}
 </svg>`;
                         const blob = new Blob([svgContent], {
                           type: "image/svg+xml;charset=utf-8",
@@ -2274,12 +2260,12 @@ ${allCutlineEls.join("\n")}
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement("a");
                         a.href = url;
-                        a.download = `healing-milestones-logo-${selectedLogoShape}-${perPage}x${numPages}pages.svg`;
+                        a.download = `healing-milestones-logo-${selectedLogoShape}-${perPage}pcs-1sheet.svg`;
                         a.click();
                         setTimeout(() => URL.revokeObjectURL(url), 1000);
                         setStatusMsg({
                           type: "ok",
-                          text: `Downloaded 1 CorelDRAW SVG containing ${numPages} page${numPages === 1 ? "" : "s"} (${perPage * numPages} pure-vector ${spec.label} stickers).`,
+                          text: `Downloaded 1 lightweight 13×19 CorelDRAW SVG (${perPage} ${spec.label} stickers, print ${numPages} copies in CorelDRAW).`,
                         });
                       } finally {
                         setPrintingSheet(false);
@@ -2288,10 +2274,53 @@ ${allCutlineEls.join("\n")}
                     className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-500/40 bg-fuchsia-500/15 px-4 py-2 text-xs font-extrabold text-fuchsia-200 hover:bg-fuchsia-500/25 disabled:opacity-50"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    <span>
-                      CorelDRAW SVG ({logoPagesCount || 0}{" "}
-                      {logoPagesCount === 1 ? "Page" : "Pages"})
-                    </span>
+                    <span>CorelDRAW Sheet SVG ({logoPerPage || 0}/pg)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={printingSheet}
+                    onClick={() => {
+                      const spec = LOGO_STICKER_SPECS[selectedLogoShape];
+                      const pad = 1;
+                      const art = buildPureVectorLogoStickerSvgGroup({
+                        shape: selectedLogoShape,
+                        xMm: pad,
+                        yMm: pad,
+                        wMm: spec.wMm,
+                        hMm: spec.hMm,
+                      });
+                      const cut =
+                        selectedLogoShape === "pill"
+                          ? `<rect x="${pad}" y="${pad}" width="${spec.wMm.toFixed(2)}" height="${spec.hMm.toFixed(2)}" rx="${(spec.hMm / 2).toFixed(2)}" ry="${(spec.hMm / 2).toFixed(2)}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
+                          : selectedLogoShape === "circle"
+                            ? `<circle cx="${(pad + spec.wMm / 2).toFixed(2)}" cy="${(pad + spec.hMm / 2).toFixed(2)}" r="${(spec.wMm / 2).toFixed(2)}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
+                            : `<path d="${buildLogoShieldCutPathMm(pad, pad, spec.wMm, spec.hMm)}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`;
+                      const totalW = spec.wMm + pad * 2;
+                      const totalH = spec.hMm + pad * 2;
+                      const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${totalW.toFixed(2)}mm" height="${totalH.toFixed(2)}mm" viewBox="0 0 ${totalW.toFixed(2)} ${totalH.toFixed(2)}">
+${art}
+${cut}
+</svg>`;
+                      const blob = new Blob([svgContent], {
+                        type: "image/svg+xml;charset=utf-8",
+                      });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `healing-milestones-logo-${selectedLogoShape}-single.svg`;
+                      a.click();
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
+                      setStatusMsg({
+                        type: "ok",
+                        text: `Downloaded ultra-light 1-sticker CorelDRAW SVG (${spec.label}, ready to copy-paste onto any page).`,
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-2 text-xs font-extrabold text-[#F2D779] hover:bg-[#D4AF37]/20 disabled:opacity-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>1 Sticker SVG (Light)</span>
                   </button>
 
                   <button

@@ -428,23 +428,17 @@ function buildTracedEmblemGroup(
   const s = size / 66;
   const tx = cx - 49 * s;
   const ty = cy - 49 * s;
-  return `<g transform="translate(${tx.toFixed(2)}, ${ty.toFixed(2)}) scale(${s.toFixed(4)})"><path d="${HM_BRAND_LOGO_PATH}" fill="${fillHex}" fill-rule="evenodd" /></g>`;
+  return `<path d="${HM_BRAND_LOGO_PATH}" transform="translate(${tx.toFixed(2)}, ${ty.toFixed(2)}) scale(${s.toFixed(4)})" fill="${fillHex}" fill-rule="evenodd" />`;
 }
 
 export function buildLogoVectorDefs(): string {
-  return `
-  <defs>
-    <linearGradient id="hmLogoDarkBody" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#1c1c20" />
-      <stop offset="100%" stop-color="#111114" />
-    </linearGradient>
-  </defs>`;
+  // Solid matte obsidian body prevents CorelDRAW from locking/breaking <defs> gradient links on copy-paste.
+  return "";
 }
 
 /**
- * Generates 100% pure-vector SVG markup (zero raster <image> tags) for Brand Logo
- * Stickers in CorelDRAW: exact traced logo path, solid print-safe gold border/emblem
- * (#E6C34A), and crisp bold text (#FCE181).
+ * Generates 100% pure-vector SVG markup (zero raster <image> tags, zero <defs> gradients,
+ * zero nested sub-groups) for Brand Logo Stickers in CorelDRAW.
  */
 export function buildPureVectorLogoStickerSvgGroup(params: {
   shape: LogoStickerShape;
@@ -454,6 +448,7 @@ export function buildPureVectorLogoStickerSvgGroup(params: {
   hMm: number;
 }): string {
   const { shape, xMm, yMm, wMm, hMm } = params;
+  const bodyHex = "#141417";
   const borderGold = "#E6C34A";
   const textGold = "#FCE181";
 
@@ -470,7 +465,7 @@ export function buildPureVectorLogoStickerSvgGroup(params: {
 
     return `
     <g transform="${transform}">
-      <rect x="8" y="8" width="${w - 16}" height="${h - 16}" rx="${(h - 16) / 2}" ry="${(h - 16) / 2}" fill="url(#hmLogoDarkBody)" />
+      <rect x="8" y="8" width="${w - 16}" height="${h - 16}" rx="${(h - 16) / 2}" ry="${(h - 16) / 2}" fill="${bodyHex}" />
       <rect x="36" y="36" width="${w - 72}" height="${h - 72}" rx="${(h - 72) / 2}" ry="${(h - 72) / 2}" fill="none" stroke="${borderGold}" stroke-width="13" />
       ${buildTracedEmblemGroup(emblemCx, emblemCy, logoSize, borderGold)}
       <text x="${textX}" y="${h / 2 - 20}" font-family="sans-serif" font-size="130" font-weight="bold" letter-spacing="6" fill="${textGold}">HEALING</text>
@@ -487,7 +482,7 @@ export function buildPureVectorLogoStickerSvgGroup(params: {
 
     return `
     <g transform="${transform}">
-      <circle cx="${w / 2}" cy="${h / 2}" r="${w / 2 - 14}" fill="url(#hmLogoDarkBody)" />
+      <circle cx="${w / 2}" cy="${h / 2}" r="${w / 2 - 14}" fill="${bodyHex}" />
       <circle cx="${w / 2}" cy="${h / 2}" r="${w / 2 - 52}" fill="none" stroke="${borderGold}" stroke-width="15" />
       ${buildTracedEmblemGroup(w / 2, 388, 450, borderGold)}
       <text x="${w / 2}" y="782" text-anchor="middle" font-family="sans-serif" font-size="130" font-weight="bold" letter-spacing="10" fill="${textGold}">HEALING</text>
@@ -504,7 +499,7 @@ export function buildPureVectorLogoStickerSvgGroup(params: {
 
   return `
     <g transform="${transform}">
-      <path d="${buildLogoShieldPath1200(0)}" fill="url(#hmLogoDarkBody)" />
+      <path d="${buildLogoShieldPath1200(0)}" fill="${bodyHex}" />
       <path d="${buildLogoShieldPath1200(36)}" fill="none" stroke="${borderGold}" stroke-width="15" />
       ${buildTracedEmblemGroup(w / 2, 420, 480, borderGold)}
       <text x="${w / 2}" y="836" text-anchor="middle" font-family="sans-serif" font-size="130" font-weight="bold" letter-spacing="10" fill="${textGold}">HEALING</text>

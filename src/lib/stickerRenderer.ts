@@ -550,13 +550,8 @@ function buildVectorLogoBadge(
   const cy = dy + size / 2;
   const r = size / 2;
   const s = size / 100;
-  return `
-    <g>
-      <circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${(r - 1.25).toFixed(2)}" fill="#0e0e0e" stroke="${ringColor}" stroke-width="2.5" />
-      <g transform="translate(${dx.toFixed(2)}, ${dy.toFixed(2)}) scale(${s.toFixed(4)})">
-        <path d="${HM_BRAND_LOGO_PATH}" fill="#E6C34A" fill-rule="evenodd" />
-      </g>
-    </g>`;
+  return `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${(r - 1.25).toFixed(2)}" fill="#0e0e0e" stroke="${ringColor}" stroke-width="2.5" />
+      <path d="${HM_BRAND_LOGO_PATH}" transform="translate(${dx.toFixed(2)}, ${dy.toFixed(2)}) scale(${s.toFixed(4)})" fill="#E6C34A" fill-rule="evenodd" />`;
 }
 
 function buildVectorCenterCallBadge(
@@ -567,46 +562,15 @@ function buildVectorCenterCallBadge(
   iconScale: number,
   ringColor: string
 ): string {
-  return `
-    <g>
-      <circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${haloR}" fill="#ffffff" />
+  return `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${haloR}" fill="#ffffff" />
       <circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${circleR}" fill="#141418" stroke="${ringColor}" stroke-width="3.2" />
-      <g transform="translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(${iconScale})">
-        <path d="M -4.2 -4.5 C -4.2 0.8 -0.8 4.2 4.5 4.2 L 5.8 2.9 C 6.2 2.5 6.2 1.9 5.7 1.6 L 3.9 0.4 C 3.5 0.1 3.0 0.2 2.7 0.5 L 2.0 1.2 C 0.6 0.5 -0.5 -0.6 -1.2 -2.0 L -0.5 -2.7 C -0.2 -3.0 -0.1 -3.5 -0.4 -3.9 L -1.6 -5.7 C -1.9 -6.2 -2.5 -6.2 -2.9 -5.8 Z" fill="#F3D572" />
-      </g>
-    </g>`;
+      <path d="M -4.2 -4.5 C -4.2 0.8 -0.8 4.2 4.5 4.2 L 5.8 2.9 C 6.2 2.5 6.2 1.9 5.7 1.6 L 3.9 0.4 C 3.5 0.1 3.0 0.2 2.7 0.5 L 2.0 1.2 C 0.6 0.5 -0.5 -0.6 -1.2 -2.0 L -0.5 -2.7 C -0.2 -3.0 -0.1 -3.5 -0.4 -3.9 L -1.6 -5.7 C -1.9 -6.2 -2.5 -6.2 -2.9 -5.8 Z" transform="translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(${iconScale})" fill="#F3D572" />`;
 }
 
 export function buildCorelVectorDefs(): string {
-  return `
-  <defs>
-    <linearGradient id="hmGoldGrad" x1="11%" y1="5%" x2="89%" y2="95%">
-      <stop offset="0%" stop-color="#E7C664" />
-      <stop offset="32%" stop-color="#C79C2E" />
-      <stop offset="65%" stop-color="#F2D779" />
-      <stop offset="100%" stop-color="#BA8D24" />
-    </linearGradient>
-    <linearGradient id="hmBrightGoldGrad" x1="16%" y1="7%" x2="84%" y2="27%">
-      <stop offset="0%" stop-color="#FFF4B8" />
-      <stop offset="35%" stop-color="#FFE07D" />
-      <stop offset="70%" stop-color="#FFF8D1" />
-      <stop offset="100%" stop-color="#F5CA4C" />
-    </linearGradient>
-    <linearGradient id="hmLightGoldGrad" x1="11%" y1="5%" x2="89%" y2="95%">
-      <stop offset="0%" stop-color="#CE9518" />
-      <stop offset="40%" stop-color="#AD790C" />
-      <stop offset="70%" stop-color="#DEA728" />
-      <stop offset="100%" stop-color="#A16E0A" />
-    </linearGradient>
-    <linearGradient id="hmDarkBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#19191c" />
-      <stop offset="100%" stop-color="#101013" />
-    </linearGradient>
-    <linearGradient id="hmLightBodyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="100%" stop-color="#f3f1eb" />
-    </linearGradient>
-  </defs>`;
+  // No <defs> gradients: solid print-safe colors prevent CorelDRAW from locking
+  // or breaking gradient references when copy-pasting stickers between pages.
+  return "";
 }
 
 export function buildPureVectorStickerSvgGroup(params: {
@@ -654,8 +618,8 @@ export function buildPureVectorStickerSvgGroup(params: {
 
     return `
     <g transform="${transformAttr}">
-      <path d="${buildShieldPath720(0)}" fill="url(#hmDarkBodyGrad)" />
-      <path d="${buildShieldPath720(20)}" fill="none" stroke="url(#hmGoldGrad)" stroke-width="6.5" />
+      <path d="${buildShieldPath720(0)}" fill="#141417" />
+      <path d="${buildShieldPath720(20)}" fill="none" stroke="#E6C34A" stroke-width="6.5" />
       ${buildVectorLogoBadge(headerStartX, headerY, logoSize, "#E6C34A")}
       <text x="${(headerStartX + logoSize + logoGap).toFixed(2)}" y="${headerY + 29}" font-family="sans-serif" font-size="32" font-weight="bold" fill="#FCE181">HEALING</text>
       <text x="${(headerStartX + logoSize + logoGap).toFixed(2)}" y="${headerY + 62}" font-family="sans-serif" font-size="32" font-weight="bold" fill="#FCE181">MILESTONES</text>
@@ -665,15 +629,15 @@ export function buildPureVectorStickerSvgGroup(params: {
       <rect x="${qrBoxX}" y="${qrBoxY}" width="${qrBoxSize}" height="${qrBoxSize}" rx="36" ry="36" fill="#ffffff" />
       <path d="${qrPath}" fill="#09090b" />
       ${buildVectorCenterCallBadge(qrBoxX + qrBoxSize / 2, qrBoxY + qrBoxSize / 2, 42, 36, 3.4, "#E6C34A")}
-      <rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="19" ry="19" fill="url(#hmGoldGrad)" />
+      <rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="19" ry="19" fill="#E6C34A" />
       <text x="${w / 2}" y="${pillY + 26}" text-anchor="middle" font-family="monospace" font-size="20" font-weight="bold" fill="#111114">${safeCode}</text>
       <text x="${w / 2}" y="748" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="bold" fill="#FCE181">Parking  •  Lights  •  Emergency</text>
     </g>`;
   }
 
   const isDark = theme === "dark";
-  const bodyGradId = isDark ? "hmDarkBodyGrad" : "hmLightBodyGrad";
-  const borderGradId = isDark ? "hmGoldGrad" : "hmLightGoldGrad";
+  const bodyFillHex = isDark ? "#141417" : "#ffffff";
+  const borderStrokeHex = isDark ? "#E6C34A" : "#C28B16";
   const solidTextGoldHex = isDark ? "#FCE181" : "#C28B16";
   const solidRingGoldHex = isDark ? "#E6C34A" : "#C28B16";
   const callColor = isDark ? "#ffffff" : "#111114";
@@ -699,8 +663,8 @@ export function buildPureVectorStickerSvgGroup(params: {
 
   return `
     <g transform="${transformAttr}">
-      <rect x="0" y="0" width="${w}" height="${h}" rx="42" ry="42" fill="url(#${bodyGradId})" />
-      <rect x="20" y="20" width="${w - 40}" height="${h - 40}" rx="28" ry="28" fill="none" stroke="url(#${borderGradId})" stroke-width="6" />
+      <rect x="0" y="0" width="${w}" height="${h}" rx="42" ry="42" fill="${bodyFillHex}" />
+      <rect x="20" y="20" width="${w - 40}" height="${h - 40}" rx="28" ry="28" fill="none" stroke="${borderStrokeHex}" stroke-width="6" />
       ${buildVectorLogoBadge(rHeaderStartX, rHeaderY, rLogoSize, solidRingGoldHex)}
       <text x="${(rHeaderStartX + rLogoSize + rLogoGap).toFixed(2)}" y="${rHeaderY + 27}" font-family="sans-serif" font-size="30" font-weight="bold" fill="${solidTextGoldHex}">HEALING</text>
       <text x="${(rHeaderStartX + rLogoSize + rLogoGap).toFixed(2)}" y="${rHeaderY + 59}" font-family="sans-serif" font-size="30" font-weight="bold" fill="${solidTextGoldHex}">MILESTONES</text>
@@ -710,7 +674,7 @@ export function buildPureVectorStickerSvgGroup(params: {
       <rect x="${rQrX}" y="${rQrY}" width="${rQrSize}" height="${rQrSize}" rx="34" ry="34" fill="#ffffff" stroke="${qrStroke}" stroke-opacity="0.35" stroke-width="3" />
       <path d="${qrPath}" fill="#09090b" />
       ${buildVectorCenterCallBadge(rQrX + rQrSize / 2, rQrY + rQrSize / 2, 46, 39, 3.7, solidRingGoldHex)}
-      <rect x="${rPillX}" y="${rPillY}" width="${rPillW}" height="${rPillH}" rx="19" ry="19" fill="url(#hmGoldGrad)" />
+      <rect x="${rPillX}" y="${rPillY}" width="${rPillW}" height="${rPillH}" rx="19" ry="19" fill="#E6C34A" />
       <text x="${w / 2}" y="${rPillY + 26}" text-anchor="middle" font-family="monospace" font-size="20" font-weight="bold" fill="#111114">${safeCode}</text>
       <text x="${w / 2}" y="818" text-anchor="middle" font-family="sans-serif" font-size="21" font-weight="bold" fill="${solidTextGoldHex}">Parking  •  Lights  •  Emergency</text>
     </g>`;
