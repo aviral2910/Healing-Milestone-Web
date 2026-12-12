@@ -209,7 +209,7 @@ export default function AwarenessAdminPage() {
   const [composerBatchCode, setComposerBatchCode] = useState<string>("");
   const [composerSheetSize, setComposerSheetSize] = useState<"13x19" | "a4" | "a3">("13x19");
   const [carWidthIn, setCarWidthIn] = useState<2.6 | 2.7 | 2.8>(2.7);
-  const [bikeWidthIn, setBikeWidthIn] = useState<2.0 | 2.2>(2.0);
+  const [bikeWidthIn, setBikeWidthIn] = useState<2.0 | 2.1 | 2.2>(2.1);
   const [printGapX, setPrintGapX] = useState<number>(8);
   const [printGapY, setPrintGapY] = useState<number>(8);
   const [printMargin, setPrintMargin] = useState<number>(8);
@@ -1148,23 +1148,27 @@ export default function AwarenessAdminPage() {
       const totalH =
         sheetRows * sheetH + Math.max(0, sheetRows - 1) * SHEET_GAP_MM;
 
-      const pageGroups: string[] = [];
+      const allArtworkEls: string[] = [];
+      const allCutlineEls: string[] = [];
 
       pages.forEach((pageRows, pageIdx) => {
-        const artworkEls: string[] = [];
-        const cutlineEls: string[] = [];
-        let curY = topMargin;
+        const col = pageIdx % sheetCols;
+        const rowIdx = Math.floor(pageIdx / sheetCols);
+        const ox = col * (sheetW + SHEET_GAP_MM);
+        const oy = rowIdx * (sheetH + SHEET_GAP_MM);
+
+        let curY = oy + topMargin;
 
         for (const row of pageRows) {
           const rowTotalW =
             row.reduce((acc, c) => acc + c.wMm, 0) +
             Math.max(0, row.length - 1) * GAP_X;
-          let curX = (sheetW - rowTotalW) / 2;
+          let curX = ox + (sheetW - rowTotalW) / 2;
           const rowMaxH = Math.max(...row.map((c) => c.hMm));
 
           for (const c of row) {
             const yOffset = curY + (rowMaxH - c.hMm) / 2;
-            artworkEls.push(
+            allArtworkEls.push(
               buildPureVectorStickerSvgGroup({
                 tagCode: c.tagCode,
                 qrUrl: c.url,
@@ -1182,18 +1186,18 @@ export default function AwarenessAdminPage() {
                 const origH = c.wMm;
                 const cx = curX + c.wMm / 2;
                 const cy = yOffset + c.hMm / 2;
-                const ox = cx - origW / 2;
-                const oy = cy - origH / 2;
-                cutlineEls.push(
-                  `<path d="${buildShieldCutPathMm(ox, oy, origW, origH)}" transform="rotate(90 ${cx.toFixed(2)} ${cy.toFixed(2)})" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
+                const sx = cx - origW / 2;
+                const sy = cy - origH / 2;
+                allCutlineEls.push(
+                  `<path d="${buildShieldCutPathMm(sx, sy, origW, origH)}" transform="rotate(90 ${cx.toFixed(2)} ${cy.toFixed(2)})" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
                 );
               } else {
-                cutlineEls.push(
+                allCutlineEls.push(
                   `<path d="${buildShieldCutPathMm(curX, yOffset, c.wMm, c.hMm)}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
                 );
               }
             } else {
-              cutlineEls.push(
+              allCutlineEls.push(
                 `<rect x="${curX.toFixed(2)}" y="${yOffset.toFixed(2)}" width="${c.wMm.toFixed(2)}" height="${c.hMm.toFixed(2)}" rx="4.2" ry="4.2" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
               );
             }
@@ -1201,35 +1205,13 @@ export default function AwarenessAdminPage() {
           }
           curY += rowMaxH + GAP_Y;
         }
-
-        const col = pageIdx % sheetCols;
-        const row = Math.floor(pageIdx / sheetCols);
-        const ox = col * (sheetW + SHEET_GAP_MM);
-        const oy = row * (sheetH + SHEET_GAP_MM);
-
-        pageGroups.push(`
-  <g id="PAGE_${pageIdx + 1}" transform="translate(${ox.toFixed(2)}, ${oy.toFixed(2)})">
-    <rect x="0" y="0" width="${sheetW}" height="${sheetH}" fill="none" stroke="#CCCCCC" stroke-width="0.15" />
-    <g id="PAGE_${pageIdx + 1}_REGISTRATION_MARKS" stroke="#000000" stroke-width="0.2" fill="none">
-      <path d="M 4 10 L 4 4 L 10 4" />
-      <path d="M ${(sheetW - 10).toFixed(1)} 4 L ${(sheetW - 4).toFixed(1)} 4 L ${(sheetW - 4).toFixed(1)} 10" />
-      <path d="M 4 ${(sheetH - 10).toFixed(1)} L 4 ${(sheetH - 4).toFixed(1)} L 10 ${(sheetH - 4).toFixed(1)}" />
-      <path d="M ${(sheetW - 10).toFixed(1)} ${(sheetH - 4).toFixed(1)} L ${(sheetW - 4).toFixed(1)} ${(sheetH - 4).toFixed(1)} L ${(sheetW - 4).toFixed(1)} ${(sheetH - 10).toFixed(1)}" />
-      <text x="12" y="7" font-family="Arial, Helvetica, sans-serif" font-size="2.8" fill="#666666" stroke="none">SHEET ${pageIdx + 1}/${pages.length} (${sheetW}x${sheetH}mm)</text>
-    </g>
-    <g id="PAGE_${pageIdx + 1}_PRINT_ARTWORK">
-      ${artworkEls.join("\n      ")}
-    </g>
-    <g id="PAGE_${pageIdx + 1}_CUTLINE">
-      ${cutlineEls.join("\n      ")}
-    </g>
-  </g>`);
       });
 
       const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${totalW.toFixed(2)}mm" height="${totalH.toFixed(2)}mm" viewBox="0 0 ${totalW.toFixed(2)} ${totalH.toFixed(2)}">
 ${buildCorelVectorDefs()}
-${pageGroups.join("\n")}
+${allArtworkEls.join("\n")}
+${allCutlineEls.join("\n")}
 </svg>`;
 
       const blob = new Blob([svgContent], {
@@ -2235,17 +2217,18 @@ ${pageGroups.join("\n")}
                           rem -= take;
                         }
 
-                        const buildSinglePageInner = () => {
-                          const artworkEls: string[] = [];
-                          const cutlineEls: string[] = [];
+                        const allArtworkEls: string[] = [];
+                        const allCutlineEls: string[] = [];
+                        for (let p = 0; p < numPages; p++) {
+                          const xOff = p * (sheetW + PAGE_GAP);
                           let curY = topMargin;
                           for (const countInRow of pageRows) {
                             const rowTotalW =
                               countInRow * spec.wMm +
                               Math.max(0, countInRow - 1) * GAP;
-                            let curX = (sheetW - rowTotalW) / 2;
+                            let curX = xOff + (sheetW - rowTotalW) / 2;
                             for (let i = 0; i < countInRow; i++) {
-                              artworkEls.push(
+                              allArtworkEls.push(
                                 buildPureVectorLogoStickerSvgGroup({
                                   shape: selectedLogoShape,
                                   xMm: curX,
@@ -2256,18 +2239,18 @@ ${pageGroups.join("\n")}
                               );
                               if (selectedLogoShape === "pill") {
                                 const r = (spec.hMm / 2).toFixed(2);
-                                cutlineEls.push(
+                                allCutlineEls.push(
                                   `<rect x="${curX.toFixed(2)}" y="${curY.toFixed(2)}" width="${spec.wMm.toFixed(2)}" height="${spec.hMm.toFixed(2)}" rx="${r}" ry="${r}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
                                 );
                               } else if (selectedLogoShape === "circle") {
                                 const cx = (curX + spec.wMm / 2).toFixed(2);
                                 const cy = (curY + spec.hMm / 2).toFixed(2);
                                 const r = (spec.wMm / 2).toFixed(2);
-                                cutlineEls.push(
+                                allCutlineEls.push(
                                   `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
                                 );
                               } else {
-                                cutlineEls.push(
+                                allCutlineEls.push(
                                   `<path d="${buildLogoShieldCutPathMm(curX, curY, spec.wMm, spec.hMm)}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
                                 );
                               }
@@ -2275,29 +2258,6 @@ ${pageGroups.join("\n")}
                             }
                             curY += spec.hMm + GAP;
                           }
-                          return `
-    <rect x="0" y="0" width="${sheetW}" height="${sheetH}" fill="none" stroke="#e4e4e7" stroke-width="0.2" />
-    <g class="REGISTRATION_MARKS" stroke="#000000" stroke-width="0.2" fill="none">
-      <path d="M 4 10 L 4 4 L 10 4" />
-      <path d="M ${(sheetW - 10).toFixed(1)} 4 L ${(sheetW - 4).toFixed(1)} 4 L ${(sheetW - 4).toFixed(1)} 10" />
-      <path d="M 4 ${(sheetH - 10).toFixed(1)} L 4 ${(sheetH - 4).toFixed(1)} L 10 ${(sheetH - 4).toFixed(1)}" />
-      <path d="M ${(sheetW - 10).toFixed(1)} ${(sheetH - 4).toFixed(1)} L ${(sheetW - 4).toFixed(1)} ${(sheetH - 4).toFixed(1)} L ${(sheetW - 4).toFixed(1)} ${(sheetH - 10).toFixed(1)}" />
-    </g>
-    <g class="PRINT_ARTWORK">
-      ${artworkEls.join("\n      ")}
-    </g>
-    <g class="CUTLINE">
-      ${cutlineEls.join("\n      ")}
-    </g>`;
-                        };
-
-                        const singlePageMarkup = buildSinglePageInner();
-                        const pageGroups: string[] = [];
-                        for (let p = 0; p < numPages; p++) {
-                          const xOff = p * (sheetW + PAGE_GAP);
-                          pageGroups.push(
-                            `  <g id="PAGE_${p + 1}" transform="translate(${xOff.toFixed(2)}, 0)">${singlePageMarkup}\n  </g>`
-                          );
                         }
 
                         const totalSvgW =
@@ -2305,7 +2265,8 @@ ${pageGroups.join("\n")}
                         const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${totalSvgW.toFixed(2)}mm" height="${sheetH}mm" viewBox="0 0 ${totalSvgW.toFixed(2)} ${sheetH}">
   ${buildLogoVectorDefs()}
-${pageGroups.join("\n")}
+${allArtworkEls.join("\n")}
+${allCutlineEls.join("\n")}
 </svg>`;
                         const blob = new Blob([svgContent], {
                           type: "image/svg+xml;charset=utf-8",
@@ -2730,7 +2691,7 @@ ${pageGroups.join("\n")}
                           {w.toFixed(1)}&quot;
                         </button>
                       ))
-                    : ([2.0, 2.2] as const).map((w) => (
+                    : ([2.0, 2.1, 2.2] as const).map((w) => (
                         <button
                           key={w}
                           type="button"
