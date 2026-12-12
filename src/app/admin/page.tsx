@@ -1302,14 +1302,12 @@ ${cutlineEls.join("\n")}
     .page:last-child { page-break-after: auto; }
     .row { display: flex; align-items: center; justify-content: center; gap: ${GAP_X}mm; }
     .card {
-      border: 0.25mm dashed #cbd5e1;
-      border-radius: 3mm;
+      border: none;
       overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
     }
-    .card.shield { border-radius: 0; }
     .card img { width: 100%; height: 100%; object-fit: contain; display: block; }
   </style>
 </head>
