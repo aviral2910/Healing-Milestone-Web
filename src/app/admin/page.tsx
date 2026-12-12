@@ -43,6 +43,7 @@ import {
 import { db, googleProvider } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
+import { DistributionPanel } from "@/components/admin/DistributionPanel";
 import { LanguagePill } from "@/components/awareness/LanguagePill";
 import {
   CategoryIcon,
@@ -165,9 +166,9 @@ export default function AwarenessAdminPage() {
   const [confirmPublishOpen, setConfirmPublishOpen] = useState(false);
   const [stickerTheme, setStickerTheme] = useState<"dark" | "light" | "shield">("dark");
   const [batchPrintSize, setBatchPrintSize] = useState<"car" | "bike">("car");
-  const [adminSection, setAdminSection] = useState<"awareness" | "tags">(
-    "awareness"
-  );
+  const [adminSection, setAdminSection] = useState<
+    "awareness" | "tags" | "distribution"
+  >("awareness");
   const [batchCount, setBatchCount] = useState(50);
   const [newBatchName, setNewBatchName] = useState("");
   const [editingBatchNameCode, setEditingBatchNameCode] = useState<string | null>(null);
@@ -1926,6 +1927,25 @@ ${cutlineEls.join("\n")}
               <Car className="h-3.5 w-3.5" />
               <span>Vehicle QR Stickers</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setAdminSection("distribution")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+                adminSection === "distribution"
+                  ? "bg-[#D4AF37] text-zinc-950"
+                  : "border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
+              }`}
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>Distribution Tracker</span>
+            </button>
+          </div>
+        )}
+
+        {/* DISTRIBUTION TRACKER PANEL */}
+        {!activeGuide && adminSection === "distribution" && (
+          <div className="mt-6">
+            <DistributionPanel user={user} onStatusMsg={setStatusMsg} />
           </div>
         )}
 
