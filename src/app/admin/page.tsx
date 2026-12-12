@@ -44,6 +44,7 @@ import { db, googleProvider } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import { DistributionPanel } from "@/components/admin/DistributionPanel";
+import { RestoreQrScannerModal } from "@/components/admin/RestoreQrScannerModal";
 import { LanguagePill } from "@/components/awareness/LanguagePill";
 import {
   CategoryIcon,
@@ -245,6 +246,7 @@ export default function AwarenessAdminPage() {
   const [cleanupConfirmPhrase, setCleanupConfirmPhrase] = useState("");
   const [restoreCodesInput, setRestoreCodesInput] = useState("");
   const [restoringCodes, setRestoringCodes] = useState(false);
+  const [restoreScannerOpen, setRestoreScannerOpen] = useState(false);
   const [composerBatchSize, setComposerBatchSize] = useState<"car" | "bike">("car");
   const [composerMode, setComposerMode] = useState<"counts" | "codes">("counts");
   const [composerCounts, setComposerCounts] = useState<{
@@ -594,12 +596,16 @@ export default function AwarenessAdminPage() {
     }
   };
 
-  const handleRestorePrintedCodes = async () => {
+  const handleRestorePrintedCodes = async (overrideCodes?: string[]) => {
     if (!user) return;
-    const codes = restoreCodesInput
-      .split(/[\s,]+/)
-      .map((s) => s.trim().toUpperCase())
-      .filter(Boolean);
+    const rawList =
+      overrideCodes && overrideCodes.length > 0
+        ? overrideCodes
+        : restoreCodesInput
+            .split(/[\s,]+/)
+            .map((s) => s.trim().toUpperCase())
+            .filter(Boolean);
+    const codes = Array.from(new Set(rawList));
     if (codes.length === 0) return;
     setRestoringCodes(true);
     setStatusMsg(null);
@@ -3766,18 +3772,26 @@ ${cut}
                     </div>
                   )}
 
-                  <div className="flex gap-2 pt-1">
+                  <div className="flex flex-wrap gap-2 pt-1">
                     <input
                       type="text"
                       value={restoreCodesInput}
                       onChange={(e) => setRestoreCodesInput(e.target.value)}
                       placeholder="Paste printed codes to re-add (e.g. HMLYV91P, HMAC6XMG...)"
-                      className="flex-1 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 font-mono text-[11px] text-white placeholder-zinc-500 outline-none focus:border-[#D4AF37]"
+                      className="min-w-[200px] flex-1 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 font-mono text-[11px] text-white placeholder-zinc-500 outline-none focus:border-[#D4AF37]"
                     />
                     <button
                       type="button"
+                      onClick={() => setRestoreScannerOpen(true)}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/50 bg-[#D4AF37]/15 px-3.5 py-1.5 text-[11px] font-extrabold text-[#F2D779] hover:bg-[#D4AF37]/25"
+                    >
+                      <Search className="h-3 w-3" />
+                      <span>Scan QRs</span>
+                    </button>
+                    <button
+                      type="button"
                       disabled={restoringCodes || !restoreCodesInput.trim()}
-                      onClick={handleRestorePrintedCodes}
+                      onClick={() => void handleRestorePrintedCodes()}
                       className="rounded-full bg-[#D4AF37] px-3.5 py-1.5 text-[11px] font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
                     >
                       {restoringCodes ? "Restoring..." : "Restore"}
@@ -5419,6 +5433,14 @@ ${cut}
           </div>
         </div>
       )}
+      <RestoreQrScannerModal
+        open={restoreScannerOpen}
+        restoring={restoringCodes}
+        onClose={() => setRestoreScannerOpen(false)}
+        onRestoreCodes={async (codes) => {
+          await handleRestorePrintedCodes(codes);
+        }}
+      />
     </AwarenessShell>
   );
 }

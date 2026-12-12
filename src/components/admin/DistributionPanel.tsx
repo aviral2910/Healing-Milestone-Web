@@ -12,9 +12,11 @@ import {
   Loader2,
   MapPin,
   Package,
+  Pencil,
   Plus,
   QrCode,
   RefreshCw,
+  Save,
   ScanLine,
   Search,
   ShieldCheck,
@@ -67,6 +69,20 @@ interface RichTagDetail {
     notes?: string | null;
     distributedAt?: string | null;
   } | null;
+}
+
+interface QueuedScanItem {
+  tagCode: string;
+  forceMove: boolean;
+  fromBatch?: string | null;
+}
+
+function extractTagCode(raw: string): string {
+  const s = (raw || "").trim();
+  if (!s) return "";
+  const m = s.match(/\/tag\/([A-Za-z0-9_-]+)/i);
+  if (m) return m[1].trim().toUpperCase();
+  return s.replace(/[^A-Za-z0-9_-]/g, "").toUpperCase();
 }
 
 function formatPlanLabel(planType: string, active: boolean): string {
@@ -149,7 +165,7 @@ function TagDetailSummaryCard({ tag }: { tag: RichTagDetail }) {
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-zinc-950/80 px-2 py-0.5 text-[10px] font-bold text-white">
                 <UserIcon className="h-2.5 w-2.5 text-[#D4AF37]" />
-                {tag.distributionBatch.distributedBy}
+                {tag.distributionBatch.distributedBy || "Not assigned yet"}
               </span>
               {tag.distributionBatch.area && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-zinc-950/80 px-2 py-0.5 text-[10px] font-semibold text-zinc-200">
@@ -226,32 +242,40 @@ export function DistributionPanel({
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Create Distribution Batch form
+  // Create Distribution Batch form (distributedBy is optional — can be edited later)
   const [batchNumberInput, setBatchNumberInput] = useState("");
   const [distributedByInput, setDistributedByInput] = useState("");
   const [areaInput, setAreaInput] = useState("");
   const [notesInput, setNotesInput] = useState("");
   const [creating, setCreating] = useState(false);
 
+  // Inline Edit Distribution Batch modal/form
+  const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
+  const [editBatchNumber, setEditBatchNumber] = useState("");
+  const [editDistributedBy, setEditDistributedBy] = useState("");
+  const [editArea, setEditArea] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
   // Expanded batch tags
   const [expandedBatchId, setExpandedBatchId] = useState<string | null>(null);
   const [expandedTags, setExpandedTags] = useState<RichTagDetail[]>([]);
   const [loadingExpanded, setLoadingExpanded] = useState(false);
 
-  // Per-batch Scan Modal
+  // Per-batch Queue-First Scan Modal
   const [scanBatch, setScanBatch] = useState<DistributionBatchSummary | null>(
     null
   );
   const [scannerCameraActive, setScannerCameraActive] = useState(true);
   const [manualScanCode, setManualScanCode] = useState("");
   const [scanBusy, setScanBusy] = useState(false);
-  const [sessionAddedCount, setSessionAddedCount] = useState(0);
-  const [scanResult, setScanResult] = useState<{
-    kind: "added" | "already_assigned" | "error";
+  const [committingQueue, setCommittingQueue] = useState(false);
+  const [scanQueue, setScanQueue] = useState<QueuedScanItem[]>([]);
+  const [scanNotice, setScanNotice] = useState<{
+    kind: "queued" | "duplicate" | "already_assigned" | "error";
     sameBatch?: boolean;
     message: string;
     tag?: RichTagDetail;
-    rawCode?: string;
   } | null>(null);
 
   // Global QR Lookup Modal
@@ -325,7 +349,7 @@ export function DistributionPanel({
 
   const handleCreateBatch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !distributedByInput.trim()) return;
+    if (!user) return;
     setCreating(true);
     onStatusMsg(null);
     try {
@@ -338,7 +362,7 @@ export function DistributionPanel({
         },
         body: JSON.stringify({
           batchNumber: batchNumberInput.trim() || null,
-          distributedBy: distributedByInput.trim(),
+          distributedBy: distributedByInput.trim() || null,
           area: areaInput.trim() || null,
           notes: notesInput.trim() || null,
         }),
@@ -354,7 +378,7 @@ export function DistributionPanel({
       await loadBatches();
       onStatusMsg({
         type: "ok",
-        text: `Created distribution batch ${data.batch?.batchNumber}. Tap "Scan QR" to add stickers!`,
+        text: `Created distribution batch ${data.batch?.batchNumber}. Tap "Scan QRs" to scan stickers into it!`,
       });
     } catch (err) {
       onStatusMsg({
@@ -369,10 +393,60 @@ export function DistributionPanel({
     }
   };
 
+  const startEditBatch = (b: DistributionBatchSummary) => {
+    setEditingBatchId(b.id);
+    setEditBatchNumber(b.batchNumber);
+    setEditDistributedBy(b.distributedBy || "");
+    setEditArea(b.area || "");
+    setEditNotes(b.notes || "");
+  };
+
+  const handleSaveEditBatch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !editingBatchId) return;
+    setSavingEdit(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(
+        `${API_BASE}/admin/distribution-batches/${encodeURIComponent(editingBatchId)}`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            batchNumber: editBatchNumber.trim(),
+            distributedBy: editDistributedBy.trim(),
+            area: editArea.trim(),
+            notes: editNotes.trim(),
+          }),
+        }
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.detail || `Failed (${res.status})`);
+      }
+      setEditingBatchId(null);
+      await loadBatches();
+      onStatusMsg({
+        type: "ok",
+        text: `Updated distribution batch ${data.batchNumber || editBatchNumber}.`,
+      });
+    } catch (err) {
+      onStatusMsg({
+        type: "err",
+        text: err instanceof Error ? err.message : "Could not update batch.",
+      });
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const handleDeleteBatch = async (b: DistributionBatchSummary) => {
     if (!user) return;
     const confirmed = window.confirm(
-      `Delete distribution batch "${b.batchNumber}" (${b.distributedBy})?\n\nYour printed QR codes will NOT be deleted — they will simply become unassigned from this distribution batch.`
+      `Delete distribution batch "${b.batchNumber}"?\n\nYour printed QR codes will NOT be deleted — they will simply become unassigned from this distribution batch.`
     );
     if (!confirmed) return;
     try {
@@ -400,8 +474,7 @@ export function DistributionPanel({
     } catch (err) {
       onStatusMsg({
         type: "err",
-        text:
-          err instanceof Error ? err.message : "Could not delete batch.",
+        text: err instanceof Error ? err.message : "Could not delete batch.",
       });
     }
   };
@@ -430,71 +503,144 @@ export function DistributionPanel({
     setScanBatch(b);
     setScannerCameraActive(true);
     setManualScanCode("");
-    setScanResult(null);
-    setSessionAddedCount(0);
+    setScanQueue([]);
+    setScanNotice(null);
   };
 
-  const submitScanToBatch = async (rawCode: string, forceMove = false) => {
-    if (!user || !scanBatch || !rawCode.trim() || scanBusy) return;
+  const handleInspectAndQueueCode = async (rawCode: string) => {
+    if (!user || !scanBatch || scanBusy) return;
+    const code = extractTagCode(rawCode);
+    if (!code) return;
+
+    // Duplicate check against current scan queue
+    if (scanQueue.some((q) => q.tagCode === code)) {
+      setScannerCameraActive(false);
+      setScanNotice({
+        kind: "duplicate",
+        message: `${code} is already in your scan list (duplicate skipped).`,
+      });
+      return;
+    }
+
     setScanBusy(true);
     setScannerCameraActive(false);
     try {
       const token = await user.getIdToken();
       const res = await fetch(
-        `${API_BASE}/admin/distribution-batches/${encodeURIComponent(scanBatch.id)}/scan`,
+        `${API_BASE}/admin/qr-lookup?q=${encodeURIComponent(code)}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setScanNotice({
+          kind: "error",
+          message: data?.detail || `QR '${code}' not found in database.`,
+        });
+        return;
+      }
+
+      const tag: RichTagDetail = data.tag;
+      if (tag.distributionBatch) {
+        const sameBatch = tag.distributionBatch.id === scanBatch.id;
+        setScanNotice({
+          kind: "already_assigned",
+          sameBatch,
+          message: sameBatch
+            ? `${tag.tagCode} is already in THIS distribution batch (${tag.distributionBatch.batchNumber}).`
+            : `${tag.tagCode} is already in Distribution Batch ${tag.distributionBatch.batchNumber}!`,
+          tag,
+        });
+        return;
+      }
+
+      setScanQueue((prev) => [
+        { tagCode: tag.tagCode, forceMove: false },
+        ...prev,
+      ]);
+      setManualScanCode("");
+      setScanNotice({
+        kind: "queued",
+        message: `Added ${tag.tagCode} to scan list.`,
+        tag,
+      });
+    } catch (err) {
+      setScanNotice({
+        kind: "error",
+        message: err instanceof Error ? err.message : "Could not check QR code.",
+      });
+    } finally {
+      setScanBusy(false);
+    }
+  };
+
+  const handleQueueForceMove = (tag: RichTagDetail) => {
+    setScanQueue((prev) => {
+      if (prev.some((q) => q.tagCode === tag.tagCode)) return prev;
+      return [
+        {
+          tagCode: tag.tagCode,
+          forceMove: true,
+          fromBatch: tag.distributionBatch?.batchNumber || null,
+        },
+        ...prev,
+      ];
+    });
+    setScanNotice({
+      kind: "queued",
+      message: `Queued ${tag.tagCode} (will move from ${tag.distributionBatch?.batchNumber || "other batch"}).`,
+      tag,
+    });
+  };
+
+  const handleCommitScanQueue = async () => {
+    if (!user || !scanBatch || scanQueue.length === 0 || committingQueue) return;
+    setCommittingQueue(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(
+        `${API_BASE}/admin/distribution-batches/${encodeURIComponent(scanBatch.id)}/scan-bulk`,
         {
           method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ rawCode: rawCode.trim(), forceMove }),
+          body: JSON.stringify({
+            items: scanQueue.map((q) => ({
+              rawCode: q.tagCode,
+              forceMove: q.forceMove,
+            })),
+          }),
         }
       );
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setScanResult({
-          kind: "error",
-          message: data?.detail || `Scan failed (${res.status})`,
-          rawCode: rawCode.trim(),
-        });
-        return;
+        throw new Error(data?.detail || `Failed (${res.status})`);
       }
-
-      if (data.status === "already_assigned") {
-        const existingNum =
-          data.tag?.distributionBatch?.batchNumber || "another batch";
-        setScanResult({
-          kind: "already_assigned",
-          sameBatch: Boolean(data.sameBatch),
-          message: data.sameBatch
-            ? `${data.tag?.tagCode} is already in THIS distribution batch (${existingNum}).`
-            : `${data.tag?.tagCode} is already assigned to Distribution Batch ${existingNum}!`,
-          tag: data.tag,
-          rawCode: rawCode.trim(),
-        });
-      } else {
-        setSessionAddedCount((c) => c + 1);
-        setScanResult({
-          kind: "added",
-          message: `Added ${data.tag?.tagCode} to ${scanBatch.batchNumber}!`,
-          tag: data.tag,
-          rawCode: rawCode.trim(),
-        });
-        setManualScanCode("");
-        await loadBatches();
-        if (expandedBatchId === scanBatch.id) {
-          await loadBatchTags(scanBatch.id);
-        }
+      const targetId = scanBatch.id;
+      const targetNum = scanBatch.batchNumber;
+      setScanBatch(null);
+      setScanQueue([]);
+      setScanNotice(null);
+      await loadBatches();
+      if (expandedBatchId === targetId) {
+        await loadBatchTags(targetId);
       }
+      onStatusMsg({
+        type: "ok",
+        text: `Added ${data.addedCount ?? 0} QR sticker(s) to ${targetNum}${
+          data.skippedAlreadyAssigned?.length
+            ? ` (${data.skippedAlreadyAssigned.length} skipped)`
+            : ""
+        }.`,
+      });
     } catch (err) {
-      setScanResult({
+      setScanNotice({
         kind: "error",
-        message: err instanceof Error ? err.message : "Network error.",
-        rawCode: rawCode.trim(),
+        message: err instanceof Error ? err.message : "Could not save scanned QRs.",
       });
     } finally {
-      setScanBusy(false);
+      setCommittingQueue(false);
     }
   };
 
@@ -538,7 +684,7 @@ export function DistributionPanel({
     return batches.filter(
       (b) =>
         b.batchNumber.toLowerCase().includes(q) ||
-        b.distributedBy.toLowerCase().includes(q) ||
+        (b.distributedBy || "").toLowerCase().includes(q) ||
         (b.area || "").toLowerCase().includes(q) ||
         (b.notes || "").toLowerCase().includes(q)
     );
@@ -553,8 +699,9 @@ export function DistributionPanel({
             Distribution &amp; Conversion Tracker
           </h2>
           <p className="text-xs text-zinc-400">
-            Track which area &amp; distributor received each QR sticker, who
-            activated it, and who bought a paid Privacy Shield plan.
+            Pack distribution batches ahead of time, scan stickers in a queue,
+            assign distributor/area anytime, and track activations &amp; paid
+            plans.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -647,6 +794,9 @@ export function DistributionPanel({
         <div className="mb-3 flex items-center gap-2 text-sm font-extrabold text-white">
           <Plus className="h-4 w-4 text-[#D4AF37]" />
           <span>New Distribution Batch</span>
+          <span className="text-[11px] font-normal text-zinc-400">
+            (You can leave Distributed By / Area blank and fill them later)
+          </span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
@@ -664,21 +814,20 @@ export function DistributionPanel({
           </div>
           <div>
             <label className="mb-1 block text-[11px] font-bold text-zinc-400">
-              Distributed By *
+              Distributed By (Optional — assign later)
             </label>
             <input
               type="text"
-              required
               maxLength={120}
               value={distributedByInput}
               onChange={(e) => setDistributedByInput(e.target.value)}
-              placeholder="e.g. Rahul / Self / Society Guard"
+              placeholder="e.g. Rahul / Self / Guard"
               className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-semibold text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
             />
           </div>
           <div>
             <label className="mb-1 block text-[11px] font-bold text-zinc-400">
-              Area / Location
+              Area / Location (Optional)
             </label>
             <input
               type="text"
@@ -706,7 +855,7 @@ export function DistributionPanel({
         <div className="mt-3 flex justify-end">
           <button
             type="submit"
-            disabled={creating || !distributedByInput.trim()}
+            disabled={creating}
             className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-5 py-2 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755] disabled:opacity-50"
           >
             {creating ? (
@@ -745,12 +894,13 @@ export function DistributionPanel({
         ) : filteredBatches.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 p-8 text-center text-xs text-zinc-400">
             No distribution batches yet. Create your first one above, then tap{" "}
-            <strong className="text-[#F2D779]">Scan QR</strong> to scan printed
+            <strong className="text-[#F2D779]">Scan QRs</strong> to scan printed
             stickers into it!
           </div>
         ) : (
           filteredBatches.map((b) => {
             const isExpanded = expandedBatchId === b.id;
+            const isEditing = editingBatchId === b.id;
             const activationPct =
               b.totalTags > 0
                 ? Math.round((b.claimedCount / b.totalTags) * 100)
@@ -760,83 +910,187 @@ export function DistributionPanel({
                 key={b.id}
                 className="rounded-2xl border border-zinc-800 bg-zinc-900/80"
               >
-                <div className="flex flex-wrap items-center justify-between gap-4 p-4">
-                  <div className="min-w-[230px] flex-1 space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-base font-extrabold text-[#D4AF37]">
-                        {b.batchNumber}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-zinc-800 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                        <UserIcon className="h-3 w-3 text-[#D4AF37]" />
-                        {b.distributedBy}
-                      </span>
-                      {b.area && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-bold text-sky-300">
-                          <MapPin className="h-3 w-3" />
-                          {b.area}
+                {isEditing ? (
+                  <form
+                    onSubmit={handleSaveEditBatch}
+                    className="space-y-3 p-4"
+                  >
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                      <div>
+                        <label className="mb-1 block text-[10px] font-bold text-zinc-400">
+                          Batch Number
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={64}
+                          value={editBatchNumber}
+                          onChange={(e) => setEditBatchNumber(e.target.value)}
+                          className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-1.5 font-mono text-xs font-bold text-[#F2D779] focus:border-[#D4AF37] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[10px] font-bold text-zinc-400">
+                          Distributed By
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={editDistributedBy}
+                          onChange={(e) => setEditDistributedBy(e.target.value)}
+                          placeholder="e.g. Rahul / Self"
+                          className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white focus:border-[#D4AF37] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[10px] font-bold text-zinc-400">
+                          Area / Location
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={160}
+                          value={editArea}
+                          onChange={(e) => setEditArea(e.target.value)}
+                          placeholder="e.g. Gomti Nagar"
+                          className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white focus:border-[#D4AF37] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[10px] font-bold text-zinc-400">
+                          Notes
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={500}
+                          value={editNotes}
+                          onChange={(e) => setEditNotes(e.target.value)}
+                          className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white focus:border-[#D4AF37] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingBatchId(null)}
+                        className="rounded-full border border-zinc-700 px-3.5 py-1.5 text-[11px] font-bold text-zinc-300 hover:text-white"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={savingEdit}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#D4AF37] px-4 py-1.5 text-[11px] font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+                      >
+                        {savingEdit ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Save className="h-3 w-3" />
+                        )}
+                        <span>Save Details</span>
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-4 p-4">
+                    <div className="min-w-[230px] flex-1 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-base font-extrabold text-[#D4AF37]">
+                          {b.batchNumber}
                         </span>
+                        {b.distributedBy ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-zinc-800 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                            <UserIcon className="h-3 w-3 text-[#D4AF37]" />
+                            {b.distributedBy}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => startEditBatch(b)}
+                            className="inline-flex items-center gap-1 rounded-full border border-dashed border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-300 hover:bg-amber-500/20"
+                          >
+                            <UserIcon className="h-3 w-3" />
+                            <span>Assign Distributor</span>
+                          </button>
+                        )}
+                        {b.area && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-bold text-sky-300">
+                            <MapPin className="h-3 w-3" />
+                            {b.area}
+                          </span>
+                        )}
+                        <span className="text-[11px] text-zinc-500">
+                          {formatShortDate(b.createdAt)}
+                        </span>
+                      </div>
+
+                      {b.notes && (
+                        <p className="text-[11px] text-zinc-400">{b.notes}</p>
                       )}
-                      <span className="text-[11px] text-zinc-500">
-                        {formatShortDate(b.createdAt)}
-                      </span>
+
+                      <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                        <span className="font-bold text-zinc-200">
+                          {b.totalTags} QRs
+                        </span>
+                        <span className="text-emerald-400">
+                          {b.claimedCount} activated ({activationPct}%)
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[#F2D779]">
+                          <ShieldCheck className="h-3 w-3" />
+                          {b.paidUsersCount} paid{" "}
+                          {b.paidUsersCount === 1 ? "buyer" : "buyers"}
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 font-mono font-bold text-emerald-300">
+                          <IndianRupee className="h-3 w-3" />
+                          {Math.round(
+                            (b.totalRevenuePaise || 0) / 100
+                          ).toLocaleString("en-IN")}
+                        </span>
+                      </div>
                     </div>
 
-                    {b.notes && (
-                      <p className="text-[11px] text-zinc-400">{b.notes}</p>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openBatchScanner(b)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-3.5 py-1.5 text-[11px] font-extrabold text-zinc-950 transition hover:bg-[#e8c755]"
+                      >
+                        <QrCode className="h-3.5 w-3.5" />
+                        <span>Scan QRs</span>
+                      </button>
 
-                    <div className="flex flex-wrap items-center gap-3 text-[11px]">
-                      <span className="font-bold text-zinc-200">
-                        {b.totalTags} QRs
-                      </span>
-                      <span className="text-emerald-400">
-                        {b.claimedCount} activated ({activationPct}%)
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[#F2D779]">
-                        <ShieldCheck className="h-3 w-3" />
-                        {b.paidUsersCount} paid{" "}
-                        {b.paidUsersCount === 1 ? "buyer" : "buyers"}
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 font-mono font-bold text-emerald-300">
-                        <IndianRupee className="h-3 w-3" />
-                        {Math.round((b.totalRevenuePaise || 0) / 100).toLocaleString("en-IN")}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => startEditBatch(b)}
+                        className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1.5 text-[11px] font-semibold text-zinc-300 hover:border-[#D4AF37]/60 hover:text-white"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        <span>Edit</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleExpand(b.id)}
+                        className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1.5 text-[11px] font-semibold text-zinc-300 hover:text-white"
+                      >
+                        <span>{isExpanded ? "Hide QRs" : "View QRs"}</span>
+                        <ChevronRight
+                          className={`h-3 w-3 transition-transform ${
+                            isExpanded ? "rotate-90" : ""
+                          }`}
+                        />
+                      </button>
+
+                      <button
+                        type="button"
+                        title={`Delete distribution batch ${b.batchNumber}`}
+                        onClick={() => void handleDeleteBatch(b)}
+                        className="inline-flex items-center rounded-full border border-red-500/30 bg-red-500/10 p-1.5 text-red-400 hover:border-red-500/60 hover:bg-red-500/20"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openBatchScanner(b)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-3.5 py-1.5 text-[11px] font-extrabold text-zinc-950 transition hover:bg-[#e8c755]"
-                    >
-                      <QrCode className="h-3.5 w-3.5" />
-                      <span>Scan QR</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => void handleToggleExpand(b.id)}
-                      className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1.5 text-[11px] font-semibold text-zinc-300 hover:text-white"
-                    >
-                      <span>{isExpanded ? "Hide QRs" : "View QRs"}</span>
-                      <ChevronRight
-                        className={`h-3 w-3 transition-transform ${
-                          isExpanded ? "rotate-90" : ""
-                        }`}
-                      />
-                    </button>
-
-                    <button
-                      type="button"
-                      title={`Delete distribution batch ${b.batchNumber}`}
-                      onClick={() => void handleDeleteBatch(b)}
-                      className="inline-flex items-center rounded-full border border-red-500/30 bg-red-500/10 p-1.5 text-red-400 hover:border-red-500/60 hover:bg-red-500/20"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
+                )}
 
                 {isExpanded && (
                   <div className="border-t border-zinc-800 bg-zinc-950/70 p-4">
@@ -848,7 +1102,7 @@ export function DistributionPanel({
                     ) : expandedTags.length === 0 ? (
                       <div className="text-xs text-zinc-500">
                         No QR codes scanned into this distribution batch yet.
-                        Tap <strong className="text-[#F2D779]">Scan QR</strong>{" "}
+                        Tap <strong className="text-[#F2D779]">Scan QRs</strong>{" "}
                         to add stickers.
                       </div>
                     ) : (
@@ -948,7 +1202,7 @@ export function DistributionPanel({
         )}
       </div>
 
-      {/* Per-Batch Scan QR Modal */}
+      {/* Per-Batch Queue-First Scan QR Modal */}
       {scanBatch && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
           <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-3xl border border-[#D4AF37]/40 bg-zinc-950 p-5 shadow-2xl">
@@ -958,12 +1212,12 @@ export function DistributionPanel({
                   <span className="font-mono text-sm font-extrabold text-[#D4AF37]">
                     {scanBatch.batchNumber}
                   </span>
-                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                    +{sessionAddedCount} added
+                  <span className="rounded-full bg-[#D4AF37]/20 px-2 py-0.5 text-[10px] font-bold text-[#F2D779]">
+                    {scanQueue.length} queued
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-zinc-400">
-                  {scanBatch.distributedBy}
+                  {scanBatch.distributedBy || "Distributor not assigned yet"}
                   {scanBatch.area ? ` • ${scanBatch.area}` : ""}
                 </p>
               </div>
@@ -982,7 +1236,7 @@ export function DistributionPanel({
                 <Scanner
                   onScan={(detected) => {
                     const val = detected?.[0]?.rawValue;
-                    if (val) void submitScanToBatch(val, false);
+                    if (val) void handleInspectAndQueueCode(val);
                   }}
                 />
               </div>
@@ -991,80 +1245,137 @@ export function DistributionPanel({
             {scanBusy && (
               <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-xs text-zinc-300">
                 <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />
-                <span>Checking &amp; assigning QR sticker...</span>
+                <span>Checking QR sticker...</span>
               </div>
             )}
 
-            {/* Scan Result Card */}
-            {scanResult && !scanBusy && (
+            {/* Scan Notice Card */}
+            {scanNotice && !scanBusy && (
               <div className="mt-4 space-y-3">
-                {scanResult.kind === "added" && (
+                {scanNotice.kind === "queued" && (
                   <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-500/40 bg-emerald-500/15 p-3 text-xs font-bold text-emerald-200">
                     <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />
-                    <span>{scanResult.message}</span>
+                    <span>{scanNotice.message}</span>
                   </div>
                 )}
 
-                {scanResult.kind === "already_assigned" && (
+                {scanNotice.kind === "duplicate" && (
+                  <div className="flex items-center gap-2.5 rounded-2xl border border-sky-500/40 bg-sky-500/15 p-3 text-xs font-bold text-sky-200">
+                    <AlertTriangle className="h-5 w-5 shrink-0 text-sky-400" />
+                    <span>{scanNotice.message}</span>
+                  </div>
+                )}
+
+                {scanNotice.kind === "already_assigned" && (
                   <div className="flex items-start gap-2.5 rounded-2xl border border-amber-500/50 bg-amber-500/15 p-3 text-xs font-bold text-amber-200">
                     <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
                     <div>
-                      <div>{scanResult.message}</div>
+                      <div>{scanNotice.message}</div>
                       <div className="mt-1 text-[11px] font-normal text-amber-100/80">
-                        Not added automatically. Review existing batch details
-                        below, rescan another sticker, or move it here.
+                        Not added automatically. Review details below, rescan
+                        another sticker, or queue it to move here.
                       </div>
                     </div>
                   </div>
                 )}
 
-                {scanResult.kind === "error" && (
+                {scanNotice.kind === "error" && (
                   <div className="flex items-center gap-2.5 rounded-2xl border border-red-500/40 bg-red-500/15 p-3 text-xs font-bold text-red-200">
                     <AlertTriangle className="h-5 w-5 shrink-0 text-red-400" />
-                    <span>{scanResult.message}</span>
+                    <span>{scanNotice.message}</span>
                   </div>
                 )}
 
-                {scanResult.tag && <TagDetailSummaryCard tag={scanResult.tag} />}
+                {scanNotice.kind === "already_assigned" && scanNotice.tag && (
+                  <TagDetailSummaryCard tag={scanNotice.tag} />
+                )}
 
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
-                      setScanResult(null);
+                      setScanNotice(null);
                       setScannerCameraActive(true);
                     }}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#D4AF37]/50 bg-[#D4AF37]/15 px-4 py-2 text-xs font-extrabold text-[#F2D779] hover:bg-[#D4AF37]/25"
                   >
                     <ScanLine className="h-4 w-4" />
                     <span>Rescan / Scan Next</span>
                   </button>
 
-                  {scanResult.kind === "already_assigned" &&
-                    !scanResult.sameBatch &&
-                    scanResult.rawCode && (
+                  {scanNotice.kind === "already_assigned" &&
+                    !scanNotice.sameBatch &&
+                    scanNotice.tag && (
                       <button
                         type="button"
-                        onClick={() =>
-                          void submitScanToBatch(scanResult.rawCode!, true)
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/50 bg-amber-500/15 px-4 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/25"
+                        onClick={() => handleQueueForceMove(scanNotice.tag!)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/50 bg-amber-500/15 px-4 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25"
                       >
                         <ArrowRightLeft className="h-3.5 w-3.5" />
-                        <span>Move Here</span>
+                        <span>Queue Move Here</span>
                       </button>
                     )}
                 </div>
               </div>
             )}
 
+            {/* Queued Codes List */}
+            <div className="mt-4 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-bold text-zinc-300">
+                  Scanned List ({scanQueue.length})
+                </span>
+                {scanQueue.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setScanQueue([])}
+                    className="text-[10px] font-semibold text-zinc-400 hover:text-red-400"
+                  >
+                    Clear All
+                  </button>
+                )}
+              </div>
+              {scanQueue.length === 0 ? (
+                <p className="mt-1.5 text-[11px] text-zinc-500">
+                  Scan QR stickers one by one — duplicates are automatically
+                  skipped. When done, tap &ldquo;Add All&rdquo; below.
+                </p>
+              ) : (
+                <div className="mt-2 flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+                  {scanQueue.map((item) => (
+                    <span
+                      key={item.tagCode}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] font-bold ${
+                        item.forceMove
+                          ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
+                          : "border-zinc-700 bg-zinc-950 text-[#F2D779]"
+                      }`}
+                    >
+                      <span>{item.tagCode}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setScanQueue((prev) =>
+                            prev.filter((q) => q.tagCode !== item.tagCode)
+                          )
+                        }
+                        className="text-zinc-400 hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Manual Code Entry Fallback */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                void submitScanToBatch(manualScanCode, false);
+                void handleInspectAndQueueCode(manualScanCode);
               }}
-              className="mt-4 flex gap-2 border-t border-zinc-800 pt-3"
+              className="mt-3 flex gap-2"
             >
               <input
                 type="text"
@@ -1078,9 +1389,35 @@ export function DistributionPanel({
                 disabled={scanBusy || !manualScanCode.trim()}
                 className="rounded-xl bg-zinc-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-zinc-700 disabled:opacity-40"
               >
-                Add
+                Queue
               </button>
             </form>
+
+            {/* Final Commit Button */}
+            <div className="mt-4 border-t border-zinc-800 pt-4">
+              <button
+                type="button"
+                disabled={scanQueue.length === 0 || committingQueue}
+                onClick={() => void handleCommitScanQueue()}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {committingQueue ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Adding {scanQueue.length} QRs...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>
+                      Add All {scanQueue.length} QR
+                      {scanQueue.length === 1 ? "" : "s"} to{" "}
+                      {scanBatch.batchNumber}
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
