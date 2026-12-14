@@ -1239,35 +1239,51 @@ ${artworkEls.join("\n")}
     sheetSize: "13x19" | "a4" | "a3" = composerSheetSize
   ) => {
     if (items.length === 0) return;
+    const win = window.open("", "_blank");
+    if (!win) {
+      setStatusMsg({
+        type: "err",
+        text: "Pop-up blocked. Please allow pop-ups to open the print sheet.",
+      });
+      return;
+    }
+    win.document.write(
+      `<!DOCTYPE html><html><body style="font-family:sans-serif;padding:32px;background:#111;color:#fff;">Preparing ${items.length} QR stickers for PDF print sheet... please wait.</body></html>`
+    );
     setPrintingSheet(true);
     try {
-      const rendered = await Promise.all(
-        items.map(async (item) => {
-          const baseSrc = await renderStickerCardDataUrl(
-            item.tagCode,
-            item.url,
-            item.theme,
-            item.size
-          );
-          const shouldRotate = computeSheetGridStats(
-            sheetSize,
-            item.size,
-            printGapX,
-            printGapY,
-            printMargin,
-            printOrientation
-          ).rotated;
-          const src = shouldRotate ? await rotateDataUrl90(baseSrc) : baseSrc;
-          return { ...item, src };
-        })
-      );
-      const win = window.open("", "_blank");
-      if (!win) {
-        setStatusMsg({
-          type: "err",
-          text: "Pop-up blocked. Please allow pop-ups to open the print sheet.",
-        });
-        return;
+      // Render in memory-safe chunks of 24 so 500+ stickers never freeze or crash the browser tab
+      const rendered: ({
+        tagCode: string;
+        url: string;
+        theme: "dark" | "light" | "shield";
+        size: "car" | "bike";
+        src: string;
+      })[] = [];
+      const CHUNK_SIZE = 24;
+      for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+        const chunk = items.slice(i, i + CHUNK_SIZE);
+        const chunkRendered = await Promise.all(
+          chunk.map(async (item) => {
+            const baseSrc = await renderStickerCardDataUrl(
+              item.tagCode,
+              item.url,
+              item.theme,
+              item.size
+            );
+            const shouldRotate = computeSheetGridStats(
+              sheetSize,
+              item.size,
+              printGapX,
+              printGapY,
+              printMargin,
+              printOrientation
+            ).rotated;
+            const src = shouldRotate ? await rotateDataUrl90(baseSrc) : baseSrc;
+            return { ...item, src };
+          })
+        );
+        rendered.push(...chunkRendered);
       }
 
       const { pages, sheetW, sheetH, margin, GAP_X, GAP_Y } = packSheetPages(
@@ -1282,6 +1298,7 @@ ${artworkEls.join("\n")}
             ? `size: A4 portrait; margin: 0;`
             : `size: A3 portrait; margin: 0;`;
 
+      win.document.open();
       win.document.write(`<!DOCTYPE html>
 <html>
 <head>
@@ -1331,7 +1348,7 @@ ${artworkEls.join("\n")}
           .join("")}</div>`
     )
     .join("")}
-  <script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };</script>
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 450); };</script>
 </body>
 </html>`);
       win.document.close();
@@ -1342,10 +1359,9 @@ ${artworkEls.join("\n")}
 
   const handlePrintA3Sheet = async (batchCode?: string) => {
     const list = await fetchBatchTagsForCode(batchCode);
-    const toPrint = list.slice(0, 120);
-    if (toPrint.length === 0) return;
+    if (list.length === 0) return;
     await openA3PrintWindow(
-      toPrint.map((t) => ({
+      list.map((t) => ({
         tagCode: t.tagCode,
         url: t.url,
         theme: stickerTheme,
