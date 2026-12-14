@@ -1,4 +1,4 @@
-import { HM_BRAND_LOGO_PATH } from "./stickerRenderer";
+import { HM_BRAND_LOGO_PATH, bakeAbsoluteSvgPath } from "./stickerRenderer";
 
 export type LogoStickerShape = "pill" | "circle" | "shield";
 
@@ -417,28 +417,29 @@ function buildLogoShieldPath1200(inset: number): string {
   ].join(" ");
 }
 
-function buildTracedEmblemGroup(
+function buildBakedEmblemPath(
   cx: number,
   cy: number,
   size: number,
-  fillHex: string
+  fillHex: string,
+  mapPt: (x: number, y: number) => [number, number]
 ): string {
-  // HM_BRAND_LOGO_PATH spans ~19..79 (60.2 units) centered at ~(49, 49).
-  // Scale so the emblem fills `size` cleanly just like the cropped canvas emblem.
   const s = size / 66;
   const tx = cx - 49 * s;
   const ty = cy - 49 * s;
-  return `<path d="${HM_BRAND_LOGO_PATH}" transform="translate(${tx.toFixed(2)}, ${ty.toFixed(2)}) scale(${s.toFixed(4)})" fill="${fillHex}" fill-rule="evenodd" />`;
+  const d = bakeAbsoluteSvgPath(HM_BRAND_LOGO_PATH, (lx, ly) =>
+    mapPt(tx + lx * s, ty + ly * s)
+  );
+  return `<path d="${d}" fill="${fillHex}" fill-rule="evenodd" />`;
 }
 
 export function buildLogoVectorDefs(): string {
-  // Solid matte obsidian body prevents CorelDRAW from locking/breaking <defs> gradient links on copy-paste.
   return "";
 }
 
 /**
- * Generates 100% pure-vector SVG markup (zero raster <image> tags, zero <defs> gradients,
- * zero nested sub-groups) for Brand Logo Stickers in CorelDRAW.
+ * Generates 100% pure-vector, transform-free SVG markup with exact baked mm
+ * coordinates so CorelDRAW never locks stickers on import.
  */
 export function buildPureVectorLogoStickerSvgGroup(params: {
   shape: LogoStickerShape;
@@ -451,25 +452,30 @@ export function buildPureVectorLogoStickerSvgGroup(params: {
   const bodyHex = "#141417";
   const borderGold = "#E6C34A";
   const textGold = "#FCE181";
+  const f = (n: number) => n.toFixed(3);
 
   if (shape === "pill") {
     const w = 1600;
     const h = 600;
     const sx = wMm / w;
     const sy = hMm / h;
-    const transform = `translate(${xMm.toFixed(2)}, ${yMm.toFixed(2)}) scale(${sx.toFixed(6)}, ${sy.toFixed(6)})`;
+    const avgS = (sx + sy) / 2;
+    const mapPt = (x: number, y: number): [number, number] => [
+      xMm + x * sx,
+      yMm + y * sy,
+    ];
     const logoSize = 340;
     const emblemCx = 330;
     const emblemCy = h / 2;
     const textX = 545;
 
     return `
-    <g transform="${transform}">
-      <rect x="8" y="8" width="${w - 16}" height="${h - 16}" rx="${(h - 16) / 2}" ry="${(h - 16) / 2}" fill="${bodyHex}" />
-      <rect x="36" y="36" width="${w - 72}" height="${h - 72}" rx="${(h - 72) / 2}" ry="${(h - 72) / 2}" fill="none" stroke="${borderGold}" stroke-width="13" />
-      ${buildTracedEmblemGroup(emblemCx, emblemCy, logoSize, borderGold)}
-      <text x="${textX}" y="${h / 2 - 20}" font-family="sans-serif" font-size="130" font-weight="bold" letter-spacing="6" fill="${textGold}">HEALING</text>
-      <text x="${textX}" y="${h / 2 + 114}" font-family="sans-serif" font-size="122" font-weight="bold" letter-spacing="3" fill="${textGold}">MILESTONES</text>
+    <g>
+      <rect x="${f(xMm + 8 * sx)}" y="${f(yMm + 8 * sy)}" width="${f((w - 16) * sx)}" height="${f((h - 16) * sy)}" rx="${f(((h - 16) / 2) * avgS)}" ry="${f(((h - 16) / 2) * avgS)}" fill="${bodyHex}" />
+      <rect x="${f(xMm + 36 * sx)}" y="${f(yMm + 36 * sy)}" width="${f((w - 72) * sx)}" height="${f((h - 72) * sy)}" rx="${f(((h - 72) / 2) * avgS)}" ry="${f(((h - 72) / 2) * avgS)}" fill="none" stroke="${borderGold}" stroke-width="${f(13 * avgS)}" />
+      ${buildBakedEmblemPath(emblemCx, emblemCy, logoSize, borderGold, mapPt)}
+      <text x="${f(xMm + textX * sx)}" y="${f(yMm + (h / 2 - 20) * sy)}" font-family="sans-serif" font-size="${f(130 * avgS)}" font-weight="bold" letter-spacing="${f(6 * avgS)}" fill="${textGold}">HEALING</text>
+      <text x="${f(xMm + textX * sx)}" y="${f(yMm + (h / 2 + 114) * sy)}" font-family="sans-serif" font-size="${f(122 * avgS)}" font-weight="bold" letter-spacing="${f(3 * avgS)}" fill="${textGold}">MILESTONES</text>
     </g>`;
   }
 
@@ -478,15 +484,19 @@ export function buildPureVectorLogoStickerSvgGroup(params: {
     const h = 1200;
     const sx = wMm / w;
     const sy = hMm / h;
-    const transform = `translate(${xMm.toFixed(2)}, ${yMm.toFixed(2)}) scale(${sx.toFixed(6)}, ${sy.toFixed(6)})`;
+    const avgS = (sx + sy) / 2;
+    const mapPt = (x: number, y: number): [number, number] => [
+      xMm + x * sx,
+      yMm + y * sy,
+    ];
 
     return `
-    <g transform="${transform}">
-      <circle cx="${w / 2}" cy="${h / 2}" r="${w / 2 - 14}" fill="${bodyHex}" />
-      <circle cx="${w / 2}" cy="${h / 2}" r="${w / 2 - 52}" fill="none" stroke="${borderGold}" stroke-width="15" />
-      ${buildTracedEmblemGroup(w / 2, 388, 450, borderGold)}
-      <text x="${w / 2}" y="782" text-anchor="middle" font-family="sans-serif" font-size="130" font-weight="bold" letter-spacing="10" fill="${textGold}">HEALING</text>
-      <text x="${w / 2}" y="904" text-anchor="middle" font-family="sans-serif" font-size="100" font-weight="bold" letter-spacing="5" fill="${textGold}">MILESTONES</text>
+    <g>
+      <circle cx="${f(xMm + (w / 2) * sx)}" cy="${f(yMm + (h / 2) * sy)}" r="${f((w / 2 - 14) * avgS)}" fill="${bodyHex}" />
+      <circle cx="${f(xMm + (w / 2) * sx)}" cy="${f(yMm + (h / 2) * sy)}" r="${f((w / 2 - 52) * avgS)}" fill="none" stroke="${borderGold}" stroke-width="${f(15 * avgS)}" />
+      ${buildBakedEmblemPath(w / 2, 388, 450, borderGold, mapPt)}
+      <text x="${f(xMm + (w / 2) * sx)}" y="${f(yMm + 782 * sy)}" text-anchor="middle" font-family="sans-serif" font-size="${f(130 * avgS)}" font-weight="bold" letter-spacing="${f(10 * avgS)}" fill="${textGold}">HEALING</text>
+      <text x="${f(xMm + (w / 2) * sx)}" y="${f(yMm + 904 * sy)}" text-anchor="middle" font-family="sans-serif" font-size="${f(100 * avgS)}" font-weight="bold" letter-spacing="${f(5 * avgS)}" fill="${textGold}">MILESTONES</text>
     </g>`;
   }
 
@@ -495,14 +505,20 @@ export function buildPureVectorLogoStickerSvgGroup(params: {
   const h = 1400;
   const sx = wMm / w;
   const sy = hMm / h;
-  const transform = `translate(${xMm.toFixed(2)}, ${yMm.toFixed(2)}) scale(${sx.toFixed(6)}, ${sy.toFixed(6)})`;
+  const avgS = (sx + sy) / 2;
+  const mapPt = (x: number, y: number): [number, number] => [
+    xMm + x * sx,
+    yMm + y * sy,
+  ];
+  const outerD = bakeAbsoluteSvgPath(buildLogoShieldPath1200(0), mapPt);
+  const innerD = bakeAbsoluteSvgPath(buildLogoShieldPath1200(36), mapPt);
 
   return `
-    <g transform="${transform}">
-      <path d="${buildLogoShieldPath1200(0)}" fill="${bodyHex}" />
-      <path d="${buildLogoShieldPath1200(36)}" fill="none" stroke="${borderGold}" stroke-width="15" />
-      ${buildTracedEmblemGroup(w / 2, 420, 480, borderGold)}
-      <text x="${w / 2}" y="836" text-anchor="middle" font-family="sans-serif" font-size="130" font-weight="bold" letter-spacing="10" fill="${textGold}">HEALING</text>
-      <text x="${w / 2}" y="958" text-anchor="middle" font-family="sans-serif" font-size="100" font-weight="bold" letter-spacing="5" fill="${textGold}">MILESTONES</text>
+    <g>
+      <path d="${outerD}" fill="${bodyHex}" />
+      <path d="${innerD}" fill="none" stroke="${borderGold}" stroke-width="${f(15 * avgS)}" />
+      ${buildBakedEmblemPath(w / 2, 420, 480, borderGold, mapPt)}
+      <text x="${f(xMm + (w / 2) * sx)}" y="${f(yMm + 836 * sy)}" text-anchor="middle" font-family="sans-serif" font-size="${f(130 * avgS)}" font-weight="bold" letter-spacing="${f(10 * avgS)}" fill="${textGold}">HEALING</text>
+      <text x="${f(xMm + (w / 2) * sx)}" y="${f(yMm + 958 * sy)}" text-anchor="middle" font-family="sans-serif" font-size="${f(100 * avgS)}" font-weight="bold" letter-spacing="${f(5 * avgS)}" fill="${textGold}">MILESTONES</text>
     </g>`;
 }

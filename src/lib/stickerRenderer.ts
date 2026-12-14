@@ -486,21 +486,51 @@ function buildShieldPath720(inset: number): string {
   ].join(" ");
 }
 
-function buildVectorQrPath(
+export function bakeAbsoluteSvgPath(
+  d: string,
+  mapPt: (x: number, y: number) => [number, number]
+): string {
+  const tokens = d.match(/[MLQCZmlqcz]|-?\d*\.?\d+(?:e[-+]?\d+)?/g);
+  if (!tokens) return d;
+  const out: string[] = [];
+  let i = 0;
+  let cmd = "";
+  const f = (n: number) => n.toFixed(3);
+  while (i < tokens.length) {
+    const t = tokens[i];
+    if (/^[MLQCZmlqcz]$/.test(t)) {
+      cmd = t.toUpperCase();
+      out.push(cmd);
+      i++;
+      if (cmd === "Z") continue;
+    }
+    const pairs = cmd === "C" ? 3 : cmd === "Q" ? 2 : 1;
+    for (let p = 0; p < pairs && i + 1 < tokens.length; p++) {
+      const x = parseFloat(tokens[i]);
+      const y = parseFloat(tokens[i + 1]);
+      const [nx, ny] = mapPt(x, y);
+      out.push(`${f(nx)} ${f(ny)}`);
+      i += 2;
+    }
+  }
+  return out.join(" ");
+}
+
+function buildVectorQrPathBaked(
   qrUrl: string,
   boxX: number,
   boxY: number,
-  boxSize: number
+  boxSize: number,
+  mapPt: (x: number, y: number) => [number, number]
 ): string {
   const qr = QRCodeLib.create(qrUrl, { errorCorrectionLevel: "H" });
   const count = qr.modules.size;
   const marginModules = 1;
   const totalModules = count + marginModules * 2;
   const cell = boxSize / totalModules;
-  const f = (n: number) => n.toFixed(2);
+  const f = (n: number) => n.toFixed(3);
   const parts: string[] = [];
 
-  // Merge horizontally adjacent dark modules per row for smaller, cleaner vector paths
   for (let r = 0; r < count; r++) {
     let c = 0;
     while (c < count) {
@@ -513,10 +543,17 @@ function buildVectorQrPath(
         c++;
       }
       const runLen = c - startC;
-      const x = boxX + (startC + marginModules) * cell;
-      const y = boxY + (r + marginModules) * cell;
-      const w = runLen * cell;
-      parts.push(`M${f(x)} ${f(y)}h${f(w)}v${f(cell)}h${f(-w)}z`);
+      const x1 = boxX + (startC + marginModules) * cell;
+      const y1 = boxY + (r + marginModules) * cell;
+      const x2 = x1 + runLen * cell;
+      const y2 = y1 + cell;
+      const [ax, ay] = mapPt(x1, y1);
+      const [bx, by] = mapPt(x2, y1);
+      const [cx, cy] = mapPt(x2, y2);
+      const [dx, dy] = mapPt(x1, y2);
+      parts.push(
+        `M${f(ax)} ${f(ay)}L${f(bx)} ${f(by)}L${f(cx)} ${f(cy)}L${f(dx)} ${f(dy)}Z`
+      );
     }
   }
   return parts.join("");
@@ -525,6 +562,9 @@ function buildVectorQrPath(
 // Exact pure-vector trace of public/logo.png (normalized to 0..100 viewBox)
 export const HM_BRAND_LOGO_PATH =
   "M48.59 17.46 L54.23 17.39 L56.48 17.53 L59.86 18.12 L61.97 18.73 L63.66 19.37 L67.32 21.27 L70.00 23.24 L72.40 25.49 L74.03 27.46 L75.96 30.42 L77.22 32.96 L78.35 36.34 L79.08 40.85 L79.15 52.11 L78.87 52.25 L59.30 52.25 L57.61 51.96 L55.77 51.03 L54.79 50.14 L53.90 48.87 L53.19 46.62 L53.17 37.61 L52.87 36.20 L55.21 32.25 L55.99 30.28 L56.62 27.75 L56.76 24.79 L54.93 26.62 L53.66 28.45 L52.61 30.56 L51.41 34.43 L50.07 33.80 L50.75 30.14 L50.89 27.04 L50.62 24.79 L50.19 23.10 L49.44 21.32 L48.59 23.24 L47.88 27.04 L47.98 30.42 L48.57 33.94 L47.32 34.43 L46.25 30.85 L45.40 29.01 L43.24 25.92 L42.25 24.93 L41.98 24.93 L42.06 27.32 L42.77 30.42 L43.76 32.68 L45.86 36.20 L45.56 37.61 L45.49 80.35 L41.97 79.58 L39.01 78.58 L36.76 77.60 L34.23 76.20 L31.13 74.08 L29.30 72.54 L25.77 68.72 L24.04 66.34 L22.63 63.94 L21.37 61.27 L20.24 58.17 L19.25 53.66 L18.97 50.56 L18.97 47.61 L19.58 42.68 L20.71 38.59 L21.55 36.49 L22.54 34.37 L24.22 31.55 L27.61 27.32 L30.00 25.03 L31.83 23.57 L33.80 22.20 L37.18 20.37 L39.86 19.25 L42.11 18.55 L46.20 17.70 Z M58.59 60.56 L73.38 60.52 L75.63 61.13 L77.05 62.11 L78.22 63.52 L79.06 65.63 L79.15 80.70 L53.24 80.77 L53.17 66.76 L53.45 64.93 L54.37 63.10 L55.78 61.69 L57.18 60.94 Z";
+
+const PHONE_HANDSET_PATH =
+  "M -4.2 -4.5 C -4.2 0.8 -0.8 4.2 4.5 4.2 L 5.8 2.9 C 6.2 2.5 6.2 1.9 5.7 1.6 L 3.9 0.4 C 3.5 0.1 3.0 0.2 2.7 0.5 L 2.0 1.2 C 0.6 0.5 -0.5 -0.6 -1.2 -2.0 L -0.5 -2.7 C -0.2 -3.0 -0.1 -3.5 -0.4 -3.9 L -1.6 -5.7 C -1.9 -6.2 -2.5 -6.2 -2.9 -5.8 Z";
 
 function measureHeaderWidth(
   font: string,
@@ -540,36 +580,7 @@ function measureHeaderWidth(
   return Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width);
 }
 
-function buildVectorLogoBadge(
-  dx: number,
-  dy: number,
-  size: number,
-  ringColor: string
-): string {
-  const cx = dx + size / 2;
-  const cy = dy + size / 2;
-  const r = size / 2;
-  const s = size / 100;
-  return `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${(r - 1.25).toFixed(2)}" fill="#0e0e0e" stroke="${ringColor}" stroke-width="2.5" />
-      <path d="${HM_BRAND_LOGO_PATH}" transform="translate(${dx.toFixed(2)}, ${dy.toFixed(2)}) scale(${s.toFixed(4)})" fill="#E6C34A" fill-rule="evenodd" />`;
-}
-
-function buildVectorCenterCallBadge(
-  cx: number,
-  cy: number,
-  haloR: number,
-  circleR: number,
-  iconScale: number,
-  ringColor: string
-): string {
-  return `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${haloR}" fill="#ffffff" />
-      <circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${circleR}" fill="#141418" stroke="${ringColor}" stroke-width="3.2" />
-      <path d="M -4.2 -4.5 C -4.2 0.8 -0.8 4.2 4.5 4.2 L 5.8 2.9 C 6.2 2.5 6.2 1.9 5.7 1.6 L 3.9 0.4 C 3.5 0.1 3.0 0.2 2.7 0.5 L 2.0 1.2 C 0.6 0.5 -0.5 -0.6 -1.2 -2.0 L -0.5 -2.7 C -0.2 -3.0 -0.1 -3.5 -0.4 -3.9 L -1.6 -5.7 C -1.9 -6.2 -2.5 -6.2 -2.9 -5.8 Z" transform="translate(${cx.toFixed(2)}, ${cy.toFixed(2)}) scale(${iconScale})" fill="#F3D572" />`;
-}
-
 export function buildCorelVectorDefs(): string {
-  // No <defs> gradients: solid print-safe colors prevent CorelDRAW from locking
-  // or breaking gradient references when copy-pasting stickers between pages.
   return "";
 }
 
@@ -589,18 +600,90 @@ export function buildPureVectorStickerSvgGroup(params: {
   const h = 880;
   const origWMm = rotated ? hMm : wMm;
   const origHMm = rotated ? wMm : hMm;
-  const scaleX = origWMm / w;
-  const scaleY = origHMm / h;
+  const sx = origWMm / w;
+  const sy = origHMm / h;
+  const avgS = (sx + sy) / 2;
+  const f = (n: number) => n.toFixed(3);
 
-  const transformAttr = rotated
-    ? `translate(${(xMm + wMm / 2).toFixed(2)}, ${(yMm + hMm / 2).toFixed(2)}) rotate(90) translate(${(-origWMm / 2).toFixed(2)}, ${(-origHMm / 2).toFixed(2)}) scale(${scaleX.toFixed(6)}, ${scaleY.toFixed(6)})`
-    : `translate(${xMm.toFixed(2)}, ${yMm.toFixed(2)}) scale(${scaleX.toFixed(6)}, ${scaleY.toFixed(6)})`;
+  // Bake all design coordinates directly into final mm coordinates (zero <g transform="scale(...)">!)
+  const mapPt = (x: number, y: number): [number, number] =>
+    rotated
+      ? [xMm + (h - y) * sy, yMm + x * sx]
+      : [xMm + x * sx, yMm + y * sy];
+
+  const makeRect = (
+    x: number,
+    y: number,
+    rw: number,
+    rh: number,
+    r: number,
+    attrs: string
+  ): string => {
+    const rm = f(r * avgS);
+    if (rotated) {
+      const rxMm = xMm + (h - (y + rh)) * sy;
+      const ryMm = yMm + x * sx;
+      return `<rect x="${f(rxMm)}" y="${f(ryMm)}" width="${f(rh * sy)}" height="${f(rw * sx)}" rx="${rm}" ry="${rm}" ${attrs} />`;
+    }
+    return `<rect x="${f(xMm + x * sx)}" y="${f(yMm + y * sy)}" width="${f(rw * sx)}" height="${f(rh * sy)}" rx="${rm}" ry="${rm}" ${attrs} />`;
+  };
+
+  const makeText = (
+    x: number,
+    y: number,
+    fontSize: number,
+    attrs: string,
+    inner: string
+  ): string => {
+    const [tx, ty] = mapPt(x, y);
+    const rotAttr = rotated ? ` transform="rotate(90 ${f(tx)} ${f(ty)})"` : "";
+    return `<text x="${f(tx)}" y="${f(ty)}" font-size="${f(fontSize * avgS)}"${rotAttr} ${attrs}>${inner}</text>`;
+  };
+
+  const makeLogoBadge = (
+    dx: number,
+    dy: number,
+    size: number,
+    ringColor: string
+  ): string => {
+    const [cx, cy] = mapPt(dx + size / 2, dy + size / 2);
+    const r = (size / 2 - 1.25) * avgS;
+    const s = size / 100;
+    const logoD = bakeAbsoluteSvgPath(HM_BRAND_LOGO_PATH, (lx, ly) =>
+      mapPt(dx + lx * s, dy + ly * s)
+    );
+    return `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" fill="#0e0e0e" stroke="${ringColor}" stroke-width="${f(2.5 * avgS)}" />
+      <path d="${logoD}" fill="#E6C34A" fill-rule="evenodd" />`;
+  };
+
+  const makeCenterCallBadge = (
+    cx0: number,
+    cy0: number,
+    haloR: number,
+    circleR: number,
+    iconScale: number,
+    ringColor: string
+  ): string => {
+    const [cx, cy] = mapPt(cx0, cy0);
+    const phoneD = bakeAbsoluteSvgPath(PHONE_HANDSET_PATH, (px, py) =>
+      mapPt(cx0 + px * iconScale, cy0 + py * iconScale)
+    );
+    return `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(haloR * avgS)}" fill="#ffffff" />
+      <circle cx="${f(cx)}" cy="${f(cy)}" r="${f(circleR * avgS)}" fill="#141418" stroke="${ringColor}" stroke-width="${f(3.2 * avgS)}" />
+      <path d="${phoneD}" fill="#F3D572" />`;
+  };
 
   if (theme === "shield") {
     const qrBoxSize = 430;
     const qrBoxX = (w - qrBoxSize) / 2;
     const qrBoxY = 228;
-    const qrPath = buildVectorQrPath(qrUrl, qrBoxX + 16, qrBoxY + 16, qrBoxSize - 32);
+    const qrPath = buildVectorQrPathBaked(
+      qrUrl,
+      qrBoxX + 16,
+      qrBoxY + 16,
+      qrBoxSize - 32,
+      mapPt
+    );
     const pillW = 220;
     const pillH = 38;
     const pillX = (w - pillW) / 2;
@@ -616,22 +699,23 @@ export function buildPureVectorStickerSvgGroup(params: {
     const headerStartX = (w - (logoSize + logoGap + textW)) / 2;
     const headerY = 72;
 
+    const outerShieldD = bakeAbsoluteSvgPath(buildShieldPath720(0), mapPt);
+    const innerShieldD = bakeAbsoluteSvgPath(buildShieldPath720(20), mapPt);
+
     return `
-    <g transform="${transformAttr}">
-      <path d="${buildShieldPath720(0)}" fill="#141417" />
-      <path d="${buildShieldPath720(20)}" fill="none" stroke="#E6C34A" stroke-width="6.5" />
-      ${buildVectorLogoBadge(headerStartX, headerY, logoSize, "#E6C34A")}
-      <text x="${(headerStartX + logoSize + logoGap).toFixed(2)}" y="${headerY + 29}" font-family="sans-serif" font-size="32" font-weight="bold" fill="#FCE181">HEALING</text>
-      <text x="${(headerStartX + logoSize + logoGap).toFixed(2)}" y="${headerY + 62}" font-family="sans-serif" font-size="32" font-weight="bold" fill="#FCE181">MILESTONES</text>
-      <text x="${w / 2}" y="198" text-anchor="middle" font-family="sans-serif" font-size="46" font-weight="bold">
-        <tspan font-weight="bold" fill="#ffffff">CALL </tspan><tspan font-weight="bold" fill="#FCE181">VEHICLE OWNER</tspan>
-      </text>
-      <rect x="${qrBoxX}" y="${qrBoxY}" width="${qrBoxSize}" height="${qrBoxSize}" rx="36" ry="36" fill="#ffffff" />
+    <g>
+      <path d="${outerShieldD}" fill="#141417" />
+      <path d="${innerShieldD}" fill="none" stroke="#E6C34A" stroke-width="${f(6.5 * avgS)}" />
+      ${makeLogoBadge(headerStartX, headerY, logoSize, "#E6C34A")}
+      ${makeText(headerStartX + logoSize + logoGap, headerY + 29, 32, 'font-family="sans-serif" font-weight="bold" fill="#FCE181"', "HEALING")}
+      ${makeText(headerStartX + logoSize + logoGap, headerY + 62, 32, 'font-family="sans-serif" font-weight="bold" fill="#FCE181"', "MILESTONES")}
+      ${makeText(w / 2, 198, 46, 'text-anchor="middle" font-family="sans-serif" font-weight="bold"', '<tspan font-weight="bold" fill="#ffffff">CALL </tspan><tspan font-weight="bold" fill="#FCE181">VEHICLE OWNER</tspan>')}
+      ${makeRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 36, 'fill="#ffffff"')}
       <path d="${qrPath}" fill="#09090b" />
-      ${buildVectorCenterCallBadge(qrBoxX + qrBoxSize / 2, qrBoxY + qrBoxSize / 2, 42, 36, 3.4, "#E6C34A")}
-      <rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="19" ry="19" fill="#E6C34A" />
-      <text x="${w / 2}" y="${pillY + 26}" text-anchor="middle" font-family="monospace" font-size="20" font-weight="bold" fill="#111114">${safeCode}</text>
-      <text x="${w / 2}" y="748" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="bold" fill="#FCE181">Parking  •  Lights  •  Emergency</text>
+      ${makeCenterCallBadge(qrBoxX + qrBoxSize / 2, qrBoxY + qrBoxSize / 2, 42, 36, 3.4, "#E6C34A")}
+      ${makeRect(pillX, pillY, pillW, pillH, 19, 'fill="#E6C34A"')}
+      ${makeText(w / 2, pillY + 26, 20, 'text-anchor="middle" font-family="monospace" font-weight="bold" fill="#111114"', safeCode)}
+      ${makeText(w / 2, 748, 16, 'text-anchor="middle" font-family="sans-serif" font-weight="bold" fill="#FCE181"', "Parking  •  Lights  •  Emergency")}
     </g>`;
   }
 
@@ -645,7 +729,13 @@ export function buildPureVectorStickerSvgGroup(params: {
   const rQrSize = 516;
   const rQrX = (w - rQrSize) / 2;
   const rQrY = 198;
-  const qrPath = buildVectorQrPath(qrUrl, rQrX + 18, rQrY + 18, rQrSize - 36);
+  const qrPath = buildVectorQrPathBaked(
+    qrUrl,
+    rQrX + 18,
+    rQrY + 18,
+    rQrSize - 36,
+    mapPt
+  );
   const rPillW = 224;
   const rPillH = 38;
   const rPillX = (w - rPillW) / 2;
@@ -662,20 +752,18 @@ export function buildPureVectorStickerSvgGroup(params: {
   const rHeaderY = 44;
 
   return `
-    <g transform="${transformAttr}">
-      <rect x="0" y="0" width="${w}" height="${h}" rx="42" ry="42" fill="${bodyFillHex}" />
-      <rect x="20" y="20" width="${w - 40}" height="${h - 40}" rx="28" ry="28" fill="none" stroke="${borderStrokeHex}" stroke-width="6" />
-      ${buildVectorLogoBadge(rHeaderStartX, rHeaderY, rLogoSize, solidRingGoldHex)}
-      <text x="${(rHeaderStartX + rLogoSize + rLogoGap).toFixed(2)}" y="${rHeaderY + 27}" font-family="sans-serif" font-size="30" font-weight="bold" fill="${solidTextGoldHex}">HEALING</text>
-      <text x="${(rHeaderStartX + rLogoSize + rLogoGap).toFixed(2)}" y="${rHeaderY + 59}" font-family="sans-serif" font-size="30" font-weight="bold" fill="${solidTextGoldHex}">MILESTONES</text>
-      <text x="${w / 2}" y="164" text-anchor="middle" font-family="sans-serif" font-size="50" font-weight="bold">
-        <tspan font-weight="bold" fill="${callColor}">CALL </tspan><tspan font-weight="bold" fill="${solidTextGoldHex}">VEHICLE OWNER</tspan>
-      </text>
-      <rect x="${rQrX}" y="${rQrY}" width="${rQrSize}" height="${rQrSize}" rx="34" ry="34" fill="#ffffff" stroke="${qrStroke}" stroke-opacity="0.35" stroke-width="3" />
+    <g>
+      ${makeRect(0, 0, w, h, 42, `fill="${bodyFillHex}"`)}
+      ${makeRect(20, 20, w - 40, h - 40, 28, `fill="none" stroke="${borderStrokeHex}" stroke-width="${f(6 * avgS)}"`)}
+      ${makeLogoBadge(rHeaderStartX, rHeaderY, rLogoSize, solidRingGoldHex)}
+      ${makeText(rHeaderStartX + rLogoSize + rLogoGap, rHeaderY + 27, 30, `font-family="sans-serif" font-weight="bold" fill="${solidTextGoldHex}"`, "HEALING")}
+      ${makeText(rHeaderStartX + rLogoSize + rLogoGap, rHeaderY + 59, 30, `font-family="sans-serif" font-weight="bold" fill="${solidTextGoldHex}"`, "MILESTONES")}
+      ${makeText(w / 2, 164, 50, 'text-anchor="middle" font-family="sans-serif" font-weight="bold"', `<tspan font-weight="bold" fill="${callColor}">CALL </tspan><tspan font-weight="bold" fill="${solidTextGoldHex}">VEHICLE OWNER</tspan>`)}
+      ${makeRect(rQrX, rQrY, rQrSize, rQrSize, 34, `fill="#ffffff" stroke="${qrStroke}" stroke-opacity="0.35" stroke-width="${f(3 * avgS)}"`)}
       <path d="${qrPath}" fill="#09090b" />
-      ${buildVectorCenterCallBadge(rQrX + rQrSize / 2, rQrY + rQrSize / 2, 46, 39, 3.7, solidRingGoldHex)}
-      <rect x="${rPillX}" y="${rPillY}" width="${rPillW}" height="${rPillH}" rx="19" ry="19" fill="#E6C34A" />
-      <text x="${w / 2}" y="${rPillY + 26}" text-anchor="middle" font-family="monospace" font-size="20" font-weight="bold" fill="#111114">${safeCode}</text>
-      <text x="${w / 2}" y="818" text-anchor="middle" font-family="sans-serif" font-size="21" font-weight="bold" fill="${solidTextGoldHex}">Parking  •  Lights  •  Emergency</text>
+      ${makeCenterCallBadge(rQrX + rQrSize / 2, rQrY + rQrSize / 2, 46, 39, 3.7, solidRingGoldHex)}
+      ${makeRect(rPillX, rPillY, rPillW, rPillH, 19, 'fill="#E6C34A"')}
+      ${makeText(w / 2, rPillY + 26, 20, 'text-anchor="middle" font-family="monospace" font-weight="bold" fill="#111114"', safeCode)}
+      ${makeText(w / 2, 818, 21, `text-anchor="middle" font-family="sans-serif" font-weight="bold" fill="${solidTextGoldHex}"`, "Parking  •  Lights  •  Emergency")}
     </g>`;
 }

@@ -9,6 +9,7 @@ import {
   buildPureVectorStickerSvgGroup,
   renderStickerCardDataUrl as renderSharedStickerCardDataUrl,
 } from "@/lib/stickerRenderer";
+import { buildZipBlob } from "@/lib/zipBuilder";
 import {
   LOGO_STICKER_SPECS,
   LogoStickerShape,
@@ -1147,9 +1148,10 @@ export default function AwarenessAdminPage() {
       );
       const topMargin = margin;
 
+      const svgFiles: { name: string; content: string }[] = [];
+
       pages.forEach((pageRows, pageIdx) => {
         const artworkEls: string[] = [];
-        const cutlineEls: string[] = [];
         let curY = topMargin;
 
         for (const row of pageRows) {
@@ -1173,27 +1175,6 @@ export default function AwarenessAdminPage() {
                 rotated: c.rotated,
               })
             );
-            if (c.theme === "shield") {
-              if (c.rotated) {
-                const origW = c.hMm;
-                const origH = c.wMm;
-                const cx = curX + c.wMm / 2;
-                const cy = yOffset + c.hMm / 2;
-                const sx = cx - origW / 2;
-                const sy = cy - origH / 2;
-                cutlineEls.push(
-                  `<path d="${buildShieldCutPathMm(sx, sy, origW, origH)}" transform="rotate(90 ${cx.toFixed(2)} ${cy.toFixed(2)})" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
-                );
-              } else {
-                cutlineEls.push(
-                  `<path d="${buildShieldCutPathMm(curX, yOffset, c.wMm, c.hMm)}" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
-                );
-              }
-            } else {
-              cutlineEls.push(
-                `<rect x="${curX.toFixed(2)}" y="${yOffset.toFixed(2)}" width="${c.wMm.toFixed(2)}" height="${c.hMm.toFixed(2)}" rx="4.2" ry="4.2" fill="none" stroke="#FF00FF" stroke-width="0.1" />`
-              );
-            }
             curX += c.wMm + GAP_X;
           }
           curY += rowMaxH + GAP_Y;
@@ -1205,25 +1186,40 @@ export default function AwarenessAdminPage() {
 ${artworkEls.join("\n")}
 </svg>`;
 
-        const blob = new Blob([svgContent], {
+        const pageNum = String(pageIdx + 1).padStart(2, "0");
+        svgFiles.push({
+          name: `${filePrefix}-${sheetSize}-sheet-${pageNum}.svg`,
+          content: svgContent,
+        });
+      });
+
+      if (svgFiles.length === 1) {
+        const blob = new Blob([svgFiles[0].content], {
           type: "image/svg+xml;charset=utf-8",
         });
         const url = URL.createObjectURL(blob);
-        const pageSuffix =
-          pages.length > 1 ? `-sheet${pageIdx + 1}-of-${pages.length}` : "";
-        setTimeout(() => {
-          const link = document.createElement("a");
-          link.href = url;
-          link.download = `${filePrefix}-${sheetSize}${pageSuffix}.svg`;
-          link.click();
-          setTimeout(() => URL.revokeObjectURL(url), 2000);
-        }, pageIdx * 250);
-      });
-
-      setStatusMsg({
-        type: "ok",
-        text: `Downloaded ${pages.length} lightweight CorelDRAW SVG ${pages.length === 1 ? "file" : "files"} (${items.length} stickers, 1 sheet per file, unlocked pure vectors with magenta cutlines).`,
-      });
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = svgFiles[0].name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        setStatusMsg({
+          type: "ok",
+          text: `Downloaded 1 unlocked CorelDRAW SVG (${items.length} stickers, baked mm vectors — zero transforms, zero locks).`,
+        });
+      } else {
+        const zipBlob = buildZipBlob(svgFiles);
+        const url = URL.createObjectURL(zipBlob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${filePrefix}-${sheetSize}-${items.length}pcs-${svgFiles.length}sheets.zip`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        setStatusMsg({
+          type: "ok",
+          text: `Downloaded 1 ZIP containing ${svgFiles.length} unlocked CorelDRAW SVG sheets (${items.length} stickers total, baked mm vectors — zero locks).`,
+        });
+      }
     } finally {
       setPrintingSheet(false);
     }
