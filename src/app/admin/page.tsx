@@ -1203,7 +1203,6 @@ export default function AwarenessAdminPage() {
         const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${sheetW.toFixed(2)}mm" height="${sheetH.toFixed(2)}mm" viewBox="0 0 ${sheetW.toFixed(2)} ${sheetH.toFixed(2)}">${defsBlock ? `\n${defsBlock}` : ""}
 ${artworkEls.join("\n")}
-${cutlineEls.join("\n")}
 </svg>`;
 
         const blob = new Blob([svgContent], {
@@ -1276,34 +1275,31 @@ ${cutlineEls.join("\n")}
         sheetSize
       );
 
-      const sheetLabel = SHEET_DIMENSIONS_MM[sheetSize].label;
       const pageRule =
         sheetSize === "13x19"
-          ? `size: 13in 19in; margin: ${margin}mm;`
+          ? `size: 13in 19in; margin: 0;`
           : sheetSize === "a4"
-            ? `size: A4 portrait; margin: ${margin}mm;`
-            : `size: A3 portrait; margin: ${margin}mm;`;
-      const pageWidthCss = `${Math.max(10, sheetW - 2 * margin).toFixed(1)}mm`;
-      const pageHeightCss = `${Math.max(10, sheetH - 2 * margin).toFixed(1)}mm`;
+            ? `size: A4 portrait; margin: 0;`
+            : `size: A3 portrait; margin: 0;`;
 
       win.document.write(`<!DOCTYPE html>
 <html>
 <head>
-  <title>Healing Milestones — ${sheetLabel} Sticker Sheet (${rendered.length} stickers, ${pages.length} page${pages.length === 1 ? "" : "s"})</title>
+  <title></title>
   <style>
     @page { ${pageRule} }
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 0; font-family: sans-serif; background: #fff; }
+    body { margin: 0; padding: 0; background: #fff; }
     .page {
-      width: ${pageWidthCss};
-      min-height: ${pageHeightCss};
+      width: ${sheetW}mm;
+      height: ${sheetH}mm;
+      padding: ${margin}mm;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
       gap: ${GAP_Y}mm;
-      padding-top: 0;
       page-break-after: always;
     }
     .page:last-child { page-break-after: auto; }
@@ -2276,7 +2272,6 @@ ${cutlineEls.join("\n")}
                         const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${sheetW.toFixed(2)}mm" height="${sheetH.toFixed(2)}mm" viewBox="0 0 ${sheetW.toFixed(2)} ${sheetH.toFixed(2)}">${defsBlock ? `\n${defsBlock}` : ""}
 ${artworkEls.join("\n")}
-${cutlineEls.join("\n")}
 </svg>`;
                         const blob = new Blob([svgContent], {
                           type: "image/svg+xml;charset=utf-8",
@@ -2325,7 +2320,6 @@ ${cutlineEls.join("\n")}
                       const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${totalW.toFixed(2)}mm" height="${totalH.toFixed(2)}mm" viewBox="0 0 ${totalW.toFixed(2)} ${totalH.toFixed(2)}">
 ${art}
-${cut}
 </svg>`;
                       const blob = new Blob([svgContent], {
                         type: "image/svg+xml;charset=utf-8",
@@ -2406,14 +2400,15 @@ ${cut}
                         win.document.write(`<!DOCTYPE html>
 <html>
 <head>
-  <title>Healing Milestones — ${spec.label} 13×19 Sheet (${perPage * numPages} stickers, ${numPages} page${numPages === 1 ? "" : "s"})</title>
+  <title></title>
   <style>
-    @page { size: 13in 19in; margin: 8mm; }
+    @page { size: 13in 19in; margin: 0; }
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 0; font-family: sans-serif; background: #fff; }
+    body { margin: 0; padding: 0; background: #fff; }
     .page {
-      width: 314mm;
-      min-height: 464mm;
+      width: 330.2mm;
+      height: 482.6mm;
+      padding: 8mm;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
