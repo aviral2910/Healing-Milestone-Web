@@ -1243,47 +1243,12 @@ ${artworkEls.join("\n")}
       });
       return;
     }
-    win.document.write(
-      `<!DOCTYPE html><html><body style="font-family:sans-serif;padding:32px;background:#111;color:#fff;">Preparing ${items.length} QR stickers for PDF print sheet... please wait.</body></html>`
-    );
     setPrintingSheet(true);
     try {
-      // Render in memory-safe chunks of 24 so 500+ stickers never freeze or crash the browser tab
-      const rendered: ({
-        tagCode: string;
-        url: string;
-        theme: "dark" | "light" | "shield";
-        size: "car" | "bike";
-        src: string;
-      })[] = [];
-      const CHUNK_SIZE = 24;
-      for (let i = 0; i < items.length; i += CHUNK_SIZE) {
-        const chunk = items.slice(i, i + CHUNK_SIZE);
-        const chunkRendered = await Promise.all(
-          chunk.map(async (item) => {
-            const baseSrc = await renderStickerCardDataUrl(
-              item.tagCode,
-              item.url,
-              item.theme,
-              item.size
-            );
-            const shouldRotate = computeSheetGridStats(
-              sheetSize,
-              item.size,
-              printGapX,
-              printGapY,
-              printMargin,
-              printOrientation
-            ).rotated;
-            const src = shouldRotate ? await rotateDataUrl90(baseSrc) : baseSrc;
-            return { ...item, src };
-          })
-        );
-        rendered.push(...chunkRendered);
-      }
-
+      // 100% pure-vector inline <svg> pages (tiny PDF size ~3-6 MB for 512 QRs, razor-sharp at any DPI)
+      const prepared = items.map((item) => ({ ...item, src: "" }));
       const { pages, sheetW, sheetH, margin, GAP_X, GAP_Y } = packSheetPages(
-        rendered,
+        prepared,
         sheetSize
       );
 
@@ -1294,6 +1259,36 @@ ${artworkEls.join("\n")}
             ? `size: A4 portrait; margin: 0;`
             : `size: A3 portrait; margin: 0;`;
 
+      const pageSvgs = pages.map((pageRows) => {
+        const artworkEls: string[] = [];
+        let curY = margin;
+        for (const row of pageRows) {
+          const rowTotalW =
+            row.reduce((acc, c) => acc + c.wMm, 0) +
+            Math.max(0, row.length - 1) * GAP_X;
+          let curX = (sheetW - rowTotalW) / 2;
+          const rowMaxH = Math.max(...row.map((c) => c.hMm));
+          for (const c of row) {
+            const yOffset = curY + (rowMaxH - c.hMm) / 2;
+            artworkEls.push(
+              buildPureVectorStickerSvgGroup({
+                tagCode: c.tagCode,
+                qrUrl: c.url,
+                theme: c.theme,
+                xMm: curX,
+                yMm: yOffset,
+                wMm: c.wMm,
+                hMm: c.hMm,
+                rotated: c.rotated,
+              })
+            );
+            curX += c.wMm + GAP_X;
+          }
+          curY += rowMaxH + GAP_Y;
+        }
+        return `<div class="page"><svg xmlns="http://www.w3.org/2000/svg" width="${sheetW.toFixed(2)}mm" height="${sheetH.toFixed(2)}mm" viewBox="0 0 ${sheetW.toFixed(2)} ${sheetH.toFixed(2)}">${artworkEls.join("")}</svg></div>`;
+      });
+
       win.document.open();
       win.document.write(`<!DOCTYPE html>
 <html>
@@ -1302,49 +1297,21 @@ ${artworkEls.join("\n")}
   <style>
     @page { ${pageRule} }
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 0; background: #fff; }
+    html, body { margin: 0; padding: 0; background: #fff; }
     .page {
       width: ${sheetW}mm;
       height: ${sheetH}mm;
-      padding: ${margin}mm;
       margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      gap: ${GAP_Y}mm;
+      overflow: hidden;
       page-break-after: always;
     }
     .page:last-child { page-break-after: auto; }
-    .row { display: flex; align-items: center; justify-content: center; gap: ${GAP_X}mm; }
-    .card {
-      border: none;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .card img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .page svg { display: block; width: ${sheetW}mm; height: ${sheetH}mm; }
   </style>
 </head>
 <body>
-  ${pages
-    .map(
-      (pageRows) =>
-        `<div class="page">${pageRows
-          .map(
-            (row) =>
-              `<div class="row">${row
-                .map(
-                  (c) =>
-                    `<div class="card ${c.theme}" style="width:${c.wMm}mm;height:${c.hMm}mm;"><img src="${c.src}" alt="${c.tagCode}" /></div>`
-                )
-                .join("")}</div>`
-          )
-          .join("")}</div>`
-    )
-    .join("")}
-  <script>window.onload = function() { setTimeout(function() { window.print(); }, 450); };</script>
+  ${pageSvgs.join("\n")}
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 300); };</script>
 </body>
 </html>`);
       win.document.close();
@@ -2370,9 +2337,6 @@ ${art}
                       );
                       setPrintingSheet(true);
                       try {
-                        const src =
-                          logoPreviews[selectedLogoShape] ||
-                          (await renderLogoStickerDataUrl(selectedLogoShape));
                         const win = window.open("", "_blank");
                         if (!win) {
                           setStatusMsg({
@@ -2381,8 +2345,11 @@ ${art}
                           });
                           return;
                         }
+                        const sheetW = 330.2;
+                        const sheetH = 482.6;
                         const MAX_W = 314;
                         const GAP = 2;
+                        const topMargin = 8.0;
                         const colsPerRow = Math.max(
                           1,
                           Math.floor((MAX_W + GAP) / (spec.wMm + GAP))
@@ -2394,16 +2361,28 @@ ${art}
                           pageRows.push(take);
                           rem -= take;
                         }
-                        const onePageHtml = `<div class="page">${pageRows
-                          .map(
-                            (countInRow) =>
-                              `<div class="row">${Array.from(
-                                { length: countInRow },
-                                () =>
-                                  `<div class="card" style="width:${spec.wMm}mm;height:${spec.hMm}mm;"><img src="${src}" alt="${spec.label}" /></div>`
-                              ).join("")}</div>`
-                          )
-                          .join("")}</div>`;
+                        const artworkEls: string[] = [];
+                        let curY = topMargin;
+                        for (const countInRow of pageRows) {
+                          const rowTotalW =
+                            countInRow * spec.wMm +
+                            Math.max(0, countInRow - 1) * GAP;
+                          let curX = (sheetW - rowTotalW) / 2;
+                          for (let i = 0; i < countInRow; i++) {
+                            artworkEls.push(
+                              buildPureVectorLogoStickerSvgGroup({
+                                shape: selectedLogoShape,
+                                xMm: curX,
+                                yMm: curY,
+                                wMm: spec.wMm,
+                                hMm: spec.hMm,
+                              })
+                            );
+                            curX += spec.wMm + GAP;
+                          }
+                          curY += spec.hMm + GAP;
+                        }
+                        const onePageHtml = `<div class="page"><svg xmlns="http://www.w3.org/2000/svg" width="${sheetW}mm" height="${sheetH}mm" viewBox="0 0 ${sheetW} ${sheetH}">${artworkEls.join("")}</svg></div>`;
                         const allPagesHtml = Array.from(
                           { length: numPages },
                           () => onePageHtml
@@ -2416,23 +2395,16 @@ ${art}
   <style>
     @page { size: 13in 19in; margin: 0; }
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 0; background: #fff; }
+    html, body { margin: 0; padding: 0; background: #fff; }
     .page {
       width: 330.2mm;
       height: 482.6mm;
-      padding: 8mm;
       margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 2mm;
+      overflow: hidden;
       page-break-after: always;
     }
     .page:last-child { page-break-after: auto; }
-    .row { display: flex; align-items: center; justify-content: center; gap: 2mm; }
-    .card { overflow: hidden; display: flex; align-items: center; justify-content: center; }
-    .card img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .page svg { display: block; width: 330.2mm; height: 482.6mm; }
   </style>
 </head>
 <body>
