@@ -21,6 +21,7 @@ import {
 import {
   AlertTriangle,
   ArrowLeft,
+  BookOpen,
   Car,
   Check,
   CheckCircle2,
@@ -34,10 +35,12 @@ import {
   Pencil,
   Plus,
   Printer,
+  QrCode,
   RefreshCw,
   Save,
   Search,
   ShieldAlert,
+  ShieldCheck,
   Trash2,
   X,
 } from "lucide-react";
@@ -45,6 +48,7 @@ import { db, googleProvider } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import { DistributionPanel } from "@/components/admin/DistributionPanel";
+import { AccessControlPanel } from "@/components/admin/AccessControlPanel";
 import { RestoreQrScannerModal } from "@/components/admin/RestoreQrScannerModal";
 import { LanguagePill } from "@/components/awareness/LanguagePill";
 import {
@@ -169,7 +173,7 @@ export default function AwarenessAdminPage() {
   const [stickerTheme, setStickerTheme] = useState<"dark" | "light" | "shield">("dark");
   const [batchPrintSize, setBatchPrintSize] = useState<"car" | "bike">("car");
   const [adminSection, setAdminSection] = useState<
-    "awareness" | "tags" | "distribution"
+    "awareness" | "tags" | "distribution" | "access"
   >("awareness");
   const [batchCount, setBatchCount] = useState(50);
   const [newBatchName, setNewBatchName] = useState("");
@@ -288,8 +292,83 @@ export default function AwarenessAdminPage() {
   );
   const [logoPagesCount, setLogoPagesCount] = useState<number>(1);
 
-  const isAdmin =
+  const isSuperAdmin =
     Boolean(user?.email) && ADMIN_EMAILS.has(user!.email!.toLowerCase());
+
+  const [checkingAccess, setCheckingAccess] = useState(false);
+  const [allowedSections, setAllowedSections] = useState<
+    ("awareness" | "tags" | "distribution" | "access")[]
+  >([]);
+  const [accessLabel, setAccessLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      setAllowedSections([]);
+      setAccessLabel(null);
+      setCheckingAccess(false);
+      return;
+    }
+    if (isSuperAdmin) {
+      setAllowedSections(["awareness", "tags", "distribution", "access"]);
+      setAccessLabel("Super Admin");
+      setCheckingAccess(false);
+      return;
+    }
+    let active = true;
+    setCheckingAccess(true);
+    (async () => {
+      try {
+        const token = await user.getIdToken();
+        const res = await fetch(
+          "https://healing-milestones-api.onrender.com/api/tags-qr/admin/me",
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!active) return;
+        if (res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data.allowedSections)
+            ? (data.allowedSections as (
+                | "awareness"
+                | "tags"
+                | "distribution"
+                | "access"
+              )[])
+            : [];
+          setAllowedSections(list);
+          setAccessLabel(data.label || (list.length > 0 ? "Team Admin" : null));
+        } else {
+          setAllowedSections([]);
+          setAccessLabel(null);
+        }
+      } catch {
+        if (active) {
+          setAllowedSections([]);
+          setAccessLabel(null);
+        }
+      } finally {
+        if (active) setCheckingAccess(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [user, isSuperAdmin]);
+
+  const isAdmin = isSuperAdmin || allowedSections.length > 0;
+
+  // Ensure active section is always one the signed-in user is allowed to see
+  useEffect(() => {
+    if (allowedSections.length === 0) return;
+    if (!allowedSections.includes(adminSection)) {
+      const next = allowedSections[0];
+      setAdminSection(next);
+      if (next === "tags") {
+        if (batchTags.length === 0) loadBatchTags();
+        if (adminOrders.length === 0) loadAdminOrders();
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowedSections]);
 
   useEffect(() => {
     if (adminSection !== "tags") return;
@@ -1740,6 +1819,19 @@ ${artworkEls.join("\n")}
     );
   }
 
+  if (checkingAccess) {
+    return (
+      <AwarenessShell>
+        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+          <Loader2 className="h-7 w-7 animate-spin text-[#D4AF37]" />
+          <p className="text-xs font-semibold text-zinc-400">
+            Checking admin permissions...
+          </p>
+        </div>
+      </AwarenessShell>
+    );
+  }
+
   if (!isAdmin) {
     return (
       <AwarenessShell>
@@ -1749,8 +1841,8 @@ ${artworkEls.join("\n")}
             Access Restricted
           </h1>
           <p className="mt-2 text-sm text-zinc-400">
-            Signed in as <span className="text-white">{user.email}</span>. Only
-            admin accounts can edit Firestore awareness content.
+            Signed in as <span className="text-white">{user.email}</span>. Ask a
+            Super Admin to grant your Gmail account access to the Admin Console.
           </p>
           <button
             type="button"
@@ -1765,91 +1857,165 @@ ${artworkEls.join("\n")}
     );
   }
 
+  const navCards: {
+    id: "awareness" | "tags" | "distribution" | "access";
+    title: string;
+    subtitle: string;
+    badge?: string;
+    icon: typeof BookOpen;
+    onSelect: () => void;
+  }[] = [
+    {
+      id: "awareness",
+      title: "Emergency Guides",
+      subtitle: "Edit EN/HI guides & publish",
+      badge: `${bundle.guides.length} guides`,
+      icon: BookOpen,
+      onSelect: () => setAdminSection("awareness"),
+    },
+    {
+      id: "tags",
+      title: "Vehicle QR Stickers",
+      subtitle: "Print sheets, SVGs & orders",
+      badge: batches.length > 0 ? `${batches.length} batches` : undefined,
+      icon: Car,
+      onSelect: () => {
+        setAdminSection("tags");
+        if (batchTags.length === 0) loadBatchTags();
+        if (adminOrders.length === 0) loadAdminOrders();
+      },
+    },
+    {
+      id: "distribution",
+      title: "Distribution Tracker",
+      subtitle: "Scan packs & track buyers",
+      icon: QrCode,
+      onSelect: () => setAdminSection("distribution"),
+    },
+    {
+      id: "access",
+      title: "Access Control",
+      subtitle: "Manage Gmail permissions",
+      badge: "Super Admin",
+      icon: ShieldCheck,
+      onSelect: () => setAdminSection("access"),
+    },
+  ];
+  const visibleNavCards = navCards.filter((c) =>
+    allowedSections.includes(c.id)
+  );
+
+  const awarenessToolbar = (
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[rgba(212,175,55,0.22)] bg-zinc-900/80 p-4 sm:p-5">
+      <div className="flex items-center gap-3">
+        {activeGuide ? (
+          <button
+            type="button"
+            onClick={() => {
+              setEditingId(null);
+              setConfirmDeleteId(null);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-xs font-bold text-white hover:border-[#D4AF37]/60"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>All Guides</span>
+          </button>
+        ) : (
+          <Link
+            href="/awareness"
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-zinc-300 hover:text-white"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Awareness</span>
+          </Link>
+        )}
+
+        <div>
+          <h2 className="text-base font-extrabold text-white sm:text-lg">
+            {activeGuide ? activeGuide.title : "Awareness Content Editor"}
+          </h2>
+          <p className="text-xs text-zinc-400">
+            Firestore{" "}
+            <span className="font-bold text-[#D4AF37]">v{remoteVersion}</span>
+            {hasUnsavedChanges && (
+              <span className="ml-2 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                Unpublished changes
+              </span>
+            )}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        {!activeGuide && (
+          <LanguagePill
+            language={language}
+            onChange={(l) => {
+              setLanguage(l);
+              setEditingId(null);
+            }}
+          />
+        )}
+
+        <button
+          type="button"
+          onClick={() => loadFromFirestore(language)}
+          disabled={loadingRemote}
+          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-xs font-bold text-zinc-200 hover:border-zinc-500 disabled:opacity-50"
+        >
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${loadingRemote ? "animate-spin" : ""}`}
+          />
+          <span>Reload</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setConfirmPublishOpen(true)}
+          disabled={publishing}
+          className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-5 py-2 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+        >
+          {publishing ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Save className="h-3.5 w-3.5" />
+          )}
+          <span>Publish v{Math.max(remoteVersion, bundle.version) + 1}</span>
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <AwarenessShell>
       <div className="mx-auto max-w-5xl px-5 py-7 sm:px-8">
-        {/* Top Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[rgba(212,175,55,0.22)] bg-zinc-900/80 p-4 sm:p-5">
-          <div className="flex items-center gap-3">
-            {activeGuide ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingId(null);
-                  setConfirmDeleteId(null);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-xs font-bold text-white hover:border-[#D4AF37]/60"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>All Guides</span>
-              </button>
-            ) : (
-              <Link
-                href="/awareness"
-                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-zinc-300 hover:text-white"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Awareness</span>
-              </Link>
-            )}
-
+        {/* Universal Admin Console Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-zinc-800/90 bg-gradient-to-br from-zinc-900/95 via-zinc-900/80 to-zinc-950 px-5 py-4 shadow-xl">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/12 text-[#F2D779]">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
             <div>
-              <h1 className="text-lg font-extrabold text-white">
-                {activeGuide ? activeGuide.title : "Awareness Content Editor"}
-              </h1>
-              <p className="text-xs text-zinc-400">
-                Firestore{" "}
-                <span className="font-bold text-[#D4AF37]">
-                  v{remoteVersion}
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg font-extrabold tracking-tight text-white">
+                  Admin Console
+                </h1>
+                <span className="rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/12 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#F2D779]">
+                  {accessLabel || (isSuperAdmin ? "Super Admin" : "Team Admin")}
                 </span>
-                {hasUnsavedChanges && (
-                  <span className="ml-2 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                    Unpublished changes
-                  </span>
-                )}
-              </p>
+              </div>
+              <p className="text-xs text-zinc-400">{user.email}</p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {!activeGuide && (
-              <LanguagePill
-                language={language}
-                onChange={(l) => {
-                  setLanguage(l);
-                  setEditingId(null);
-                }}
-              />
-            )}
-
-            <button
-              type="button"
-              onClick={() => loadFromFirestore(language)}
-              disabled={loadingRemote}
-              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-xs font-bold text-zinc-200 hover:border-zinc-500 disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${loadingRemote ? "animate-spin" : ""}`}
-              />
-              <span>Reload</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setConfirmPublishOpen(true)}
-              disabled={publishing}
-              className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-5 py-2 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
-            >
-              {publishing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Save className="h-3.5 w-3.5" />
-              )}
-              <span>
-                Publish v{Math.max(remoteVersion, bundle.version) + 1}
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => logout()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950/90 px-3.5 py-2 text-xs font-bold text-zinc-300 transition hover:border-zinc-600 hover:text-white"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Sign Out</span>
+          </button>
         </div>
 
         {statusMsg && (
@@ -1878,60 +2044,108 @@ ${artworkEls.join("\n")}
           </div>
         )}
 
-        {/* Section Switcher: Emergency Guides vs Vehicle Sticker Batches */}
-        {!activeGuide && (
-          <div className="mt-5 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setAdminSection("awareness")}
-              className={`rounded-full px-4 py-2 text-xs font-bold transition ${
-                adminSection === "awareness"
-                  ? "bg-[#D4AF37] text-zinc-950"
-                  : "border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
-              }`}
-            >
-              Emergency Guides ({bundle.guides.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAdminSection("tags");
-                if (batchTags.length === 0) loadBatchTags();
-                if (adminOrders.length === 0) loadAdminOrders();
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
-                adminSection === "tags"
-                  ? "bg-[#D4AF37] text-zinc-950"
-                  : "border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
-              }`}
-            >
-              <Car className="h-3.5 w-3.5" />
-              <span>Vehicle QR Stickers</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setAdminSection("distribution")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
-                adminSection === "distribution"
-                  ? "bg-[#D4AF37] text-zinc-950"
-                  : "border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
-              }`}
-            >
-              <Search className="h-3.5 w-3.5" />
-              <span>Distribution Tracker</span>
-            </button>
+        {/* Modern Premium Workspace Section Navigation */}
+        {!activeGuide && visibleNavCards.length > 0 && (
+          <div
+            className={`mt-5 grid gap-3 ${
+              visibleNavCards.length === 1
+                ? "grid-cols-1 sm:max-w-sm"
+                : visibleNavCards.length === 2
+                  ? "grid-cols-1 sm:grid-cols-2"
+                  : visibleNavCards.length === 3
+                    ? "grid-cols-1 sm:grid-cols-3"
+                    : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+            }`}
+          >
+            {visibleNavCards.map((card) => {
+              const Icon = card.icon;
+              const isActive = adminSection === card.id;
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={card.onSelect}
+                  className={`group relative flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60 ${
+                    isActive
+                      ? "border-[#D4AF37]/75 bg-gradient-to-br from-[#D4AF37]/18 via-zinc-900/95 to-zinc-950 shadow-lg shadow-[#D4AF37]/10"
+                      : "border-zinc-800/90 bg-zinc-900/60 hover:-translate-y-0.5 hover:border-zinc-700 hover:bg-zinc-900"
+                  }`}
+                >
+                  <div
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition ${
+                      isActive
+                        ? "bg-[#D4AF37] text-zinc-950 shadow-md shadow-[#D4AF37]/25"
+                        : "border border-zinc-800 bg-zinc-950 text-zinc-400 group-hover:border-[#D4AF37]/40 group-hover:text-[#F2D779]"
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span
+                        className={`truncate text-sm font-extrabold ${
+                          isActive
+                            ? "text-white"
+                            : "text-zinc-200 group-hover:text-white"
+                        }`}
+                      >
+                        {card.title}
+                      </span>
+                      <ChevronRight
+                        className={`h-4 w-4 shrink-0 transition-transform ${
+                          isActive
+                            ? "translate-x-0.5 text-[#F2D779]"
+                            : "text-zinc-600 group-hover:translate-x-0.5 group-hover:text-zinc-300"
+                        }`}
+                      />
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-zinc-400">
+                      {card.subtitle}
+                    </p>
+                    {card.badge && (
+                      <span
+                        className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          isActive
+                            ? "bg-[#D4AF37]/20 text-[#F2D779]"
+                            : "bg-zinc-800/90 text-zinc-400"
+                        }`}
+                      >
+                        {card.badge}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Awareness Content Editor Toolbar (ONLY inside Emergency Guides / Guide Editor) */}
+        {(adminSection === "awareness" || Boolean(activeGuide)) &&
+          allowedSections.includes("awareness") && (
+            <div className="mt-6">{awarenessToolbar}</div>
+          )}
+
+        {/* ACCESS CONTROL PANEL (Super Admin Only) */}
+        {!activeGuide && adminSection === "access" && isSuperAdmin && (
+          <div className="mt-6">
+            <AccessControlPanel user={user} onStatusMsg={setStatusMsg} />
           </div>
         )}
 
         {/* DISTRIBUTION TRACKER PANEL */}
-        {!activeGuide && adminSection === "distribution" && (
-          <div className="mt-6">
-            <DistributionPanel user={user} onStatusMsg={setStatusMsg} />
-          </div>
-        )}
+        {!activeGuide &&
+          adminSection === "distribution" &&
+          allowedSections.includes("distribution") && (
+            <div className="mt-6">
+              <DistributionPanel user={user} onStatusMsg={setStatusMsg} />
+            </div>
+          )}
 
         {/* VEHICLE QR STICKER BATCHES */}
-        {!activeGuide && adminSection === "tags" && (
+        {!activeGuide &&
+          adminSection === "tags" &&
+          allowedSections.includes("tags") && (
           <div className="mt-6 space-y-5">
             {/* Brand Logo Stickers (No QR - 13x19 Max-Pack & CorelDRAW SVG) */}
             <div className="rounded-2xl border border-[#D4AF37]/30 bg-zinc-900/75 p-4 sm:p-5">
@@ -4414,7 +4628,9 @@ ${art}
 
 
         {/* VIEW 1: GUIDES GRID */}
-        {!activeGuide && adminSection === "awareness" && (
+        {!activeGuide &&
+          adminSection === "awareness" &&
+          allowedSections.includes("awareness") && (
           <div className="mt-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative flex-1">
