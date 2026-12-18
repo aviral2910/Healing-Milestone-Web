@@ -33,6 +33,43 @@ const STICKER_TYPE_OPTIONS = [
   "Mixed",
 ] as const;
 
+function getStickerTypeStyle(type?: string | null) {
+  if (type === "Rectangle Badge") {
+    return {
+      bar: "bg-sky-400",
+      cardBorder: "border-sky-500/25 hover:border-sky-500/45",
+      pill: "border-sky-500/45 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25",
+      dot: "bg-sky-400",
+      filterActive: "border-sky-400 bg-sky-500/20 text-sky-200",
+    };
+  }
+  if (type === "Shield Badge") {
+    return {
+      bar: "bg-[#D4AF37]",
+      cardBorder: "border-[#D4AF37]/30 hover:border-[#D4AF37]/55",
+      pill: "border-[#D4AF37]/55 bg-[#D4AF37]/15 text-[#F2D779] hover:bg-[#D4AF37]/25",
+      dot: "bg-[#D4AF37]",
+      filterActive: "border-[#D4AF37] bg-[#D4AF37]/20 text-[#F2D779]",
+    };
+  }
+  if (type === "Mixed") {
+    return {
+      bar: "bg-violet-400",
+      cardBorder: "border-violet-500/25 hover:border-violet-500/45",
+      pill: "border-violet-500/45 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25",
+      dot: "bg-violet-400",
+      filterActive: "border-violet-400 bg-violet-500/20 text-violet-200",
+    };
+  }
+  return {
+    bar: "bg-zinc-700",
+    cardBorder: "border-zinc-800 hover:border-zinc-700",
+    pill: "border-dashed border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-zinc-200",
+    dot: "bg-zinc-500",
+    filterActive: "border-zinc-500 bg-zinc-800 text-white",
+  };
+}
+
 interface DistributionBatchSummary {
   id: string;
   batchNumber: string;
@@ -182,7 +219,12 @@ function TagDetailSummaryCard({ tag }: { tag: RichTagDetail }) {
                 </span>
               )}
               {tag.distributionBatch.stickerType && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/20 px-2 py-0.5 text-[10px] font-bold text-violet-200">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${getStickerTypeStyle(tag.distributionBatch.stickerType).pill}`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${getStickerTypeStyle(tag.distributionBatch.stickerType).dot}`}
+                  />
                   {tag.distributionBatch.stickerType}
                 </span>
               )}
@@ -254,6 +296,14 @@ export function DistributionPanel({
   const [batches, setBatches] = useState<DistributionBatchSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [removeTagConfirm, setRemoveTagConfirm] = useState<{
+    batchId: string;
+    batchNumber: string;
+    tagCode: string;
+    vehicleLabel?: string | null;
+  } | null>(null);
+  const [removingTag, setRemovingTag] = useState(false);
 
   // Create Distribution Batch form (distributedBy is optional — can be edited later)
   const [batchNumberInput, setBatchNumberInput] = useState("");
@@ -531,6 +581,7 @@ export function DistributionPanel({
 
   const handleRemoveTagFromBatch = async (batchId: string, tagCode: string) => {
     if (!user) return;
+    setRemovingTag(true);
     try {
       const token = await user.getIdToken();
       const res = await fetch(
@@ -542,10 +593,20 @@ export function DistributionPanel({
       );
       if (res.ok) {
         setExpandedTags((prev) => prev.filter((t) => t.tagCode !== tagCode));
+        setRemoveTagConfirm(null);
         await loadBatches();
+        onStatusMsg({
+          type: "ok",
+          text: `Removed ${tagCode} from distribution batch.`,
+        });
       }
     } catch {
-      // ignore
+      onStatusMsg({
+        type: "err",
+        text: `Could not remove ${tagCode}.`,
+      });
+    } finally {
+      setRemovingTag(false);
     }
   };
 
@@ -728,18 +789,42 @@ export function DistributionPanel({
     return { totalTags, claimed, paidUsers, revenuePaise };
   }, [batches]);
 
+  const typeCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      all: batches.length,
+      "Rectangle Badge": 0,
+      "Shield Badge": 0,
+      Mixed: 0,
+      unset: 0,
+    };
+    for (const b of batches) {
+      if (b.stickerType && b.stickerType in counts) {
+        counts[b.stickerType] += 1;
+      } else {
+        counts.unset += 1;
+      }
+    }
+    return counts;
+  }, [batches]);
+
   const filteredBatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return batches;
-    return batches.filter(
-      (b) =>
+    return batches.filter((b) => {
+      if (typeFilter === "unset") {
+        if (b.stickerType) return false;
+      } else if (typeFilter !== "all") {
+        if (b.stickerType !== typeFilter) return false;
+      }
+      if (!q) return true;
+      return (
         b.batchNumber.toLowerCase().includes(q) ||
         (b.distributedBy || "").toLowerCase().includes(q) ||
         (b.area || "").toLowerCase().includes(q) ||
         (b.stickerType || "").toLowerCase().includes(q) ||
         (b.notes || "").toLowerCase().includes(q)
-    );
-  }, [batches, searchQuery]);
+      );
+    });
+  }, [batches, searchQuery, typeFilter]);
 
   return (
     <div className="space-y-6">
@@ -910,18 +995,20 @@ export function DistributionPanel({
             </span>
             {STICKER_TYPE_OPTIONS.map((opt) => {
               const selected = stickerTypeInput === opt;
+              const style = getStickerTypeStyle(opt);
               return (
                 <button
                   key={opt}
                   type="button"
                   onClick={() => setStickerTypeInput(selected ? "" : opt)}
-                  className={`rounded-full border px-3 py-1 text-[11px] font-bold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition ${
                     selected
-                      ? "border-[#D4AF37] bg-[#D4AF37]/20 text-[#F2D779]"
+                      ? style.filterActive
                       : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-white"
                   }`}
                 >
-                  {opt}
+                  <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+                  <span>{opt}</span>
                 </button>
               );
             })}
@@ -941,9 +1028,9 @@ export function DistributionPanel({
         </div>
       </form>
 
-      {/* Search & Distribution Batch List */}
+      {/* Search, Sticker Type Filters & Distribution Batch List */}
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <h3 className="text-sm font-extrabold text-white">
             Distribution Batches ({filteredBatches.length})
           </h3>
@@ -957,6 +1044,48 @@ export function DistributionPanel({
               className="w-full rounded-full border border-zinc-800 bg-zinc-950 py-1.5 pr-3 pl-8 text-xs text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
             />
           </div>
+        </div>
+
+        {/* Sticker Type Filter Pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { key: "all", label: "All Batches" },
+              { key: "Rectangle Badge", label: "Rectangle Badge" },
+              { key: "Shield Badge", label: "Shield Badge" },
+              { key: "Mixed", label: "Mixed" },
+              { key: "unset", label: "Unassigned Type" },
+            ] as const
+          ).map((f) => {
+            const active = typeFilter === f.key;
+            const style =
+              f.key === "all"
+                ? {
+                    dot: "bg-white",
+                    filterActive: "border-white/40 bg-white/10 text-white",
+                  }
+                : getStickerTypeStyle(f.key === "unset" ? null : f.key);
+            return (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => setTypeFilter(f.key)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition ${
+                  active
+                    ? style.filterActive
+                    : "border-zinc-800 bg-zinc-950/80 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                }`}
+              >
+                {f.key !== "all" && (
+                  <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+                )}
+                <span>{f.label}</span>
+                <span className="rounded-full bg-black/30 px-1.5 py-0.2 text-[10px] opacity-80">
+                  {typeCounts[f.key] ?? 0}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {loading && batches.length === 0 ? (
@@ -974,6 +1103,7 @@ export function DistributionPanel({
           filteredBatches.map((b) => {
             const isExpanded = expandedBatchId === b.id;
             const isEditing = editingBatchId === b.id;
+            const typeStyle = getStickerTypeStyle(b.stickerType);
             const activationPct =
               b.totalTags > 0
                 ? Math.round((b.claimedCount / b.totalTags) * 100)
@@ -981,12 +1111,16 @@ export function DistributionPanel({
             return (
               <div
                 key={b.id}
-                className="rounded-2xl border border-zinc-800 bg-zinc-900/80"
+                className={`relative overflow-hidden rounded-2xl border bg-gradient-to-br from-zinc-900/95 via-zinc-900/80 to-zinc-950 transition ${typeStyle.cardBorder}`}
               >
+                {/* Left color-coded visual accent strip */}
+                <div
+                  className={`absolute top-0 bottom-0 left-0 w-1 ${typeStyle.bar}`}
+                />
                 {isEditing ? (
                   <form
                     onSubmit={handleSaveEditBatch}
-                    className="space-y-3 p-4"
+                    className="space-y-3 p-4 pl-5"
                   >
                     <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                       <div>
@@ -1041,13 +1175,14 @@ export function DistributionPanel({
                         />
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[10px] font-bold text-zinc-400">
                           Sticker Type:
                         </span>
                         {STICKER_TYPE_OPTIONS.map((opt) => {
                           const selected = editStickerType === opt;
+                          const st = getStickerTypeStyle(opt);
                           return (
                             <button
                               key={opt}
@@ -1055,18 +1190,29 @@ export function DistributionPanel({
                               onClick={() =>
                                 setEditStickerType(selected ? "" : opt)
                               }
-                              className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
                                 selected
-                                  ? "border-[#D4AF37] bg-[#D4AF37]/20 text-[#F2D779]"
+                                  ? st.filterActive
                                   : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-white"
                               }`}
                             >
-                              {opt}
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${st.dot}`}
+                              />
+                              <span>{opt}</span>
                             </button>
                           );
                         })}
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteBatch(b)}
+                          className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[11px] font-bold text-red-400 hover:border-red-500/60 hover:bg-red-500/20"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          <span>Delete Batch</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => setEditingBatchId(null)}
@@ -1090,131 +1236,164 @@ export function DistributionPanel({
                     </div>
                   </form>
                 ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-4 p-4">
-                    <div className="min-w-[230px] flex-1 space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-base font-extrabold text-[#D4AF37]">
-                          {b.batchNumber}
-                        </span>
-                        {b.distributedBy ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-zinc-800 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                            <UserIcon className="h-3 w-3 text-[#D4AF37]" />
-                            {b.distributedBy}
+                  <div className="space-y-3.5 p-4 pl-5">
+                    {/* Top Row: Identity + Badges + Actions */}
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-[220px] flex-1 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-base font-extrabold tracking-tight text-white">
+                            {b.batchNumber}
                           </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => startEditBatch(b)}
-                            className="inline-flex items-center gap-1 rounded-full border border-dashed border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-300 hover:bg-amber-500/20"
+                          <select
+                            aria-label="Sticker type"
+                            value={b.stickerType || ""}
+                            onChange={(e) =>
+                              void handleQuickStickerTypeChange(
+                                b.id,
+                                e.target.value
+                              )
+                            }
+                            className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-bold outline-none transition ${typeStyle.pill}`}
                           >
-                            <UserIcon className="h-3 w-3" />
-                            <span>Assign Distributor</span>
-                          </button>
-                        )}
-                        {b.area && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-bold text-sky-300">
-                            <MapPin className="h-3 w-3" />
-                            {b.area}
-                          </span>
-                        )}
-                        <select
-                          aria-label="Sticker type"
-                          value={b.stickerType || ""}
-                          onChange={(e) =>
-                            void handleQuickStickerTypeChange(
-                              b.id,
-                              e.target.value
-                            )
-                          }
-                          className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-bold outline-none transition ${
-                            b.stickerType
-                              ? "border-violet-500/40 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25"
-                              : "border-dashed border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-zinc-200"
-                          }`}
-                        >
-                          <option value="" className="bg-zinc-950 text-zinc-300">
-                            + Sticker Type
-                          </option>
-                          {STICKER_TYPE_OPTIONS.map((opt) => (
                             <option
-                              key={opt}
-                              value={opt}
-                              className="bg-zinc-950 text-white"
+                              value=""
+                              className="bg-zinc-950 text-zinc-300"
                             >
-                              {opt}
+                              + Sticker Type
                             </option>
-                          ))}
-                        </select>
-                        <span className="text-[11px] text-zinc-500">
-                          {formatShortDate(b.createdAt)}
-                        </span>
+                            {STICKER_TYPE_OPTIONS.map((opt) => (
+                              <option
+                                key={opt}
+                                value={opt}
+                                className="bg-zinc-950 text-white"
+                              >
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                          <span className="text-[11px] font-medium text-zinc-500">
+                            {formatShortDate(b.createdAt)}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          {b.distributedBy ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950/80 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-200">
+                              <UserIcon className="h-3 w-3 text-[#D4AF37]" />
+                              {b.distributedBy}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => startEditBatch(b)}
+                              className="inline-flex items-center gap-1 rounded-full border border-dashed border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-300 hover:bg-amber-500/20"
+                            >
+                              <UserIcon className="h-3 w-3" />
+                              <span>Assign Distributor</span>
+                            </button>
+                          )}
+                          {b.area && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-950/80 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-300">
+                              <MapPin className="h-3 w-3 text-sky-400" />
+                              {b.area}
+                            </span>
+                          )}
+                          {b.notes && (
+                            <span className="text-[11px] text-zinc-400">
+                              &bull; {b.notes}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      {b.notes && (
-                        <p className="text-[11px] text-zinc-400">{b.notes}</p>
-                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openBatchScanner(b)}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-3.5 py-1.5 text-[11px] font-extrabold text-zinc-950 shadow-sm shadow-[#D4AF37]/20 transition hover:bg-[#e8c755]"
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          <span>Scan QRs</span>
+                        </button>
 
-                      <div className="flex flex-wrap items-center gap-3 text-[11px]">
-                        <span className="font-bold text-zinc-200">
-                          {b.totalTags} QRs
-                        </span>
-                        <span className="text-emerald-400">
-                          {b.claimedCount} activated ({activationPct}%)
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-[#F2D779]">
-                          <ShieldCheck className="h-3 w-3" />
-                          {b.paidUsersCount} paid{" "}
-                          {b.paidUsersCount === 1 ? "buyer" : "buyers"}
-                        </span>
-                        <span className="inline-flex items-center gap-0.5 font-mono font-bold text-emerald-300">
-                          <IndianRupee className="h-3 w-3" />
-                          {Math.round(
-                            (b.totalRevenuePaise || 0) / 100
-                          ).toLocaleString("en-IN")}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => startEditBatch(b)}
+                          className="inline-flex items-center gap-1 rounded-full border border-zinc-700/80 bg-zinc-950/80 px-3 py-1.5 text-[11px] font-semibold text-zinc-300 transition hover:border-[#D4AF37]/60 hover:text-white"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          <span>Edit</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleExpand(b.id)}
+                          className="inline-flex items-center gap-1 rounded-full border border-zinc-700/80 bg-zinc-950/80 px-3 py-1.5 text-[11px] font-semibold text-zinc-300 transition hover:border-zinc-500 hover:text-white"
+                        >
+                          <span>{isExpanded ? "Hide QRs" : "View QRs"}</span>
+                          <ChevronRight
+                            className={`h-3 w-3 transition-transform ${
+                              isExpanded ? "rotate-90" : ""
+                            }`}
+                          />
+                        </button>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openBatchScanner(b)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-3.5 py-1.5 text-[11px] font-extrabold text-zinc-950 transition hover:bg-[#e8c755]"
-                      >
-                        <QrCode className="h-3.5 w-3.5" />
-                        <span>Scan QRs</span>
-                      </button>
+                    {/* Bottom Metrics Grid */}
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3 py-2">
+                        <div className="text-[10px] font-semibold text-zinc-500 uppercase">
+                          Total QRs
+                        </div>
+                        <div className="mt-0.5 text-sm font-extrabold text-white">
+                          {b.totalTags}
+                        </div>
+                      </div>
 
-                      <button
-                        type="button"
-                        onClick={() => startEditBatch(b)}
-                        className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1.5 text-[11px] font-semibold text-zinc-300 hover:border-[#D4AF37]/60 hover:text-white"
-                      >
-                        <Pencil className="h-3 w-3" />
-                        <span>Edit</span>
-                      </button>
+                      <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3 py-2">
+                        <div className="flex items-center justify-between text-[10px] font-semibold text-zinc-500 uppercase">
+                          <span>Activated</span>
+                          <span className="font-bold text-emerald-400">
+                            {activationPct}%
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-2">
+                          <span className="text-sm font-extrabold text-emerald-400">
+                            {b.claimedCount}
+                          </span>
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800">
+                            <div
+                              className="h-full rounded-full bg-emerald-400 transition-all"
+                              style={{ width: `${activationPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
 
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleExpand(b.id)}
-                        className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1.5 text-[11px] font-semibold text-zinc-300 hover:text-white"
-                      >
-                        <span>{isExpanded ? "Hide QRs" : "View QRs"}</span>
-                        <ChevronRight
-                          className={`h-3 w-3 transition-transform ${
-                            isExpanded ? "rotate-90" : ""
-                          }`}
-                        />
-                      </button>
+                      <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3 py-2">
+                        <div className="text-[10px] font-semibold text-zinc-500 uppercase">
+                          Paid Buyers
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1 text-sm font-extrabold text-[#F2D779]">
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          <span>{b.paidUsersCount}</span>
+                        </div>
+                      </div>
 
-                      <button
-                        type="button"
-                        title={`Delete distribution batch ${b.batchNumber}`}
-                        onClick={() => void handleDeleteBatch(b)}
-                        className="inline-flex items-center rounded-full border border-red-500/30 bg-red-500/10 p-1.5 text-red-400 hover:border-red-500/60 hover:bg-red-500/20"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3 py-2">
+                        <div className="text-[10px] font-semibold text-zinc-500 uppercase">
+                          Revenue
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-0.5 font-mono text-sm font-extrabold text-emerald-300">
+                          <IndianRupee className="h-3.5 w-3.5" />
+                          <span>
+                            {Math.round(
+                              (b.totalRevenuePaise || 0) / 100
+                            ).toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1305,10 +1484,13 @@ export function DistributionPanel({
                                     type="button"
                                     title="Remove from this distribution batch"
                                     onClick={() =>
-                                      void handleRemoveTagFromBatch(
-                                        b.id,
-                                        t.tagCode
-                                      )
+                                      setRemoveTagConfirm({
+                                        batchId: b.id,
+                                        batchNumber: b.batchNumber,
+                                        tagCode: t.tagCode,
+                                        vehicleLabel:
+                                          t.vehicleNumber || t.vehicleLabel,
+                                      })
                                     }
                                     className="rounded-lg border border-zinc-800 p-1 text-zinc-400 hover:border-red-500/50 hover:text-red-400"
                                   >
@@ -1650,6 +1832,70 @@ export function DistributionPanel({
                 Lookup
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Dialog for Removing a QR from a Distribution Batch */}
+      {removeTagConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-3xl border border-red-500/35 bg-zinc-950 p-6 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-red-500/15 text-red-400">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-extrabold text-white">
+                  Remove QR from Batch?
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+                  Remove{" "}
+                  <span className="font-mono font-bold text-[#F2D779]">
+                    {removeTagConfirm.tagCode}
+                  </span>
+                  {removeTagConfirm.vehicleLabel
+                    ? ` (${removeTagConfirm.vehicleLabel})`
+                    : ""}{" "}
+                  from{" "}
+                  <span className="font-mono font-bold text-white">
+                    {removeTagConfirm.batchNumber}
+                  </span>
+                  ?
+                </p>
+                <p className="mt-2 text-[11px] text-zinc-500">
+                  The QR sticker itself stays active in the database — it will
+                  only be unassigned from this distribution batch.
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={removingTag}
+                onClick={() => setRemoveTagConfirm(null)}
+                className="rounded-full border border-zinc-700 px-4 py-2 text-xs font-bold text-zinc-300 hover:bg-zinc-900 hover:text-white disabled:opacity-40"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={removingTag}
+                onClick={() =>
+                  void handleRemoveTagFromBatch(
+                    removeTagConfirm.batchId,
+                    removeTagConfirm.tagCode
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-4 py-2 text-xs font-extrabold text-white transition hover:bg-red-500 disabled:opacity-40"
+              >
+                {removingTag ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                <span>Yes, Remove QR</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
