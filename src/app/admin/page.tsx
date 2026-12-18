@@ -47,9 +47,11 @@ import {
 import { db, googleProvider } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { DistributionPanel } from "@/components/admin/DistributionPanel";
 import { AccessControlPanel } from "@/components/admin/AccessControlPanel";
 import { RestoreQrScannerModal } from "@/components/admin/RestoreQrScannerModal";
+import { GlobalQrLookupModal } from "@/components/admin/GlobalQrLookupModal";
 import { LanguagePill } from "@/components/awareness/LanguagePill";
 import {
   CategoryIcon,
@@ -175,6 +177,10 @@ export default function AwarenessAdminPage() {
   const [adminSection, setAdminSection] = useState<
     "awareness" | "tags" | "distribution" | "access"
   >("awareness");
+  const [tagsSubTab, setTagsSubTab] = useState<
+    "batches" | "logos" | "orders" | "privacy" | "danger"
+  >("batches");
+  const [topGlobalScanOpen, setTopGlobalScanOpen] = useState(false);
   const [batchCount, setBatchCount] = useState(50);
   const [newBatchName, setNewBatchName] = useState("");
   const [editingBatchNameCode, setEditingBatchNameCode] = useState<string | null>(null);
@@ -1857,53 +1863,35 @@ ${artworkEls.join("\n")}
     );
   }
 
-  const navCards: {
-    id: "awareness" | "tags" | "distribution" | "access";
-    title: string;
-    subtitle: string;
-    badge?: string;
-    icon: typeof BookOpen;
-    onSelect: () => void;
-  }[] = [
-    {
-      id: "awareness",
-      title: "Emergency Guides",
-      subtitle: "Edit EN/HI guides & publish",
-      badge: `${bundle.guides.length} guides`,
-      icon: BookOpen,
-      onSelect: () => setAdminSection("awareness"),
-    },
-    {
-      id: "tags",
-      title: "Vehicle QR Stickers",
-      subtitle: "Print sheets, SVGs & orders",
-      badge: batches.length > 0 ? `${batches.length} batches` : undefined,
-      icon: Car,
-      onSelect: () => {
-        setAdminSection("tags");
-        if (batchTags.length === 0) loadBatchTags();
-        if (adminOrders.length === 0) loadAdminOrders();
-      },
-    },
-    {
-      id: "distribution",
-      title: "Distribution Tracker",
-      subtitle: "Scan packs & track buyers",
-      icon: QrCode,
-      onSelect: () => setAdminSection("distribution"),
-    },
-    {
-      id: "access",
-      title: "Access Control",
-      subtitle: "Manage Gmail permissions",
-      badge: "Super Admin",
-      icon: ShieldCheck,
-      onSelect: () => setAdminSection("access"),
-    },
-  ];
-  const visibleNavCards = navCards.filter((c) =>
-    allowedSections.includes(c.id)
-  );
+  const handleSelectAdminSection = (
+    section: "awareness" | "tags" | "distribution" | "access"
+  ) => {
+    setEditingId(null);
+    setConfirmDeleteId(null);
+    setAdminSection(section);
+    if (section === "tags") {
+      if (batchTags.length === 0) loadBatchTags();
+      if (adminOrders.length === 0) loadAdminOrders();
+    }
+  };
+
+  const pendingOrdersCount = adminOrders.filter(
+    (o) =>
+      o.category === "sticker" &&
+      o.fulfillmentStatus !== "delivered" &&
+      o.fulfillmentStatus !== "shipped"
+  ).length;
+
+  const tagsSubTabLabels: Record<
+    "batches" | "logos" | "orders" | "privacy" | "danger",
+    string
+  > = {
+    batches: "Print Batches",
+    logos: "Logo Stickers",
+    orders: "Orders",
+    privacy: "Privacy Users",
+    danger: "Restore / Danger",
+  };
 
   const awarenessToolbar = (
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[rgba(212,175,55,0.22)] bg-zinc-900/80 p-4 sm:p-5">
@@ -1987,40 +1975,29 @@ ${artworkEls.join("\n")}
   );
 
   return (
-    <AwarenessShell>
-      <div className="mx-auto max-w-5xl px-5 py-7 sm:px-8">
-        {/* Universal Admin Console Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-zinc-800/90 bg-gradient-to-br from-zinc-900/95 via-zinc-900/80 to-zinc-950 px-5 py-4 shadow-xl">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/12 text-[#F2D779]">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-extrabold tracking-tight text-white">
-                  Admin Console
-                </h1>
-                <span className="rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/12 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#F2D779]">
-                  {accessLabel || (isSuperAdmin ? "Super Admin" : "Team Admin")}
-                </span>
-              </div>
-              <p className="text-xs text-zinc-400">{user.email}</p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => logout()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950/90 px-3.5 py-2 text-xs font-bold text-zinc-300 transition hover:border-zinc-600 hover:text-white"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>Sign Out</span>
-          </button>
-        </div>
-
+    <AdminShell
+      userEmail={user.email || ""}
+      roleLabel={accessLabel || (isSuperAdmin ? "Super Admin" : "Team Admin")}
+      allowedSections={allowedSections}
+      activeSection={adminSection}
+      subSectionLabel={
+        adminSection === "tags"
+          ? tagsSubTabLabels[tagsSubTab]
+          : activeGuide
+            ? activeGuide.title
+            : undefined
+      }
+      guideCount={bundle.guides.length}
+      batchCount={batches.length}
+      pendingOrdersCount={pendingOrdersCount}
+      onSelectSection={handleSelectAdminSection}
+      onOpenGlobalScan={() => setTopGlobalScanOpen(true)}
+      onSignOut={() => void logout()}
+    >
+      <div>
         {statusMsg && (
           <div
-            className={`mt-4 flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs font-semibold ${
+            className={`mb-5 flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs font-semibold ${
               statusMsg.type === "ok"
                 ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
                 : "border-red-500/40 bg-red-500/10 text-red-300"
@@ -2044,91 +2021,15 @@ ${artworkEls.join("\n")}
           </div>
         )}
 
-        {/* Modern Premium Workspace Section Navigation */}
-        {!activeGuide && visibleNavCards.length > 0 && (
-          <div
-            className={`mt-5 grid gap-3 ${
-              visibleNavCards.length === 1
-                ? "grid-cols-1 sm:max-w-sm"
-                : visibleNavCards.length === 2
-                  ? "grid-cols-1 sm:grid-cols-2"
-                  : visibleNavCards.length === 3
-                    ? "grid-cols-1 sm:grid-cols-3"
-                    : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
-            }`}
-          >
-            {visibleNavCards.map((card) => {
-              const Icon = card.icon;
-              const isActive = adminSection === card.id;
-              return (
-                <button
-                  key={card.id}
-                  type="button"
-                  onClick={card.onSelect}
-                  className={`group relative flex items-center gap-3.5 rounded-2xl border p-4 text-left transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60 ${
-                    isActive
-                      ? "border-[#D4AF37]/75 bg-gradient-to-br from-[#D4AF37]/18 via-zinc-900/95 to-zinc-950 shadow-lg shadow-[#D4AF37]/10"
-                      : "border-zinc-800/90 bg-zinc-900/60 hover:-translate-y-0.5 hover:border-zinc-700 hover:bg-zinc-900"
-                  }`}
-                >
-                  <div
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition ${
-                      isActive
-                        ? "bg-[#D4AF37] text-zinc-950 shadow-md shadow-[#D4AF37]/25"
-                        : "border border-zinc-800 bg-zinc-950 text-zinc-400 group-hover:border-[#D4AF37]/40 group-hover:text-[#F2D779]"
-                    }`}
-                  >
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span
-                        className={`truncate text-sm font-extrabold ${
-                          isActive
-                            ? "text-white"
-                            : "text-zinc-200 group-hover:text-white"
-                        }`}
-                      >
-                        {card.title}
-                      </span>
-                      <ChevronRight
-                        className={`h-4 w-4 shrink-0 transition-transform ${
-                          isActive
-                            ? "translate-x-0.5 text-[#F2D779]"
-                            : "text-zinc-600 group-hover:translate-x-0.5 group-hover:text-zinc-300"
-                        }`}
-                      />
-                    </div>
-                    <p className="mt-0.5 truncate text-[11px] text-zinc-400">
-                      {card.subtitle}
-                    </p>
-                    {card.badge && (
-                      <span
-                        className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          isActive
-                            ? "bg-[#D4AF37]/20 text-[#F2D779]"
-                            : "bg-zinc-800/90 text-zinc-400"
-                        }`}
-                      >
-                        {card.badge}
-                      </span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         {/* Awareness Content Editor Toolbar (ONLY inside Emergency Guides / Guide Editor) */}
         {(adminSection === "awareness" || Boolean(activeGuide)) &&
           allowedSections.includes("awareness") && (
-            <div className="mt-6">{awarenessToolbar}</div>
+            <div className="mb-6">{awarenessToolbar}</div>
           )}
 
         {/* ACCESS CONTROL PANEL (Super Admin Only) */}
         {!activeGuide && adminSection === "access" && isSuperAdmin && (
-          <div className="mt-6">
+          <div>
             <AccessControlPanel user={user} onStatusMsg={setStatusMsg} />
           </div>
         )}
@@ -2137,7 +2038,7 @@ ${artworkEls.join("\n")}
         {!activeGuide &&
           adminSection === "distribution" &&
           allowedSections.includes("distribution") && (
-            <div className="mt-6">
+            <div>
               <DistributionPanel user={user} onStatusMsg={setStatusMsg} />
             </div>
           )}
@@ -2146,8 +2047,80 @@ ${artworkEls.join("\n")}
         {!activeGuide &&
           adminSection === "tags" &&
           allowedSections.includes("tags") && (
-          <div className="mt-6 space-y-5">
-            {/* Brand Logo Stickers (No QR - 13x19 Max-Pack & CorelDRAW SVG) */}
+          <div className="space-y-5">
+            {/* Single-Row Horizontally Swipeable Sub-Tabs */}
+            <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1">
+              {(
+                [
+                  {
+                    id: "batches",
+                    label: "Print Batches",
+                    badge: batches.length > 0 ? batches.length : undefined,
+                  },
+                  { id: "logos", label: "Logo Stickers", badge: undefined },
+                  {
+                    id: "orders",
+                    label: "Orders",
+                    badge:
+                      pendingOrdersCount > 0
+                        ? `${pendingOrdersCount} pending`
+                        : adminOrders.length > 0
+                          ? adminOrders.length
+                          : undefined,
+                  },
+                  {
+                    id: "privacy",
+                    label: "Privacy Users",
+                    badge:
+                      privacyAccounts.length > 0
+                        ? privacyAccounts.length
+                        : undefined,
+                  },
+                  { id: "danger", label: "Restore / Danger", badge: undefined },
+                ] as const
+              ).map((t) => {
+                const active = tagsSubTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setTagsSubTab(t.id);
+                      if (t.id === "orders" && adminOrders.length === 0) {
+                        void loadAdminOrders();
+                      }
+                      if (t.id === "privacy" && privacyAccounts.length === 0) {
+                        void loadPrivacyAccounts();
+                      }
+                      if (t.id === "danger") {
+                        setDangerZoneOpen(true);
+                      }
+                    }}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition focus:outline-none ${
+                      active
+                        ? "border-[#D4AF37]/70 bg-[#D4AF37] text-zinc-950 shadow-sm shadow-[#D4AF37]/20"
+                        : "border-zinc-800 bg-zinc-900/80 text-zinc-400 hover:border-zinc-700 hover:text-white"
+                    }`}
+                  >
+                    <span>{t.label}</span>
+                    {t.badge !== undefined && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                          active
+                            ? "bg-zinc-950/20 text-zinc-950"
+                            : "bg-zinc-800 text-zinc-300"
+                        }`}
+                      >
+                        {t.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* SUB-TAB: LOGO STICKERS */}
+            {tagsSubTab === "logos" && (
             <div className="rounded-2xl border border-[#D4AF37]/30 bg-zinc-900/75 p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -2639,7 +2612,10 @@ ${art}
                 </div>
               </div>
             </div>
-            {/* Online Sticker & Plan Orders */}
+            )}
+
+            {/* SUB-TAB: ONLINE ORDERS */}
+            {tagsSubTab === "orders" && (
             <div className="rounded-2xl border border-zinc-800 bg-zinc-900/75 p-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -2742,7 +2718,11 @@ ${art}
                 </div>
               )}
             </div>
+            )}
 
+            {/* SUB-TAB: PRINT BATCHES (Generate + Print Settings) */}
+            {tagsSubTab === "batches" && (
+            <>
             {/* 1. Generate New QR Batch */}
             <div className="rounded-2xl border border-zinc-800 bg-zinc-900/75 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3133,8 +3113,11 @@ ${art}
                 Bike) with an 8 mm cutting gap.
               </p>
             </div>
+            </>
+            )}
 
-            {/* Privacy Shield Accounts (Read-Only) */}
+            {/* SUB-TAB: PRIVACY USERS */}
+            {tagsSubTab === "privacy" && (
             <div className="rounded-2xl border border-zinc-800 bg-zinc-900/75 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -3191,9 +3174,10 @@ ${art}
                 </div>
               )}
             </div>
+            )}
 
-            {/* Print Batches Tracker (100% batch-wise with filter tabs) */}
-            {batches.length > 0 ? (
+            {/* SUB-TAB: PRINT BATCHES (Batch List) */}
+            {tagsSubTab === "batches" && (batches.length > 0 ? (
               <div className="space-y-4">
                 {/* Filter Tabs */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -3869,26 +3853,12 @@ ${art}
                 click <strong className="text-[#D4AF37]">Generate Unclaimed Batch</strong>{" "}
                 to start.
               </div>
-            )}
+            ))}
 
-            {/* Hidden Maintenance / Danger Zone (Collapsed by default) */}
-            <div className="pt-4 border-t border-zinc-900">
-              <button
-                type="button"
-                onClick={() => {
-                  setDangerZoneOpen((prev) => !prev);
-                  setCleanupPreview(null);
-                  setCleanupConfirmPhrase("");
-                }}
-                className="text-[11px] font-semibold text-zinc-500 hover:text-zinc-300"
-              >
-                {dangerZoneOpen
-                  ? "Hide Inventory Maintenance"
-                  : "Inventory Maintenance (Advanced)"}
-              </button>
-
-              {dangerZoneOpen && (
-                <div className="mt-3 rounded-2xl border border-red-500/25 bg-zinc-950/90 p-4 space-y-3">
+            {/* SUB-TAB: RESTORE / DANGER */}
+            {tagsSubTab === "danger" && (
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-red-500/25 bg-zinc-950/90 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-xs font-extrabold text-red-300">
@@ -3991,8 +3961,8 @@ ${art}
                     </button>
                   </div>
                 </div>
-              )}
             </div>
+            )}
 
             {/* Confirm Batch Generation Modal */}
             {confirmGenerateOpen && (
@@ -5636,6 +5606,12 @@ ${art}
           await handleRestorePrintedCodes(codes);
         }}
       />
-    </AwarenessShell>
+
+      <GlobalQrLookupModal
+        open={topGlobalScanOpen}
+        user={user}
+        onClose={() => setTopGlobalScanOpen(false)}
+      />
+    </AdminShell>
   );
 }
