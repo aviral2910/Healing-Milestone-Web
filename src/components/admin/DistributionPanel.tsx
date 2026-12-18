@@ -27,11 +27,18 @@ import {
 
 const API_BASE = "https://healing-milestones-api.onrender.com/api/tags-qr";
 
+const STICKER_TYPE_OPTIONS = [
+  "Rectangle Badge",
+  "Shield Badge",
+  "Mixed",
+] as const;
+
 interface DistributionBatchSummary {
   id: string;
   batchNumber: string;
   distributedBy: string;
   area?: string | null;
+  stickerType?: string | null;
   notes?: string | null;
   createdAt?: string | null;
   totalTags: number;
@@ -66,6 +73,7 @@ interface RichTagDetail {
     batchNumber: string;
     distributedBy: string;
     area?: string | null;
+    stickerType?: string | null;
     notes?: string | null;
     distributedAt?: string | null;
   } | null;
@@ -173,6 +181,11 @@ function TagDetailSummaryCard({ tag }: { tag: RichTagDetail }) {
                   {tag.distributionBatch.area}
                 </span>
               )}
+              {tag.distributionBatch.stickerType && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/20 px-2 py-0.5 text-[10px] font-bold text-violet-200">
+                  {tag.distributionBatch.stickerType}
+                </span>
+              )}
             </div>
             <div className="text-[11px] text-zinc-300">
               Assigned: {formatShortDate(tag.distributionBatch.distributedAt)}
@@ -246,6 +259,7 @@ export function DistributionPanel({
   const [batchNumberInput, setBatchNumberInput] = useState("");
   const [distributedByInput, setDistributedByInput] = useState("");
   const [areaInput, setAreaInput] = useState("");
+  const [stickerTypeInput, setStickerTypeInput] = useState<string>("");
   const [notesInput, setNotesInput] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -254,6 +268,7 @@ export function DistributionPanel({
   const [editBatchNumber, setEditBatchNumber] = useState("");
   const [editDistributedBy, setEditDistributedBy] = useState("");
   const [editArea, setEditArea] = useState("");
+  const [editStickerType, setEditStickerType] = useState("");
   const [editNotes, setEditNotes] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -364,6 +379,7 @@ export function DistributionPanel({
           batchNumber: batchNumberInput.trim() || null,
           distributedBy: distributedByInput.trim() || null,
           area: areaInput.trim() || null,
+          stickerType: stickerTypeInput.trim() || null,
           notes: notesInput.trim() || null,
         }),
       });
@@ -374,6 +390,7 @@ export function DistributionPanel({
       setBatchNumberInput("");
       setDistributedByInput("");
       setAreaInput("");
+      setStickerTypeInput("");
       setNotesInput("");
       await loadBatches();
       onStatusMsg({
@@ -398,7 +415,39 @@ export function DistributionPanel({
     setEditBatchNumber(b.batchNumber);
     setEditDistributedBy(b.distributedBy || "");
     setEditArea(b.area || "");
+    setEditStickerType(b.stickerType || "");
     setEditNotes(b.notes || "");
+  };
+
+  const handleQuickStickerTypeChange = async (
+    batchId: string,
+    stickerType: string
+  ) => {
+    if (!user) return;
+    setBatches((prev) =>
+      prev.map((b) =>
+        b.id === batchId ? { ...b, stickerType: stickerType || null } : b
+      )
+    );
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(
+        `${API_BASE}/admin/distribution-batches/${encodeURIComponent(batchId)}`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ stickerType }),
+        }
+      );
+      if (!res.ok) {
+        await loadBatches();
+      }
+    } catch {
+      await loadBatches();
+    }
   };
 
   const handleSaveEditBatch = async (e: React.FormEvent) => {
@@ -419,6 +468,7 @@ export function DistributionPanel({
             batchNumber: editBatchNumber.trim(),
             distributedBy: editDistributedBy.trim(),
             area: editArea.trim(),
+            stickerType: editStickerType.trim(),
             notes: editNotes.trim(),
           }),
         }
@@ -686,6 +736,7 @@ export function DistributionPanel({
         b.batchNumber.toLowerCase().includes(q) ||
         (b.distributedBy || "").toLowerCase().includes(q) ||
         (b.area || "").toLowerCase().includes(q) ||
+        (b.stickerType || "").toLowerCase().includes(q) ||
         (b.notes || "").toLowerCase().includes(q)
     );
   }, [batches, searchQuery]);
@@ -852,7 +903,29 @@ export function DistributionPanel({
             />
           </div>
         </div>
-        <div className="mt-3 flex justify-end">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold text-zinc-400">
+              Sticker Type:
+            </span>
+            {STICKER_TYPE_OPTIONS.map((opt) => {
+              const selected = stickerTypeInput === opt;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => setStickerTypeInput(selected ? "" : opt)}
+                  className={`rounded-full border px-3 py-1 text-[11px] font-bold transition ${
+                    selected
+                      ? "border-[#D4AF37] bg-[#D4AF37]/20 text-[#F2D779]"
+                      : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-white"
+                  }`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
           <button
             type="submit"
             disabled={creating}
@@ -968,26 +1041,52 @@ export function DistributionPanel({
                         />
                       </div>
                     </div>
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setEditingBatchId(null)}
-                        className="rounded-full border border-zinc-700 px-3.5 py-1.5 text-[11px] font-bold text-zinc-300 hover:text-white"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={savingEdit}
-                        className="inline-flex items-center gap-1 rounded-full bg-[#D4AF37] px-4 py-1.5 text-[11px] font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
-                      >
-                        {savingEdit ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Save className="h-3 w-3" />
-                        )}
-                        <span>Save Details</span>
-                      </button>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-bold text-zinc-400">
+                          Sticker Type:
+                        </span>
+                        {STICKER_TYPE_OPTIONS.map((opt) => {
+                          const selected = editStickerType === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() =>
+                                setEditStickerType(selected ? "" : opt)
+                              }
+                              className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+                                selected
+                                  ? "border-[#D4AF37] bg-[#D4AF37]/20 text-[#F2D779]"
+                                  : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-white"
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingBatchId(null)}
+                          className="rounded-full border border-zinc-700 px-3.5 py-1.5 text-[11px] font-bold text-zinc-300 hover:text-white"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={savingEdit}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#D4AF37] px-4 py-1.5 text-[11px] font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+                        >
+                          {savingEdit ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Save className="h-3 w-3" />
+                          )}
+                          <span>Save Details</span>
+                        </button>
+                      </div>
                     </div>
                   </form>
                 ) : (
@@ -1018,6 +1117,34 @@ export function DistributionPanel({
                             {b.area}
                           </span>
                         )}
+                        <select
+                          aria-label="Sticker type"
+                          value={b.stickerType || ""}
+                          onChange={(e) =>
+                            void handleQuickStickerTypeChange(
+                              b.id,
+                              e.target.value
+                            )
+                          }
+                          className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-bold outline-none transition ${
+                            b.stickerType
+                              ? "border-violet-500/40 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25"
+                              : "border-dashed border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-zinc-200"
+                          }`}
+                        >
+                          <option value="" className="bg-zinc-950 text-zinc-300">
+                            + Sticker Type
+                          </option>
+                          {STICKER_TYPE_OPTIONS.map((opt) => (
+                            <option
+                              key={opt}
+                              value={opt}
+                              className="bg-zinc-950 text-white"
+                            >
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
                         <span className="text-[11px] text-zinc-500">
                           {formatShortDate(b.createdAt)}
                         </span>
