@@ -60,8 +60,18 @@ export function AdminShell({
   const [fabDocked, setFabDocked] = useState(false);
   const [fabDragX, setFabDragX] = useState(0);
   const [edgeDragX, setEdgeDragX] = useState(0);
-  const fabDragRef = useRef<{ startX: number; moved: boolean } | null>(null);
-  const edgeDragRef = useRef<{ startX: number; moved: boolean } | null>(null);
+  const fabDragRef = useRef<{
+    startX: number;
+    startY: number;
+    moved: boolean;
+    horizontal: boolean;
+  } | null>(null);
+  const edgeDragRef = useRef<{
+    startX: number;
+    startY: number;
+    moved: boolean;
+    horizontal: boolean;
+  } | null>(null);
 
   const allItems: NavItemConfig[] = [
     {
@@ -442,11 +452,7 @@ export function AdminShell({
           />
 
           {/* Floating Speed-Dial Stack + FAB */}
-          <div
-            className={`fixed right-4 bottom-5 z-40 flex flex-col items-end gap-2.5 lg:hidden ${
-              fabDocked ? "pointer-events-none" : ""
-            }`}
-          >
+          <div className="pointer-events-none fixed right-4 bottom-5 z-40 flex flex-col items-end gap-2.5 lg:hidden">
             {/* Expanding Section Pills */}
             <div
               className={`flex flex-col items-end gap-2 transition-all duration-200 ${
@@ -532,28 +538,47 @@ export function AdminShell({
                   : Math.max(0.35, 1 - fabDragX / 95),
               }}
               onPointerDown={(e) => {
-                fabDragRef.current = { startX: e.clientX, moved: false };
-                e.currentTarget.setPointerCapture(e.pointerId);
+                if (fabDocked) return;
+                fabDragRef.current = {
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  moved: false,
+                  horizontal: false,
+                };
               }}
               onPointerMove={(e) => {
-                if (!fabDragRef.current) return;
-                const dx = e.clientX - fabDragRef.current.startX;
-                if (Math.abs(dx) > 6) {
-                  fabDragRef.current.moved = true;
+                const drag = fabDragRef.current;
+                if (!drag) return;
+                const dx = e.clientX - drag.startX;
+                const dy = e.clientY - drag.startY;
+                if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+                  drag.moved = true;
                 }
-                if (dx > 0) {
-                  setFabDragX(Math.min(76, dx));
-                } else {
-                  setFabDragX(0);
+                if (
+                  !drag.horizontal &&
+                  dx > 8 &&
+                  Math.abs(dx) > Math.abs(dy) * 1.2
+                ) {
+                  drag.horizontal = true;
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // ignore if pointer already released
+                  }
+                }
+                if (drag.horizontal) {
+                  setFabDragX(Math.min(76, Math.max(0, dx)));
                 }
               }}
               onPointerUp={(e) => {
-                if (!fabDragRef.current) return;
-                const dx = e.clientX - fabDragRef.current.startX;
-                const wasMoved = fabDragRef.current.moved;
+                const drag = fabDragRef.current;
+                if (!drag) return;
+                const dx = e.clientX - drag.startX;
+                const wasMoved = drag.moved;
+                const wasHorizontal = drag.horizontal;
                 fabDragRef.current = null;
                 setFabDragX(0);
-                if (dx > 28) {
+                if (wasHorizontal && dx > 28) {
                   setSpeedDialOpen(false);
                   setFabDocked(true);
                 } else if (!wasMoved) {
@@ -572,7 +597,9 @@ export function AdminShell({
                   setSpeedDialOpen((prev) => !prev);
                 }
               }}
-              className={`touch-none select-none flex h-13 w-13 items-center justify-center rounded-full shadow-xl active:scale-90 ${
+              className={`touch-pan-y select-none flex h-13 w-13 items-center justify-center rounded-full shadow-xl active:scale-90 ${
+                fabDocked ? "pointer-events-none" : "pointer-events-auto"
+              } ${
                 fabDragX === 0 ? "transition-all duration-200 ease-out" : ""
               } ${
                 speedDialOpen
@@ -602,28 +629,46 @@ export function AdminShell({
             }}
             onPointerDown={(e) => {
               if (!fabDocked) return;
-              edgeDragRef.current = { startX: e.clientX, moved: false };
-              e.currentTarget.setPointerCapture(e.pointerId);
+              edgeDragRef.current = {
+                startX: e.clientX,
+                startY: e.clientY,
+                moved: false,
+                horizontal: false,
+              };
             }}
             onPointerMove={(e) => {
-              if (!edgeDragRef.current) return;
-              const dx = e.clientX - edgeDragRef.current.startX;
-              if (Math.abs(dx) > 6) {
-                edgeDragRef.current.moved = true;
+              const drag = edgeDragRef.current;
+              if (!drag) return;
+              const dx = e.clientX - drag.startX;
+              const dy = e.clientY - drag.startY;
+              if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+                drag.moved = true;
               }
-              if (dx < 0) {
-                setEdgeDragX(Math.max(-44, dx));
-              } else {
-                setEdgeDragX(0);
+              if (
+                !drag.horizontal &&
+                dx < -8 &&
+                Math.abs(dx) > Math.abs(dy) * 1.2
+              ) {
+                drag.horizontal = true;
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // ignore if pointer already released
+                }
+              }
+              if (drag.horizontal) {
+                setEdgeDragX(Math.max(-44, Math.min(0, dx)));
               }
             }}
             onPointerUp={(e) => {
-              if (!edgeDragRef.current) return;
-              const dx = e.clientX - edgeDragRef.current.startX;
-              const wasMoved = edgeDragRef.current.moved;
+              const drag = edgeDragRef.current;
+              if (!drag) return;
+              const dx = e.clientX - drag.startX;
+              const wasMoved = drag.moved;
+              const wasHorizontal = drag.horizontal;
               edgeDragRef.current = null;
               setEdgeDragX(0);
-              if (dx < -16 || !wasMoved) {
+              if ((wasHorizontal && dx < -16) || !wasMoved) {
                 setFabDocked(false);
               }
             }}
@@ -637,7 +682,7 @@ export function AdminShell({
                 setFabDocked(false);
               }
             }}
-            className={`fixed right-0 bottom-5 z-40 flex h-16 w-8 cursor-pointer touch-none select-none items-center justify-end lg:hidden ${
+            className={`fixed right-0 bottom-5 z-40 flex h-16 w-6 cursor-pointer touch-pan-y select-none items-center justify-end lg:hidden ${
               edgeDragX === 0 ? "transition-all duration-200 ease-out" : ""
             } ${
               fabDocked
