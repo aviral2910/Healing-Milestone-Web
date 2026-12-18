@@ -176,7 +176,7 @@ export default function AwarenessAdminPage() {
   const [batchPrintSize, setBatchPrintSize] = useState<"car" | "bike">("car");
   const [adminSection, setAdminSection] = useState<
     "awareness" | "tags" | "distribution" | "access"
-  >("awareness");
+  >("distribution");
   const [tagsSubTab, setTagsSubTab] = useState<
     "batches" | "logos" | "orders" | "privacy" | "danger"
   >("batches");
