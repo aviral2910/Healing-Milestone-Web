@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  LayoutGrid,
   LogOut,
   Menu,
   QrCode,
@@ -55,6 +56,7 @@ export function AdminShell({
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [speedDialOpen, setSpeedDialOpen] = useState(false);
 
   const allItems: NavItemConfig[] = [
     {
@@ -371,7 +373,10 @@ export function AdminShell({
             <button
               type="button"
               aria-label="Open menu"
-              onClick={() => setMobileOpen(true)}
+              onClick={() => {
+                setSpeedDialOpen(false);
+                setMobileOpen(true);
+              }}
               className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700 hover:text-white lg:hidden"
             >
               <Menu className="h-4 w-4" />
@@ -412,11 +417,117 @@ export function AdminShell({
 
         {/* Scrollable Workspace Content */}
         <div className="flex-1 overflow-y-auto">
-          <main className="mx-auto w-full max-w-6xl px-4 py-5 pb-20 sm:px-6 lg:px-8 lg:py-6">
+          <main className="mx-auto w-full max-w-6xl px-4 py-5 pb-24 sm:px-6 lg:px-8 lg:py-6 lg:pb-12">
             {children}
           </main>
         </div>
       </div>
+
+      {/* Mobile Floating Speed-Dial Section Switcher (Option G) */}
+      {visibleItems.length > 1 && (
+        <>
+          {/* Dismiss Backdrop */}
+          <div
+            onClick={() => setSpeedDialOpen(false)}
+            className={`fixed inset-0 z-[35] bg-black/55 backdrop-blur-[2px] transition-opacity duration-200 lg:hidden ${
+              speedDialOpen
+                ? "pointer-events-auto opacity-100"
+                : "pointer-events-none opacity-0"
+            }`}
+          />
+
+          {/* Floating Speed-Dial Stack + FAB */}
+          <div className="fixed right-4 bottom-5 z-40 flex flex-col items-end gap-2.5 lg:hidden">
+            {/* Expanding Section Pills */}
+            <div
+              className={`flex flex-col items-end gap-2 transition-all duration-200 ${
+                speedDialOpen
+                  ? "pointer-events-auto translate-y-0 opacity-100"
+                  : "pointer-events-none translate-y-3 opacity-0"
+              }`}
+            >
+              {visibleItems.map((item, idx) => {
+                const Icon = item.icon;
+                const isActive = activeSection === item.id;
+                const reverseDelay = (visibleItems.length - 1 - idx) * 35;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    style={{
+                      transitionDelay: speedDialOpen
+                        ? `${reverseDelay}ms`
+                        : "0ms",
+                    }}
+                    onClick={() => {
+                      onSelectSection(item.id);
+                      setSpeedDialOpen(false);
+                    }}
+                    className={`flex items-center gap-2.5 rounded-full border py-1.5 pr-2 pl-3.5 text-xs font-extrabold shadow-xl transition-all duration-200 active:scale-95 ${
+                      speedDialOpen
+                        ? "translate-y-0 scale-100"
+                        : "translate-y-2 scale-95"
+                    } ${
+                      isActive
+                        ? "border-[#D4AF37]/70 bg-[#1C180E] text-white shadow-[#D4AF37]/20"
+                        : "border-zinc-700/90 bg-[#141418]/95 text-zinc-200 hover:border-zinc-600"
+                    }`}
+                  >
+                    <span className="whitespace-nowrap">{item.label}</span>
+                    {item.badge !== undefined && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                          typeof item.badge === "string" &&
+                          item.badge.includes("new")
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : isActive
+                              ? "bg-[#D4AF37]/25 text-[#F2D779]"
+                              : "bg-zinc-800 text-zinc-400"
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                    <span
+                      className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                        isActive
+                          ? "bg-[#D4AF37] text-zinc-950"
+                          : "bg-zinc-800/90 text-zinc-300"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Main Floating Trigger Button */}
+            <button
+              type="button"
+              aria-label={
+                speedDialOpen ? "Close section menu" : "Switch admin section"
+              }
+              aria-expanded={speedDialOpen}
+              onClick={() => {
+                setMobileOpen(false);
+                setSpeedDialOpen((prev) => !prev);
+              }}
+              className={`flex h-13 w-13 items-center justify-center rounded-full shadow-xl transition-all duration-200 active:scale-90 ${
+                speedDialOpen
+                  ? "border border-[#D4AF37]/60 bg-zinc-900 text-[#F2D779] shadow-black/60"
+                  : "bg-[#D4AF37] text-zinc-950 shadow-[#D4AF37]/30 ring-1 ring-[#F2D779]/50 hover:bg-[#e5c24c]"
+              }`}
+            >
+              {speedDialOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <LayoutGrid className="h-5 w-5" />
+              )}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
