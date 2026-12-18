@@ -174,10 +174,10 @@ export function AdminShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#09090B] text-zinc-100">
-      {/* Desktop Left Sidebar (Collapsible 248px <-> 72px) */}
+    <div className="flex h-screen overflow-hidden bg-[#09090B] text-zinc-100">
+      {/* Desktop Left Sidebar (Pinned & Collapsible 248px <-> 72px) */}
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-zinc-800/90 bg-[#111114] transition-all duration-200 lg:flex ${
+        className={`hidden h-full shrink-0 flex-col border-r border-zinc-800/90 bg-[#111114] transition-all duration-200 lg:flex ${
           collapsed ? "w-[72px]" : "w-[248px]"
         }`}
       >
@@ -363,10 +363,10 @@ export function AdminShell({
         </aside>
       </div>
 
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky Top Bar (Mobile + Desktop Breadcrumb) */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-zinc-800/90 bg-[#09090B]/90 px-4 backdrop-blur-md lg:h-15 lg:px-7">
+      {/* Main Content Area (Independent Scroll) */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Pinned Top Bar (Mobile + Desktop Breadcrumb) */}
+        <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-zinc-800/90 bg-[#09090B]/95 px-4 backdrop-blur-md lg:h-15 lg:px-7">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
@@ -411,9 +411,11 @@ export function AdminShell({
         </header>
 
         {/* Scrollable Workspace Content */}
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 pb-20 sm:px-6 lg:px-8 lg:py-6">
-          {children}
-        </main>
+        <div className="flex-1 overflow-y-auto">
+          <main className="mx-auto w-full max-w-6xl px-4 py-5 pb-20 sm:px-6 lg:px-8 lg:py-6">
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );
