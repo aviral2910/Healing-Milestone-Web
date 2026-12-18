@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   BookOpen,
@@ -57,6 +57,11 @@ export function AdminShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [speedDialOpen, setSpeedDialOpen] = useState(false);
+  const [fabDocked, setFabDocked] = useState(false);
+  const [fabDragX, setFabDragX] = useState(0);
+  const [edgeDragX, setEdgeDragX] = useState(0);
+  const fabDragRef = useRef<{ startX: number; moved: boolean } | null>(null);
+  const edgeDragRef = useRef<{ startX: number; moved: boolean } | null>(null);
 
   const allItems: NavItemConfig[] = [
     {
@@ -437,11 +442,15 @@ export function AdminShell({
           />
 
           {/* Floating Speed-Dial Stack + FAB */}
-          <div className="fixed right-4 bottom-5 z-40 flex flex-col items-end gap-2.5 lg:hidden">
+          <div
+            className={`fixed right-4 bottom-5 z-40 flex flex-col items-end gap-2.5 lg:hidden ${
+              fabDocked ? "pointer-events-none" : ""
+            }`}
+          >
             {/* Expanding Section Pills */}
             <div
               className={`flex flex-col items-end gap-2 transition-all duration-200 ${
-                speedDialOpen
+                speedDialOpen && !fabDocked
                   ? "pointer-events-auto translate-y-0 opacity-100"
                   : "pointer-events-none translate-y-3 opacity-0"
               }`}
@@ -455,16 +464,17 @@ export function AdminShell({
                     key={item.id}
                     type="button"
                     style={{
-                      transitionDelay: speedDialOpen
-                        ? `${reverseDelay}ms`
-                        : "0ms",
+                      transitionDelay:
+                        speedDialOpen && !fabDocked
+                          ? `${reverseDelay}ms`
+                          : "0ms",
                     }}
                     onClick={() => {
                       onSelectSection(item.id);
                       setSpeedDialOpen(false);
                     }}
                     className={`flex items-center gap-2.5 rounded-full border py-1.5 pr-2 pl-3.5 text-xs font-extrabold shadow-xl transition-all duration-200 active:scale-95 ${
-                      speedDialOpen
+                      speedDialOpen && !fabDocked
                         ? "translate-y-0 scale-100"
                         : "translate-y-2 scale-95"
                     } ${
@@ -502,18 +512,69 @@ export function AdminShell({
               })}
             </div>
 
-            {/* Main Floating Trigger Button */}
+            {/* Main Floating Trigger Button (Swipe right to dock to edge) */}
             <button
               type="button"
               aria-label={
-                speedDialOpen ? "Close section menu" : "Switch admin section"
+                speedDialOpen
+                  ? "Close section menu"
+                  : "Switch admin section (swipe right to hide)"
               }
               aria-expanded={speedDialOpen}
-              onClick={() => {
-                setMobileOpen(false);
-                setSpeedDialOpen((prev) => !prev);
+              style={{
+                transform: fabDocked
+                  ? "translateX(84px)"
+                  : fabDragX > 0
+                    ? `translateX(${fabDragX}px)`
+                    : undefined,
+                opacity: fabDocked
+                  ? 0
+                  : Math.max(0.35, 1 - fabDragX / 95),
               }}
-              className={`flex h-13 w-13 items-center justify-center rounded-full shadow-xl transition-all duration-200 active:scale-90 ${
+              onPointerDown={(e) => {
+                fabDragRef.current = { startX: e.clientX, moved: false };
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                if (!fabDragRef.current) return;
+                const dx = e.clientX - fabDragRef.current.startX;
+                if (Math.abs(dx) > 6) {
+                  fabDragRef.current.moved = true;
+                }
+                if (dx > 0) {
+                  setFabDragX(Math.min(76, dx));
+                } else {
+                  setFabDragX(0);
+                }
+              }}
+              onPointerUp={(e) => {
+                if (!fabDragRef.current) return;
+                const dx = e.clientX - fabDragRef.current.startX;
+                const wasMoved = fabDragRef.current.moved;
+                fabDragRef.current = null;
+                setFabDragX(0);
+                if (dx > 28) {
+                  setSpeedDialOpen(false);
+                  setFabDocked(true);
+                } else if (!wasMoved) {
+                  setMobileOpen(false);
+                  setSpeedDialOpen((prev) => !prev);
+                }
+              }}
+              onPointerCancel={() => {
+                fabDragRef.current = null;
+                setFabDragX(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setMobileOpen(false);
+                  setSpeedDialOpen((prev) => !prev);
+                }
+              }}
+              className={`touch-none select-none flex h-13 w-13 items-center justify-center rounded-full shadow-xl active:scale-90 ${
+                fabDragX === 0 ? "transition-all duration-200 ease-out" : ""
+              } ${
                 speedDialOpen
                   ? "border border-[#D4AF37]/60 bg-zinc-900 text-[#F2D779] shadow-black/60"
                   : "bg-[#D4AF37] text-zinc-950 shadow-[#D4AF37]/30 ring-1 ring-[#F2D779]/50 hover:bg-[#e5c24c]"
@@ -525,6 +586,66 @@ export function AdminShell({
                 <LayoutGrid className="h-5 w-5" />
               )}
             </button>
+          </div>
+
+          {/* Right-Edge Docked Handle (Edge Panel Style — Swipe left or tap to restore FAB) */}
+          <div
+            role="button"
+            tabIndex={fabDocked ? 0 : -1}
+            aria-label="Slide left or tap to show section switcher"
+            style={{
+              transform: !fabDocked
+                ? "translateX(100%)"
+                : edgeDragX < 0
+                  ? `translateX(${edgeDragX * 0.45}px)`
+                  : "translateX(0)",
+            }}
+            onPointerDown={(e) => {
+              if (!fabDocked) return;
+              edgeDragRef.current = { startX: e.clientX, moved: false };
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (!edgeDragRef.current) return;
+              const dx = e.clientX - edgeDragRef.current.startX;
+              if (Math.abs(dx) > 6) {
+                edgeDragRef.current.moved = true;
+              }
+              if (dx < 0) {
+                setEdgeDragX(Math.max(-44, dx));
+              } else {
+                setEdgeDragX(0);
+              }
+            }}
+            onPointerUp={(e) => {
+              if (!edgeDragRef.current) return;
+              const dx = e.clientX - edgeDragRef.current.startX;
+              const wasMoved = edgeDragRef.current.moved;
+              edgeDragRef.current = null;
+              setEdgeDragX(0);
+              if (dx < -16 || !wasMoved) {
+                setFabDocked(false);
+              }
+            }}
+            onPointerCancel={() => {
+              edgeDragRef.current = null;
+              setEdgeDragX(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setFabDocked(false);
+              }
+            }}
+            className={`fixed right-0 bottom-5 z-40 flex h-16 w-8 cursor-pointer touch-none select-none items-center justify-end lg:hidden ${
+              edgeDragX === 0 ? "transition-all duration-200 ease-out" : ""
+            } ${
+              fabDocked
+                ? "pointer-events-auto opacity-100"
+                : "pointer-events-none opacity-0"
+            }`}
+          >
+            <span className="h-12 w-1.5 rounded-l-full bg-gradient-to-b from-[#F2D779] via-[#D4AF37] to-[#B89020] shadow-[0_0_12px_rgba(212,175,55,0.7)] ring-1 ring-[#F2D779]/40" />
           </div>
         </>
       )}
