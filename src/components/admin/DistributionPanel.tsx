@@ -305,7 +305,9 @@ export function DistributionPanel({
   } | null>(null);
   const [removingTag, setRemovingTag] = useState(false);
 
-  // Create Distribution Batch form (distributedBy is optional — can be edited later)
+  // Create Distribution Batch bottom sheet / modal (distributedBy is optional — can be edited later)
+  const [createSheetOpen, setCreateSheetOpen] = useState(false);
+  const [suggestedBatchNumber, setSuggestedBatchNumber] = useState("Batch01");
   const [batchNumberInput, setBatchNumberInput] = useState("");
   const [distributedByInput, setDistributedByInput] = useState("");
   const [areaInput, setAreaInput] = useState("");
@@ -365,6 +367,7 @@ export function DistributionPanel({
       const data = await res.json();
       setBatches(Array.isArray(data.batches) ? data.batches : []);
       if (data.suggestedNextBatchNumber) {
+        setSuggestedBatchNumber(data.suggestedNextBatchNumber);
         setBatchNumberInput((prev) =>
           prev.trim() ? prev : data.suggestedNextBatchNumber
         );
@@ -412,6 +415,15 @@ export function DistributionPanel({
     await loadBatchTags(batchId);
   };
 
+  const openCreateSheet = () => {
+    setBatchNumberInput(suggestedBatchNumber || "Batch01");
+    setDistributedByInput("");
+    setAreaInput("");
+    setStickerTypeInput("");
+    setNotesInput("");
+    setCreateSheetOpen(true);
+  };
+
   const handleCreateBatch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
@@ -442,6 +454,7 @@ export function DistributionPanel({
       setAreaInput("");
       setStickerTypeInput("");
       setNotesInput("");
+      setCreateSheetOpen(false);
       await loadBatches();
       onStatusMsg({
         type: "ok",
@@ -843,6 +856,14 @@ export function DistributionPanel({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={openCreateSheet}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2 text-xs font-extrabold text-zinc-950 shadow-lg shadow-[#D4AF37]/20 transition hover:bg-[#e8c755]"
+          >
+            <Plus className="h-4 w-4" />
+            <span>New Batch</span>
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setGlobalLookupOpen(true);
               setGlobalCameraActive(true);
@@ -850,10 +871,10 @@ export function DistributionPanel({
               setGlobalError(null);
               setGlobalManualCode("");
             }}
-            className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-4 py-2 text-xs font-extrabold text-zinc-950 shadow-lg shadow-[#D4AF37]/20 transition hover:bg-[#e8c755]"
+            className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/12 px-3.5 py-2 text-xs font-extrabold text-[#F2D779] transition hover:bg-[#D4AF37]/20"
           >
             <ScanLine className="h-4 w-4" />
-            <span>Global Scan / Lookup QR</span>
+            <span>Lookup QR</span>
           </button>
           <button
             type="button"
@@ -922,111 +943,159 @@ export function DistributionPanel({
         </div>
       </div>
 
-      {/* Create New Distribution Batch Form */}
-      <form
-        onSubmit={handleCreateBatch}
-        className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4"
-      >
-        <div className="mb-3 flex items-center gap-2 text-sm font-extrabold text-white">
-          <Plus className="h-4 w-4 text-[#D4AF37]" />
-          <span>New Distribution Batch</span>
-          <span className="text-[11px] font-normal text-zinc-400">
-            (You can leave Distributed By / Area blank and fill them later)
-          </span>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <label className="mb-1 block text-[11px] font-bold text-zinc-400">
-              Distribution Batch Number (Auto / Editable)
-            </label>
-            <input
-              type="text"
-              maxLength={64}
-              value={batchNumberInput}
-              onChange={(e) => setBatchNumberInput(e.target.value)}
-              placeholder="DIST-DEC2026-01"
-              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs font-bold text-[#F2D779] placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-bold text-zinc-400">
-              Distributed By (Optional — assign later)
-            </label>
-            <input
-              type="text"
-              maxLength={120}
-              value={distributedByInput}
-              onChange={(e) => setDistributedByInput(e.target.value)}
-              placeholder="e.g. Rahul / Self / Guard"
-              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-semibold text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-bold text-zinc-400">
-              Area / Location (Optional)
-            </label>
-            <input
-              type="text"
-              maxLength={160}
-              value={areaInput}
-              onChange={(e) => setAreaInput(e.target.value)}
-              placeholder="e.g. Gomti Nagar - Wave Mall"
-              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-semibold text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-bold text-zinc-400">
-              Notes (Optional)
-            </label>
-            <input
-              type="text"
-              maxLength={500}
-              value={notesInput}
-              onChange={(e) => setNotesInput(e.target.value)}
-              placeholder="e.g. Car wash / Bike parking"
-              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-semibold text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
-            />
-          </div>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold text-zinc-400">
-              Sticker Type:
-            </span>
-            {STICKER_TYPE_OPTIONS.map((opt) => {
-              const selected = stickerTypeInput === opt;
-              const style = getStickerTypeStyle(opt);
-              return (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => setStickerTypeInput(selected ? "" : opt)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition ${
-                    selected
-                      ? style.filterActive
-                      : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-white"
-                  }`}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
-                  <span>{opt}</span>
-                </button>
-              );
-            })}
-          </div>
-          <button
-            type="submit"
-            disabled={creating}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-5 py-2 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755] disabled:opacity-50"
+      {/* Create New Distribution Batch Bottom Sheet (Mobile) / Modal (Desktop) */}
+      {createSheetOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => !creating && setCreateSheetOpen(false)}
+        >
+          <form
+            onSubmit={handleCreateBatch}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border-t border-zinc-800 bg-[#121216] p-5 pb-7 shadow-2xl sm:rounded-2xl sm:border sm:p-6"
           >
-            {creating ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Package className="h-3.5 w-3.5" />
-            )}
-            <span>Create Distribution Batch</span>
-          </button>
+            {/* Mobile Sheet Handle */}
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700 sm:hidden" />
+
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div>
+                <h3 className="flex items-center gap-2 text-base font-extrabold text-white">
+                  <Plus className="h-4 w-4 text-[#D4AF37]" />
+                  <span>New Distribution Batch</span>
+                </h3>
+                <p className="mt-0.5 text-[11px] text-zinc-400">
+                  Leave Distributor / Area blank to assign later.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={creating}
+                onClick={() => setCreateSheetOpen(false)}
+                className="rounded-full border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 transition hover:text-white"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3.5">
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-[11px] font-bold text-zinc-300">
+                    Batch Number
+                  </label>
+                  <span className="text-[10px] font-semibold text-[#D4AF37]">
+                    Auto-next (editable)
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  maxLength={64}
+                  value={batchNumberInput}
+                  onChange={(e) => setBatchNumberInput(e.target.value)}
+                  placeholder={suggestedBatchNumber || "Batch01"}
+                  className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3.5 py-2.5 font-mono text-sm font-bold text-[#F2D779] placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[11px] font-bold text-zinc-300">
+                  Sticker Type (Optional)
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  {STICKER_TYPE_OPTIONS.map((opt) => {
+                    const selected = stickerTypeInput === opt;
+                    const style = getStickerTypeStyle(opt);
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => setStickerTypeInput(selected ? "" : opt)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                          selected
+                            ? style.filterActive
+                            : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-white"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${style.dot}`}
+                        />
+                        <span>{opt}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-zinc-400">
+                    Distributed By (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={distributedByInput}
+                    onChange={(e) => setDistributedByInput(e.target.value)}
+                    placeholder="e.g. Rahul / Self / Guard"
+                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-semibold text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-zinc-400">
+                    Area / Location (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={160}
+                    value={areaInput}
+                    onChange={(e) => setAreaInput(e.target.value)}
+                    placeholder="e.g. Gomti Nagar - Wave Mall"
+                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-semibold text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-zinc-400">
+                  Notes (Optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={500}
+                  value={notesInput}
+                  onChange={(e) => setNotesInput(e.target.value)}
+                  placeholder="e.g. Car wash / Bike parking"
+                  className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-semibold text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={creating}
+                onClick={() => setCreateSheetOpen(false)}
+                className="rounded-full border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-bold text-zinc-300 transition hover:text-white disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={creating}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-5 py-2 text-xs font-extrabold text-zinc-950 shadow-lg shadow-[#D4AF37]/20 transition hover:bg-[#e8c755] disabled:opacity-50"
+              >
+                {creating ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Package className="h-3.5 w-3.5" />
+                )}
+                <span>Create Batch</span>
+              </button>
+            </div>
+          </form>
         </div>
-      </form>
+      )}
 
       {/* Search, Sticker Type Filters & Distribution Batch List */}
       <div className="space-y-3">
