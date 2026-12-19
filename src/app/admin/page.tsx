@@ -369,7 +369,7 @@ export default function AwarenessAdminPage() {
       const next = allowedSections[0];
       setAdminSection(next);
       if (next === "tags") {
-        if (batchTags.length === 0) loadBatchTags();
+        if (batches.length === 0) loadBatchTags();
         if (adminOrders.length === 0) loadAdminOrders();
       }
     }
@@ -596,16 +596,18 @@ export default function AwarenessAdminPage() {
   const fetchBatchTagsForCode = async (
     batchCode?: string
   ): Promise<BatchTagItem[]> => {
-    if (!batchCode) {
+    if (!batchCode && batchTags.length > 0) {
       const unclaimed = batchTags.filter((t) => !t.claimed);
       return unclaimed.length > 0 ? unclaimed : batchTags;
     }
     if (!user) return [];
     const token = await user.getIdToken();
-    const res = await fetch(
-      `${ADMIN_API_TAGS}?batch_code=${encodeURIComponent(batchCode)}`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
+    const url = batchCode
+      ? `${ADMIN_API_TAGS}?batch_code=${encodeURIComponent(batchCode)}`
+      : `${ADMIN_API_TAGS}?include_tags=true`;
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data.tags) ? data.tags : [];
@@ -1870,7 +1872,7 @@ ${artworkEls.join("\n")}
     setConfirmDeleteId(null);
     setAdminSection(section);
     if (section === "tags") {
-      if (batchTags.length === 0) loadBatchTags();
+      if (batches.length === 0) loadBatchTags();
       if (adminOrders.length === 0) loadAdminOrders();
     }
   };
