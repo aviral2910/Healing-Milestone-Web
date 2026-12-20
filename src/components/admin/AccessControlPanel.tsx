@@ -99,6 +99,8 @@ export function AccessControlPanel({
   );
   const [newPasscode, setNewPasscode] = useState("");
   const [confirmPasscode, setConfirmPasscode] = useState("");
+  const [maxAttemptsInput, setMaxAttemptsInput] = useState(5);
+  const [lockoutMinutesInput, setLockoutMinutesInput] = useState(15);
   const [showNewPasscode, setShowNewPasscode] = useState(false);
   const [savingPasscode, setSavingPasscode] = useState(false);
 
@@ -115,6 +117,12 @@ export function AccessControlPanel({
         setPasscodeEnabled(Boolean(data.passcodeEnabled));
         setPasscodeUpdatedAt(data.passcodeUpdatedAt || null);
         setPasscodeUpdatedBy(data.passcodeUpdatedBy || null);
+        if (typeof data.passcodeMaxAttempts === "number") {
+          setMaxAttemptsInput(data.passcodeMaxAttempts);
+        }
+        if (typeof data.passcodeLockoutMinutes === "number") {
+          setLockoutMinutesInput(data.passcodeLockoutMinutes);
+        }
       }
     } catch {
       // ignore
@@ -156,20 +164,32 @@ export function AccessControlPanel({
     e.preventDefault();
     if (!user) return;
     const clean = newPasscode.trim();
-    if (clean.length < 4) {
+    if (!passcodeEnabled && clean.length < 4) {
       onStatusMsg({
         type: "err",
         text: "Master passcode must be at least 4 characters.",
       });
       return;
     }
-    if (clean !== confirmPasscode.trim()) {
+    if (clean && clean.length < 4) {
+      onStatusMsg({
+        type: "err",
+        text: "Master passcode must be at least 4 characters.",
+      });
+      return;
+    }
+    if (clean && clean !== confirmPasscode.trim()) {
       onStatusMsg({
         type: "err",
         text: "Passcodes do not match.",
       });
       return;
     }
+    const clampedAttempts = Math.max(1, Math.min(20, Math.round(maxAttemptsInput || 5)));
+    const clampedMinutes = Math.max(
+      1,
+      Math.min(1440, Math.round(lockoutMinutesInput || 15))
+    );
     setSavingPasscode(true);
     onStatusMsg(null);
     try {
@@ -180,7 +200,11 @@ export function AccessControlPanel({
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ passcode: clean }),
+        body: JSON.stringify({
+          passcode: clean || null,
+          maxAttempts: clampedAttempts,
+          lockoutMinutes: clampedMinutes,
+        }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
@@ -199,11 +223,15 @@ export function AccessControlPanel({
       setNewPasscode("");
       setConfirmPasscode("");
       setPasscodeEnabled(true);
+      setMaxAttemptsInput(data?.maxAttempts ?? clampedAttempts);
+      setLockoutMinutesInput(data?.lockoutMinutes ?? clampedMinutes);
       setPasscodeUpdatedAt(data?.updatedAt || new Date().toISOString());
       setPasscodeUpdatedBy(data?.updatedBy || user.email || null);
       onStatusMsg({
         type: "ok",
-        text: "Master Passcode updated! All other devices will be prompted on next sign-in.",
+        text: clean
+          ? `Master Passcode updated (${clampedAttempts} tries / ${clampedMinutes} min lockout)! Other devices will re-verify on next sign-in.`
+          : `Passcode lockout rules updated (${clampedAttempts} tries / ${clampedMinutes} min).`,
       });
     } catch (err) {
       onStatusMsg({
@@ -373,8 +401,12 @@ export function AccessControlPanel({
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-zinc-400">
-                Asked once on every new sign-in / new device (remembered for 30
-                days on trusted devices, rate-limited to 5 tries / 15 min).
+                Asked once on every new sign-in / new device (remembered 30 days
+                on trusted devices, currently{" "}
+                <span className="font-bold text-zinc-200">
+                  {maxAttemptsInput} tries / {lockoutMinutesInput} min lockout
+                </span>
+                ).
                 {passcodeUpdatedAt && passcodeEnabled && (
                   <span className="ml-1 text-zinc-500">
                     Updated {new Date(passcodeUpdatedAt).toLocaleDateString("en-IN")}
@@ -397,50 +429,104 @@ export function AccessControlPanel({
           )}
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="relative">
+            <label className="mb-1 block text-[10px] font-bold text-zinc-400">
+              {passcodeEnabled ? "New Passcode (optional)" : "Master Passcode *"}
+            </label>
+            <div className="relative">
+              <input
+                type={showNewPasscode ? "text" : "password"}
+                maxLength={64}
+                value={newPasscode}
+                onChange={(e) => setNewPasscode(e.target.value)}
+                placeholder={
+                  passcodeEnabled ? "Leave blank to keep" : "Set passcode..."
+                }
+                className="w-full rounded-xl border border-zinc-700 bg-zinc-950 py-2 pr-9 pl-3 font-mono text-xs font-bold text-[#F2D779] placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPasscode((s) => !s)}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
+              >
+                {showNewPasscode ? (
+                  <EyeOff className="h-3.5 w-3.5" />
+                ) : (
+                  <Eye className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[10px] font-bold text-zinc-400">
+              Confirm Passcode
+            </label>
             <input
               type={showNewPasscode ? "text" : "password"}
               maxLength={64}
-              value={newPasscode}
-              onChange={(e) => setNewPasscode(e.target.value)}
-              placeholder={
-                passcodeEnabled ? "New master passcode..." : "Set master passcode..."
-              }
-              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 py-2 pr-9 pl-3 font-mono text-xs font-bold text-[#F2D779] placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
+              value={confirmPasscode}
+              onChange={(e) => setConfirmPasscode(e.target.value)}
+              placeholder="Confirm..."
+              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs font-bold text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
             />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[10px] font-bold text-zinc-400">
+              Max Attempts (1–20)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={maxAttemptsInput}
+              onChange={(e) =>
+                setMaxAttemptsInput(Math.max(1, Math.min(20, Number(e.target.value) || 1)))
+              }
+              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs font-bold text-white focus:border-[#D4AF37] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[10px] font-bold text-zinc-400">
+              Lockout Time (mins)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={1440}
+              value={lockoutMinutesInput}
+              onChange={(e) =>
+                setLockoutMinutesInput(
+                  Math.max(1, Math.min(1440, Number(e.target.value) || 1))
+                )
+              }
+              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs font-bold text-white focus:border-[#D4AF37] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-end">
             <button
-              type="button"
-              onClick={() => setShowNewPasscode((s) => !s)}
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
+              type="submit"
+              disabled={savingPasscode || (!passcodeEnabled && !newPasscode.trim())}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755] disabled:opacity-50"
             >
-              {showNewPasscode ? (
-                <EyeOff className="h-3.5 w-3.5" />
+              {savingPasscode ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Eye className="h-3.5 w-3.5" />
+                <KeyRound className="h-3.5 w-3.5" />
               )}
+              <span>
+                {!passcodeEnabled
+                  ? "Enable Passcode"
+                  : newPasscode.trim()
+                    ? "Rotate Passcode"
+                    : "Save Rules"}
+              </span>
             </button>
           </div>
-          <input
-            type={showNewPasscode ? "text" : "password"}
-            maxLength={64}
-            value={confirmPasscode}
-            onChange={(e) => setConfirmPasscode(e.target.value)}
-            placeholder="Confirm passcode..."
-            className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs font-bold text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={savingPasscode || !newPasscode.trim()}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755] disabled:opacity-50"
-          >
-            {savingPasscode ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <KeyRound className="h-3.5 w-3.5" />
-            )}
-            <span>{passcodeEnabled ? "Rotate Passcode" : "Enable Passcode"}</span>
-          </button>
         </div>
       </form>
 
