@@ -512,17 +512,31 @@ export function RoadmapPanel({
 
   const filteredTasks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return tasks.filter((t) => {
-      if (statusFilter !== "all" && t.status !== statusFilter) return false;
-      if (priorityFilter !== "all" && t.priority !== priorityFilter)
-        return false;
-      if (!q) return true;
-      return (
-        t.title.toLowerCase().includes(q) ||
-        (t.category || "").toLowerCase().includes(q) ||
-        (t.notes || "").toLowerCase().includes(q)
-      );
-    });
+    const priorityRank: Record<TaskPriority, number> = {
+      high: 0,
+      medium: 1,
+      low: 2,
+    };
+    return tasks
+      .filter((t) => {
+        if (statusFilter !== "all" && t.status !== statusFilter) return false;
+        if (priorityFilter !== "all" && t.priority !== priorityFilter)
+          return false;
+        if (!q) return true;
+        return (
+          t.title.toLowerCase().includes(q) ||
+          (t.category || "").toLowerCase().includes(q) ||
+          (t.notes || "").toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const aDone = a.status === "done" ? 1 : 0;
+        const bDone = b.status === "done" ? 1 : 0;
+        if (aDone !== bDone) return aDone - bDone;
+        const aPr = priorityRank[a.priority] ?? 3;
+        const bPr = priorityRank[b.priority] ?? 3;
+        return aPr - bPr;
+      });
   }, [tasks, statusFilter, priorityFilter, searchQuery]);
 
   const backlogTasks = useMemo(
