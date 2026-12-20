@@ -24,7 +24,12 @@ import {
 
 const API_BASE = "https://healing-milestones-api.onrender.com/api/admin/expenses";
 
-type BillingType = "one_time" | "monthly_fixed" | "pay_per_use" | "yearly";
+type BillingType =
+  | "one_time"
+  | "monthly_fixed"
+  | "pay_per_use"
+  | "wallet_topup"
+  | "yearly";
 
 interface ExpenseCategoryItem {
   id: string | null;
@@ -78,6 +83,11 @@ const BILLING_TYPE_META: Record<
     label: "Pay-Per-Use",
     short: "Pay-Per-Use",
     pill: "border-sky-500/40 bg-sky-500/15 text-sky-200",
+  },
+  wallet_topup: {
+    label: "Wallet / Top-Up",
+    short: "Wallet",
+    pill: "border-emerald-500/40 bg-emerald-500/15 text-emerald-200",
   },
   yearly: {
     label: "Yearly",
@@ -365,7 +375,7 @@ export function ExpensesPanel({
 
   const handleSelectBillingType = (bt: BillingType) => {
     setBillingTypeInput(bt);
-    if (bt === "one_time") {
+    if (bt === "one_time" || bt === "wallet_topup") {
       setTrackNextBill(false);
       setNextBillingDateInput("");
     } else {
@@ -420,7 +430,9 @@ export function ExpensesPanel({
           amountRupees: amt,
           expenseDate: expenseDateInput || todayIso(),
           nextBillingDate:
-            billingTypeInput === "one_time" || !trackNextBill
+            billingTypeInput === "one_time" ||
+            billingTypeInput === "wallet_topup" ||
+            !trackNextBill
               ? null
               : nextBillingDateInput.trim() || null,
           paymentMode: paymentModeInput || null,
@@ -994,6 +1006,7 @@ export function ExpensesPanel({
                 { id: "all", label: "All Types" },
                 { id: "monthly_fixed", label: "Monthly Fixed" },
                 { id: "pay_per_use", label: "Pay-Per-Use" },
+                { id: "wallet_topup", label: "Wallet / Top-Up" },
                 { id: "yearly", label: "Yearly" },
                 { id: "one_time", label: "One-Time" },
               ] as const
@@ -1318,9 +1331,22 @@ export function ExpensesPanel({
                           )}
                           <span>
                             {entry.paidItems.length}{" "}
-                            {entry.paidItems.length === 1 ? "bill" : "bills"}{" "}
+                            {entry.billingType === "wallet_topup"
+                              ? entry.paidItems.length === 1
+                                ? "top-up"
+                                : "top-ups"
+                              : entry.paidItems.length === 1
+                                ? "bill"
+                                : "bills"}{" "}
                             logged
                           </span>
+                          {entry.billingType === "wallet_topup" &&
+                            entry.paidItems[0] && (
+                              <span>
+                                Last:{" "}
+                                {formatShortDate(entry.paidItems[0].expenseDate)}
+                              </span>
+                            )}
                           {entry.nextBillingDate && (
                             <span className="inline-flex items-center gap-1 font-semibold text-sky-300">
                               <CalendarClock className="h-3 w-3" />
@@ -1334,7 +1360,11 @@ export function ExpensesPanel({
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2 py-0.5 text-[10px] font-extrabold text-[#F2D779] hover:bg-[#D4AF37]/20"
                             >
-                              <span>Pay Page</span>
+                              <span>
+                                {entry.billingType === "wallet_topup"
+                                  ? "Top-Up Page"
+                                  : "Pay Page"}
+                              </span>
                               <ExternalLink className="h-2.5 w-2.5" />
                             </a>
                           )}
@@ -1386,59 +1416,66 @@ export function ExpensesPanel({
                           onClick={() =>
                             openPastBillSheet(
                               entry.activeItem,
-                              addMonthsIso(
-                                oldestPaid.expenseDate || todayIso(),
-                                -1
-                              )
+                              entry.billingType === "wallet_topup"
+                                ? todayIso()
+                                : addMonthsIso(
+                                    oldestPaid.expenseDate || todayIso(),
+                                    -1
+                                  )
                             )
                           }
                           className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/12 px-3 py-1.5 text-[11px] font-extrabold text-[#F2D779] transition hover:bg-[#D4AF37]/20"
                         >
                           <Plus className="h-3 w-3" />
-                          <span>Add Past Bill</span>
+                          <span>
+                            {entry.billingType === "wallet_topup"
+                              ? "Add Top-Up"
+                              : "Add Past Bill"}
+                          </span>
                         </button>
 
-                        {entry.nextBillingDate ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMarkPaidTarget(entry.activeItem);
-                              setMarkPaidAmount(
-                                entry.billingType === "pay_per_use"
-                                  ? ""
-                                  : String(entry.activeItem.amountRupees)
-                              );
-                              setMarkPaidDate(todayIso());
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/12 px-3 py-1.5 text-[11px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/20"
-                          >
-                            <CheckCircle2 className="h-3 w-3" />
-                            <span>
-                              {entry.billingType === "pay_per_use"
-                                ? "Log Upcoming Bill"
-                                : "Mark Paid"}
-                            </span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              openEditSheet(entry.activeItem);
-                              setTrackNextBill(true);
-                              const base =
-                                entry.activeItem.expenseDate || todayIso();
-                              setNextBillingDateInput(
-                                entry.billingType === "yearly"
-                                  ? addMonthsIso(base, 12)
-                                  : addMonthsIso(base, 1)
-                              );
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full border border-sky-500/40 bg-sky-500/12 px-3 py-1.5 text-[11px] font-extrabold text-sky-300 transition hover:bg-sky-500/20"
-                          >
-                            <CalendarClock className="h-3 w-3" />
-                            <span>Set Due Date</span>
-                          </button>
-                        )}
+                        {entry.billingType !== "wallet_topup" &&
+                          (entry.nextBillingDate ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMarkPaidTarget(entry.activeItem);
+                                setMarkPaidAmount(
+                                  entry.billingType === "pay_per_use"
+                                    ? ""
+                                    : String(entry.activeItem.amountRupees)
+                                );
+                                setMarkPaidDate(todayIso());
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/12 px-3 py-1.5 text-[11px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/20"
+                            >
+                              <CheckCircle2 className="h-3 w-3" />
+                              <span>
+                                {entry.billingType === "pay_per_use"
+                                  ? "Log Upcoming Bill"
+                                  : "Mark Paid"}
+                              </span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                openEditSheet(entry.activeItem);
+                                setTrackNextBill(true);
+                                const base =
+                                  entry.activeItem.expenseDate || todayIso();
+                                setNextBillingDateInput(
+                                  entry.billingType === "yearly"
+                                    ? addMonthsIso(base, 12)
+                                    : addMonthsIso(base, 1)
+                                );
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full border border-sky-500/40 bg-sky-500/12 px-3 py-1.5 text-[11px] font-extrabold text-sky-300 transition hover:bg-sky-500/20"
+                            >
+                              <CalendarClock className="h-3 w-3" />
+                              <span>Set Due Date</span>
+                            </button>
+                          ))}
                       </div>
                     </div>
                   </div>
@@ -1555,12 +1592,13 @@ export function ExpensesPanel({
                 <label className="mb-1.5 block text-[11px] font-bold text-zinc-300">
                   Billing Type
                 </label>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="flex flex-wrap gap-1.5">
                   {(
                     [
                       "one_time",
                       "monthly_fixed",
                       "pay_per_use",
+                      "wallet_topup",
                       "yearly",
                     ] as BillingType[]
                   ).map((bt) => (
@@ -1568,7 +1606,7 @@ export function ExpensesPanel({
                       key={bt}
                       type="button"
                       onClick={() => handleSelectBillingType(bt)}
-                      className={`rounded-xl border px-2.5 py-2 text-xs font-extrabold transition ${
+                      className={`rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
                         billingTypeInput === bt
                           ? "border-[#D4AF37] bg-[#D4AF37]/20 text-[#F2D779]"
                           : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-white"
@@ -1738,7 +1776,9 @@ export function ExpensesPanel({
                     />
                   </div>
 
-                  {billingTypeInput !== "one_time" && trackNextBill && (
+                  {billingTypeInput !== "one_time" &&
+                    billingTypeInput !== "wallet_topup" &&
+                    trackNextBill && (
                     <div>
                       <label className="mb-1 block text-[11px] font-bold text-sky-300">
                         Next Billing / Renewal Date
@@ -1755,7 +1795,8 @@ export function ExpensesPanel({
                   )}
                 </div>
 
-                {billingTypeInput !== "one_time" && (
+                {billingTypeInput !== "one_time" &&
+                  billingTypeInput !== "wallet_topup" && (
                   <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-zinc-800 bg-zinc-950/70 px-3 py-2 text-[11px]">
                     <input
                       type="checkbox"
