@@ -28,7 +28,10 @@ import {
   ChevronDown,
   ChevronRight,
   Download,
+  Eye,
+  EyeOff,
   Image as ImageIcon,
+  KeyRound,
   Loader2,
   LogIn,
   LogOut,
@@ -306,30 +309,41 @@ export default function AwarenessAdminPage() {
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [accessCheckNonce, setAccessCheckNonce] = useState(0);
   const [accessCheckError, setAccessCheckError] = useState<string | null>(null);
+  const [passcodeRequired, setPasscodeRequired] = useState(false);
+  const [passcodeVerified, setPasscodeVerified] = useState(true);
+  const [passcodeInput, setPasscodeInput] = useState("");
+  const [passcodeShow, setPasscodeShow] = useState(false);
+  const [passcodeVerifying, setPasscodeVerifying] = useState(false);
+  const [passcodeError, setPasscodeError] = useState<string | null>(null);
   const [allowedSections, setAllowedSections] = useState<
     ("awareness" | "tags" | "distribution" | "expenses" | "roadmap" | "access")[]
   >([]);
   const [accessLabel, setAccessLabel] = useState<string | null>(null);
+
+  const passcodeStorageKey = user?.email
+    ? `hm_admin_passcode_${user.email.trim().toLowerCase()}`
+    : null;
+
+  const handleAdminSignOut = () => {
+    if (passcodeStorageKey && typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem(passcodeStorageKey);
+      } catch {
+        // ignore storage errors
+      }
+    }
+    setPasscodeInput("");
+    setPasscodeError(null);
+    void logout();
+  };
 
   useEffect(() => {
     if (!user) {
       setAllowedSections([]);
       setAccessLabel(null);
       setAccessCheckError(null);
-      setCheckingAccess(false);
-      return;
-    }
-    if (isSuperAdmin) {
-      setAllowedSections([
-        "awareness",
-        "tags",
-        "distribution",
-        "expenses",
-        "roadmap",
-        "access",
-      ]);
-      setAccessLabel("Super Admin");
-      setAccessCheckError(null);
+      setPasscodeRequired(false);
+      setPasscodeVerified(true);
       setCheckingAccess(false);
       return;
     }
@@ -339,28 +353,70 @@ export default function AwarenessAdminPage() {
     (async () => {
       try {
         const token = await user.getIdToken(accessCheckNonce > 0);
+        let savedPasscodeToken = "";
+        if (passcodeStorageKey && typeof window !== "undefined") {
+          try {
+            savedPasscodeToken =
+              window.localStorage.getItem(passcodeStorageKey) || "";
+          } catch {
+            savedPasscodeToken = "";
+          }
+        }
         const res = await fetch(
           "https://healing-milestones-api.onrender.com/api/tags-qr/admin/me",
           {
-            headers: { Authorization: `Bearer ${token}` },
+            headers: {
+              Authorization: `Bearer ${token}`,
+              ...(savedPasscodeToken
+                ? { "X-Admin-Passcode-Token": savedPasscodeToken }
+                : {}),
+            },
             cache: "no-store",
           }
         );
         if (!active) return;
         if (res.ok) {
           const data = await res.json();
-          const list = Array.isArray(data.allowedSections)
-            ? (data.allowedSections as (
-                | "awareness"
-                | "tags"
-                | "distribution"
-                | "roadmap"
-                | "access"
-              )[])
-            : [];
-          setAllowedSections(list);
-          setAccessLabel(data.label || (list.length > 0 ? "Team Admin" : null));
+          if (isSuperAdmin) {
+            setAllowedSections([
+              "awareness",
+              "tags",
+              "distribution",
+              "expenses",
+              "roadmap",
+              "access",
+            ]);
+            setAccessLabel("Super Admin");
+          } else {
+            const list = Array.isArray(data.allowedSections)
+              ? (data.allowedSections as (
+                  | "awareness"
+                  | "tags"
+                  | "distribution"
+                  | "roadmap"
+                  | "access"
+                )[])
+              : [];
+            setAllowedSections(list);
+            setAccessLabel(data.label || (list.length > 0 ? "Team Admin" : null));
+          }
+          setPasscodeRequired(Boolean(data.passcodeEnabled));
+          setPasscodeVerified(
+            data.passcodeEnabled ? Boolean(data.passcodeVerified) : true
+          );
           setAccessCheckError(null);
+        } else if (isSuperAdmin) {
+          setAllowedSections([
+            "awareness",
+            "tags",
+            "distribution",
+            "expenses",
+            "roadmap",
+            "access",
+          ]);
+          setAccessLabel("Super Admin");
+          setPasscodeRequired(false);
+          setPasscodeVerified(true);
         } else {
           const errBody = await res.json().catch(() => null);
           setAllowedSections([]);
@@ -371,13 +427,27 @@ export default function AwarenessAdminPage() {
         }
       } catch (err) {
         if (active) {
-          setAllowedSections([]);
-          setAccessLabel(null);
-          setAccessCheckError(
-            err instanceof Error
-              ? err.message
-              : "Could not reach server. Tap Re-check Access."
-          );
+          if (isSuperAdmin) {
+            setAllowedSections([
+              "awareness",
+              "tags",
+              "distribution",
+              "expenses",
+              "roadmap",
+              "access",
+            ]);
+            setAccessLabel("Super Admin");
+            setPasscodeRequired(false);
+            setPasscodeVerified(true);
+          } else {
+            setAllowedSections([]);
+            setAccessLabel(null);
+            setAccessCheckError(
+              err instanceof Error
+                ? err.message
+                : "Could not reach server. Tap Re-check Access."
+            );
+          }
         }
       } finally {
         if (active) setCheckingAccess(false);
@@ -386,7 +456,47 @@ export default function AwarenessAdminPage() {
     return () => {
       active = false;
     };
-  }, [user, isSuperAdmin, accessCheckNonce]);
+  }, [user, isSuperAdmin, accessCheckNonce, passcodeStorageKey]);
+
+  const handleVerifyMasterPasscode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !passcodeInput.trim()) return;
+    setPasscodeVerifying(true);
+    setPasscodeError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(
+        "https://healing-milestones-api.onrender.com/api/tags-qr/admin/passcode/verify",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ passcode: passcodeInput.trim() }),
+        }
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.detail || `Verification failed (${res.status})`);
+      }
+      if (data?.passcodeToken && passcodeStorageKey && typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(passcodeStorageKey, data.passcodeToken);
+        } catch {
+          // ignore
+        }
+      }
+      setPasscodeInput("");
+      setPasscodeVerified(true);
+    } catch (err) {
+      setPasscodeError(
+        err instanceof Error ? err.message : "Incorrect master passcode."
+      );
+    } finally {
+      setPasscodeVerifying(false);
+    }
+  };
 
   const isAdmin = isSuperAdmin || allowedSections.length > 0;
 
@@ -1898,13 +2008,91 @@ ${artworkEls.join("\n")}
             </button>
             <button
               type="button"
-              onClick={() => logout()}
+              onClick={handleAdminSignOut}
               className="inline-flex items-center gap-2 rounded-full border border-zinc-700 px-5 py-2.5 text-xs font-bold text-zinc-200 hover:border-zinc-500"
             >
               <LogOut className="h-4 w-4" />
               <span>Sign Out</span>
             </button>
           </div>
+        </div>
+      </AwarenessShell>
+    );
+  }
+
+  if (passcodeRequired && !passcodeVerified) {
+    return (
+      <AwarenessShell>
+        <div className="mx-auto max-w-md px-5 py-16">
+          <form
+            onSubmit={handleVerifyMasterPasscode}
+            className="rounded-3xl border border-[#D4AF37]/30 bg-zinc-900/90 p-6 text-center shadow-2xl"
+          >
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#D4AF37]/15 text-[#F2D779]">
+              <KeyRound className="h-6 w-6" />
+            </div>
+            <h1 className="mt-4 text-xl font-extrabold text-white">
+              Enter Master Passcode
+            </h1>
+            <p className="mt-1.5 text-xs text-zinc-400">
+              Signed in as{" "}
+              <span className="font-semibold text-zinc-200">{user.email}</span>.
+              Verify once on this device to unlock the Admin Console.
+            </p>
+
+            <div className="relative mt-5">
+              <input
+                type={passcodeShow ? "text" : "password"}
+                autoFocus
+                required
+                maxLength={64}
+                value={passcodeInput}
+                onChange={(e) => setPasscodeInput(e.target.value)}
+                placeholder="Master passcode..."
+                className="w-full rounded-xl border border-zinc-700 bg-zinc-950 py-3 pr-10 pl-4 text-center font-mono text-sm font-bold tracking-widest text-[#F2D779] placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setPasscodeShow((s) => !s)}
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
+                aria-label="Toggle passcode visibility"
+              >
+                {passcodeShow ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+
+            {passcodeError && (
+              <div className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">
+                {passcodeError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={passcodeVerifying || !passcodeInput.trim()}
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-5 py-3 text-xs font-extrabold text-zinc-950 shadow-lg shadow-[#D4AF37]/20 transition hover:bg-[#e8c755] disabled:opacity-50"
+            >
+              {passcodeVerifying ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <KeyRound className="h-4 w-4" />
+              )}
+              <span>Unlock Admin Console</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleAdminSignOut}
+              className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-200"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Sign Out</span>
+            </button>
+          </form>
         </div>
       </AwarenessShell>
     );
@@ -2045,7 +2233,7 @@ ${artworkEls.join("\n")}
       pendingOrdersCount={pendingOrdersCount}
       onSelectSection={handleSelectAdminSection}
       onOpenGlobalScan={() => setTopGlobalScanOpen(true)}
-      onSignOut={() => void logout()}
+      onSignOut={handleAdminSignOut}
     >
       <div>
         {statusMsg && (

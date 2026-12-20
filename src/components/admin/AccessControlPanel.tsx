@@ -7,6 +7,9 @@ import {
   Car,
   Check,
   Crown,
+  Eye,
+  EyeOff,
+  KeyRound,
   ListChecks,
   Loader2,
   Mail,
@@ -85,6 +88,38 @@ export function AccessControlPanel({
     "distribution",
   ]);
   const [saving, setSaving] = useState(false);
+
+  // Master Passcode settings (Super Admin only)
+  const [passcodeEnabled, setPasscodeEnabled] = useState(false);
+  const [passcodeUpdatedAt, setPasscodeUpdatedAt] = useState<string | null>(
+    null
+  );
+  const [passcodeUpdatedBy, setPasscodeUpdatedBy] = useState<string | null>(
+    null
+  );
+  const [newPasscode, setNewPasscode] = useState("");
+  const [confirmPasscode, setConfirmPasscode] = useState("");
+  const [showNewPasscode, setShowNewPasscode] = useState(false);
+  const [savingPasscode, setSavingPasscode] = useState(false);
+
+  const loadPasscodeStatus = useCallback(async () => {
+    if (!user) return;
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_BASE}/admin/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPasscodeEnabled(Boolean(data.passcodeEnabled));
+        setPasscodeUpdatedAt(data.passcodeUpdatedAt || null);
+        setPasscodeUpdatedBy(data.passcodeUpdatedBy || null);
+      }
+    } catch {
+      // ignore
+    }
+  }, [user]);
   const [editingEmail, setEditingEmail] = useState<string | null>(null);
 
   const loadGrants = useCallback(async () => {
@@ -114,7 +149,108 @@ export function AccessControlPanel({
 
   useEffect(() => {
     void loadGrants();
-  }, [loadGrants]);
+    void loadPasscodeStatus();
+  }, [loadGrants, loadPasscodeStatus]);
+
+  const handleSaveMasterPasscode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const clean = newPasscode.trim();
+    if (clean.length < 4) {
+      onStatusMsg({
+        type: "err",
+        text: "Master passcode must be at least 4 characters.",
+      });
+      return;
+    }
+    if (clean !== confirmPasscode.trim()) {
+      onStatusMsg({
+        type: "err",
+        text: "Passcodes do not match.",
+      });
+      return;
+    }
+    setSavingPasscode(true);
+    onStatusMsg(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_BASE}/admin/passcode/set`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ passcode: clean }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.detail || `Failed (${res.status})`);
+      }
+      if (data?.passcodeToken && user.email && typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(
+            `hm_admin_passcode_${user.email.trim().toLowerCase()}`,
+            data.passcodeToken
+          );
+        } catch {
+          // ignore
+        }
+      }
+      setNewPasscode("");
+      setConfirmPasscode("");
+      setPasscodeEnabled(true);
+      setPasscodeUpdatedAt(data?.updatedAt || new Date().toISOString());
+      setPasscodeUpdatedBy(data?.updatedBy || user.email || null);
+      onStatusMsg({
+        type: "ok",
+        text: "Master Passcode updated! All other devices will be prompted on next sign-in.",
+      });
+    } catch (err) {
+      onStatusMsg({
+        type: "err",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Could not save master passcode.",
+      });
+    } finally {
+      setSavingPasscode(false);
+    }
+  };
+
+  const handleDisableMasterPasscode = async () => {
+    if (!user) return;
+    setSavingPasscode(true);
+    onStatusMsg(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_BASE}/admin/passcode`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => null);
+        throw new Error(d?.detail || `Failed (${res.status})`);
+      }
+      setPasscodeEnabled(false);
+      setNewPasscode("");
+      setConfirmPasscode("");
+      onStatusMsg({
+        type: "ok",
+        text: "Master Passcode disabled.",
+      });
+    } catch (err) {
+      onStatusMsg({
+        type: "err",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Could not disable master passcode.",
+      });
+    } finally {
+      setSavingPasscode(false);
+    }
+  };
 
   const toggleSection = (key: AdminSectionKey) => {
     setSelectedSections((prev) =>
@@ -211,6 +347,103 @@ export function AccessControlPanel({
 
   return (
     <div className="space-y-6">
+      {/* Master Admin Passcode Lock (New Sign-In Protection) */}
+      <form
+        onSubmit={handleSaveMasterPasscode}
+        className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D4AF37]/15 text-[#F2D779]">
+              <KeyRound className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-extrabold text-white">
+                  Master Admin Passcode
+                </h3>
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${
+                    passcodeEnabled
+                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                      : "border-amber-500/40 bg-amber-500/12 text-amber-300"
+                  }`}
+                >
+                  {passcodeEnabled ? "Active" : "Not Set"}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Asked once on every new sign-in / new device (remembered for 30
+                days on trusted devices, rate-limited to 5 tries / 15 min).
+                {passcodeUpdatedAt && passcodeEnabled && (
+                  <span className="ml-1 text-zinc-500">
+                    Updated {new Date(passcodeUpdatedAt).toLocaleDateString("en-IN")}
+                    {passcodeUpdatedBy ? ` by ${passcodeUpdatedBy}` : ""}.
+                  </span>
+                )}
+              </p>
+            </div>
+          </div>
+
+          {passcodeEnabled && (
+            <button
+              type="button"
+              disabled={savingPasscode}
+              onClick={() => void handleDisableMasterPasscode()}
+              className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[11px] font-bold text-red-300 transition hover:bg-red-500/20 disabled:opacity-50"
+            >
+              Disable Passcode
+            </button>
+          )}
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="relative">
+            <input
+              type={showNewPasscode ? "text" : "password"}
+              maxLength={64}
+              value={newPasscode}
+              onChange={(e) => setNewPasscode(e.target.value)}
+              placeholder={
+                passcodeEnabled ? "New master passcode..." : "Set master passcode..."
+              }
+              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 py-2 pr-9 pl-3 font-mono text-xs font-bold text-[#F2D779] placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowNewPasscode((s) => !s)}
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
+            >
+              {showNewPasscode ? (
+                <EyeOff className="h-3.5 w-3.5" />
+              ) : (
+                <Eye className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </div>
+          <input
+            type={showNewPasscode ? "text" : "password"}
+            maxLength={64}
+            value={confirmPasscode}
+            onChange={(e) => setConfirmPasscode(e.target.value)}
+            placeholder="Confirm passcode..."
+            className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs font-bold text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={savingPasscode || !newPasscode.trim()}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755] disabled:opacity-50"
+          >
+            {savingPasscode ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <KeyRound className="h-3.5 w-3.5" />
+            )}
+            <span>{passcodeEnabled ? "Rotate Passcode" : "Enable Passcode"}</span>
+          </button>
+        </div>
+      </form>
+
       {/* Header Banner */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D4AF37]/30 bg-gradient-to-br from-zinc-900 to-zinc-950 p-5">
         <div className="flex items-start gap-3">
