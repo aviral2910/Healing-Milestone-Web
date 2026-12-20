@@ -41,6 +41,7 @@ interface ProjectExpenseItem {
   expenseDate: string;
   nextBillingDate?: string | null;
   paymentMode?: string | null;
+  paymentUrl?: string | null;
   receiptUrl?: string | null;
   notes?: string | null;
   createdBy?: string | null;
@@ -241,6 +242,7 @@ export function ExpensesPanel({
   const [trackNextBill, setTrackNextBill] = useState(false);
   const [nextBillingDateInput, setNextBillingDateInput] = useState("");
   const [paymentModeInput, setPaymentModeInput] = useState("UPI");
+  const [paymentUrlInput, setPaymentUrlInput] = useState("");
   const [receiptUrlInput, setReceiptUrlInput] = useState("");
   const [notesInput, setNotesInput] = useState("");
   const [saving, setSaving] = useState(false);
@@ -305,6 +307,7 @@ export function ExpensesPanel({
     setTrackNextBill(false);
     setNextBillingDateInput("");
     setPaymentModeInput("UPI");
+    setPaymentUrlInput("");
     setReceiptUrlInput("");
     setNotesInput("");
     setAddingCat(false);
@@ -323,6 +326,7 @@ export function ExpensesPanel({
     setTrackNextBill(false);
     setNextBillingDateInput("");
     setPaymentModeInput(exp.paymentMode || "UPI");
+    setPaymentUrlInput(exp.paymentUrl || "");
     setReceiptUrlInput("");
     setNotesInput("");
     setAddingCat(false);
@@ -341,6 +345,7 @@ export function ExpensesPanel({
     setTrackNextBill(Boolean(exp.nextBillingDate));
     setNextBillingDateInput(exp.nextBillingDate || "");
     setPaymentModeInput(exp.paymentMode || "UPI");
+    setPaymentUrlInput(exp.paymentUrl || "");
     setReceiptUrlInput(exp.receiptUrl || "");
     setNotesInput(exp.notes || "");
     setAddingCat(false);
@@ -409,6 +414,7 @@ export function ExpensesPanel({
               ? null
               : nextBillingDateInput.trim() || null,
           paymentMode: paymentModeInput || null,
+          paymentUrl: paymentUrlInput.trim() || null,
           receiptUrl: receiptUrlInput.trim() || null,
           notes: notesInput.trim() || null,
         }),
@@ -616,6 +622,7 @@ export function ExpensesPanel({
       "Amount (INR)",
       "Next Billing Date",
       "Payment Mode",
+      "Payment URL",
       "Receipt URL",
       "Notes",
     ];
@@ -636,6 +643,7 @@ export function ExpensesPanel({
           e.amountRupees,
           e.nextBillingDate || "",
           e.paymentMode || "",
+          e.paymentUrl || "",
           e.receiptUrl || "",
           e.notes || "",
         ]
@@ -856,26 +864,39 @@ export function ExpensesPanel({
                         ({formatShortDate(bill.nextBillingDate)})
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMarkPaidTarget(bill);
-                        setMarkPaidAmount(
-                          bill.billingType === "pay_per_use"
-                            ? ""
-                            : String(bill.amountRupees)
-                        );
-                        setMarkPaidDate(todayIso());
-                      }}
-                      className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-1 text-[10px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/20"
-                    >
-                      <CheckCircle2 className="h-3 w-3" />
-                      <span>
-                        {bill.billingType === "pay_per_use"
-                          ? "Log Bill"
-                          : "Mark Paid"}
-                      </span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {bill.paymentUrl && (
+                        <a
+                          href={bill.paymentUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/12 px-2.5 py-1 text-[10px] font-extrabold text-[#F2D779] transition hover:bg-[#D4AF37]/25"
+                        >
+                          <span>Pay</span>
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMarkPaidTarget(bill);
+                          setMarkPaidAmount(
+                            bill.billingType === "pay_per_use"
+                              ? ""
+                              : String(bill.amountRupees)
+                          );
+                          setMarkPaidDate(todayIso());
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-1 text-[10px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/20"
+                      >
+                        <CheckCircle2 className="h-3 w-3" />
+                        <span>
+                          {bill.billingType === "pay_per_use"
+                            ? "Log Bill"
+                            : "Mark Paid"}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -1117,12 +1138,23 @@ export function ExpensesPanel({
                             {exp.paymentMode}
                           </span>
                         )}
+                        {exp.paymentUrl && (
+                          <a
+                            href={exp.paymentUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2 py-0.5 text-[10px] font-extrabold text-[#F2D779] hover:bg-[#D4AF37]/20"
+                          >
+                            <span>Pay Page</span>
+                            <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        )}
                         {exp.receiptUrl && (
                           <a
                             href={exp.receiptUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 font-bold text-[#F2D779] hover:underline"
+                            className="inline-flex items-center gap-1 font-bold text-zinc-300 hover:text-white hover:underline"
                           >
                             <ExternalLink className="h-3 w-3" />
                             Receipt
@@ -1478,8 +1510,21 @@ export function ExpensesPanel({
                 </div>
               </div>
 
-              {/* Receipt Link & Notes */}
+              {/* Payment Page Link & Receipt Link */}
               <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-[#F2D779]">
+                    Payment / Billing Page Link (Optional)
+                  </label>
+                  <input
+                    type="url"
+                    maxLength={1000}
+                    value={paymentUrlInput}
+                    onChange={(e) => setPaymentUrlInput(e.target.value)}
+                    placeholder="https://dashboard.render.com/billing"
+                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
+                  />
+                </div>
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-zinc-400">
                     Receipt / Bill Link (Optional)
@@ -1493,19 +1538,20 @@ export function ExpensesPanel({
                     className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-[11px] font-bold text-zinc-400">
-                    Notes (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={1000}
-                    value={notesInput}
-                    onChange={(e) => setNotesInput(e.target.value)}
-                    placeholder="e.g. Auto-debit on 1st"
-                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
-                  />
-                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-zinc-400">
+                  Notes (Optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={1000}
+                  value={notesInput}
+                  onChange={(e) => setNotesInput(e.target.value)}
+                  placeholder="e.g. Auto-debit on 1st"
+                  className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
+                />
               </div>
             </div>
 
