@@ -6,6 +6,8 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Download,
   ExternalLink,
   Loader2,
@@ -224,10 +226,13 @@ export function ExpensesPanel({
   });
   const [loading, setLoading] = useState(false);
 
-  // Filters
+  // Filters & grouped card expansion
   const [billingFilter, setBillingFilter] = useState<"all" | BillingType>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
+    {}
+  );
 
   // Add / Edit Bottom Sheet
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -315,14 +320,19 @@ export function ExpensesPanel({
     setSheetOpen(true);
   };
 
-  const openPastBillSheet = (exp: ProjectExpenseItem) => {
+  const openPastBillSheet = (
+    exp: ProjectExpenseItem,
+    suggestedDate?: string
+  ) => {
     setEditingId(null);
     setTitleInput(exp.title);
     setCategoryInput(exp.category);
     setVendorInput(exp.vendor || "");
     setBillingTypeInput(exp.billingType);
     setAmountInput("");
-    setExpenseDateInput(addMonthsIso(exp.expenseDate || todayIso(), -1));
+    setExpenseDateInput(
+      suggestedDate || addMonthsIso(exp.expenseDate || todayIso(), -1)
+    );
     setTrackNextBill(false);
     setNextBillingDateInput("");
     setPaymentModeInput(exp.paymentMode || "UPI");
@@ -597,6 +607,75 @@ export function ExpensesPanel({
     () => filteredExpenses.reduce((sum, e) => sum + e.amountPaise, 0),
     [filteredExpenses]
   );
+
+  // Group recurring / pay-per-use expenses belonging to the same item into 1 card
+  const displayEntries = useMemo(() => {
+    type SingleEntry = { kind: "single"; item: ProjectExpenseItem };
+    type GroupEntry = {
+      kind: "group";
+      key: string;
+      title: string;
+      category: string;
+      vendor: string | null;
+      billingType: BillingType;
+      items: ProjectExpenseItem[];
+      paidItems: ProjectExpenseItem[];
+      totalPaise: number;
+      activeItem: ProjectExpenseItem;
+      nextBillingDate: string | null;
+      paymentUrl: string | null;
+    };
+
+    const result: (SingleEntry | GroupEntry)[] = [];
+    const groupMap = new Map<string, GroupEntry>();
+
+    for (const exp of filteredExpenses) {
+      if (exp.billingType === "one_time") {
+        result.push({ kind: "single", item: exp });
+        continue;
+      }
+      const key = [
+        exp.billingType,
+        exp.category.trim().toLowerCase(),
+        (exp.vendor || "").trim().toLowerCase(),
+        exp.title.trim().toLowerCase(),
+      ].join("|");
+
+      let group = groupMap.get(key);
+      if (!group) {
+        group = {
+          kind: "group",
+          key,
+          title: exp.title,
+          category: exp.category,
+          vendor: exp.vendor || null,
+          billingType: exp.billingType,
+          items: [],
+          paidItems: [],
+          totalPaise: 0,
+          activeItem: exp,
+          nextBillingDate: exp.nextBillingDate || null,
+          paymentUrl: exp.paymentUrl || null,
+        };
+        groupMap.set(key, group);
+        result.push(group);
+      }
+      group.items.push(exp);
+      if (exp.amountPaise > 0) {
+        group.paidItems.push(exp);
+        group.totalPaise += exp.amountPaise;
+      }
+      if (exp.nextBillingDate && !group.nextBillingDate) {
+        group.nextBillingDate = exp.nextBillingDate;
+        group.activeItem = exp;
+      }
+      if (exp.paymentUrl && !group.paymentUrl) {
+        group.paymentUrl = exp.paymentUrl;
+      }
+    }
+
+    return result;
+  }, [filteredExpenses]);
 
   const vendorChips = useMemo(() => {
     const catSuggestions =
@@ -1086,131 +1165,355 @@ export function ExpensesPanel({
           </div>
         ) : (
           <div className="space-y-2.5">
-            {filteredExpenses.map((exp) => {
-              const catStyle = getCategoryStyle(exp.category);
-              const btMeta =
-                BILLING_TYPE_META[exp.billingType] || BILLING_TYPE_META.one_time;
-              return (
-                <div
-                  key={exp.id}
-                  className="rounded-2xl border border-zinc-800/90 bg-zinc-900/75 p-4 transition hover:border-zinc-700"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-extrabold text-white">
-                          {exp.title}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${catStyle.pill}`}
-                        >
+            {displayEntries.map((entry) => {
+              if (entry.kind === "single") {
+                const exp = entry.item;
+                const catStyle = getCategoryStyle(exp.category);
+                const btMeta =
+                  BILLING_TYPE_META[exp.billingType] ||
+                  BILLING_TYPE_META.one_time;
+                return (
+                  <div
+                    key={exp.id}
+                    className="rounded-2xl border border-zinc-800/90 bg-zinc-900/75 p-4 transition hover:border-zinc-700"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-extrabold text-white">
+                            {exp.title}
+                          </span>
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${catStyle.dot}`}
-                          />
-                          {exp.category}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${btMeta.pill}`}
-                        >
-                          {exp.billingType !== "one_time" && (
-                            <Repeat className="h-2.5 w-2.5" />
-                          )}
-                          {btMeta.label}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-400">
-                        {exp.vendor && (
-                          <span className="inline-flex items-center gap-1 font-semibold text-zinc-200">
-                            <Building2 className="h-3 w-3 text-[#D4AF37]" />
-                            {exp.vendor}
-                          </span>
-                        )}
-                        <span>Paid: {formatShortDate(exp.expenseDate)}</span>
-                        {exp.nextBillingDate && (
-                          <span className="inline-flex items-center gap-1 font-semibold text-sky-300">
-                            <CalendarClock className="h-3 w-3" />
-                            Next Bill: {formatShortDate(exp.nextBillingDate)}
-                          </span>
-                        )}
-                        {exp.paymentMode && (
-                          <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
-                            {exp.paymentMode}
-                          </span>
-                        )}
-                        {exp.paymentUrl && (
-                          <a
-                            href={exp.paymentUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2 py-0.5 text-[10px] font-extrabold text-[#F2D779] hover:bg-[#D4AF37]/20"
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${catStyle.pill}`}
                           >
-                            <span>Pay Page</span>
-                            <ExternalLink className="h-2.5 w-2.5" />
-                          </a>
-                        )}
-                        {exp.receiptUrl && (
-                          <a
-                            href={exp.receiptUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 font-bold text-zinc-300 hover:text-white hover:underline"
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${catStyle.dot}`}
+                            />
+                            {exp.category}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${btMeta.pill}`}
                           >
-                            <ExternalLink className="h-3 w-3" />
-                            Receipt
-                          </a>
-                        )}
-                      </div>
-
-                      {exp.notes && (
-                        <p className="text-[11px] text-zinc-500">{exp.notes}</p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2.5">
-                      <div className="text-right">
-                        <div className="text-base font-extrabold text-white">
-                          {exp.amountPaise > 0
-                            ? formatInr(exp.amountPaise)
-                            : "TBD"}
+                            {btMeta.label}
+                          </span>
                         </div>
-                        {exp.amountPaise === 0 && (
-                          <div className="text-[10px] font-semibold text-sky-400">
-                            Upcoming bill
-                          </div>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-400">
+                          {exp.vendor && (
+                            <span className="inline-flex items-center gap-1 font-semibold text-zinc-200">
+                              <Building2 className="h-3 w-3 text-[#D4AF37]" />
+                              {exp.vendor}
+                            </span>
+                          )}
+                          <span>Paid: {formatShortDate(exp.expenseDate)}</span>
+                          {exp.paymentMode && (
+                            <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300">
+                              {exp.paymentMode}
+                            </span>
+                          )}
+                          {exp.paymentUrl && (
+                            <a
+                              href={exp.paymentUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2 py-0.5 text-[10px] font-extrabold text-[#F2D779] hover:bg-[#D4AF37]/20"
+                            >
+                              <span>Pay Page</span>
+                              <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                          {exp.receiptUrl && (
+                            <a
+                              href={exp.receiptUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 font-bold text-zinc-300 hover:text-white hover:underline"
+                            >
+                              <ExternalLink className="h-3 w-3" />
+                              Receipt
+                            </a>
+                          )}
+                        </div>
+
+                        {exp.notes && (
+                          <p className="text-[11px] text-zinc-500">
+                            {exp.notes}
+                          </p>
                         )}
                       </div>
-                      <div className="flex items-center gap-1">
-                        {exp.billingType !== "one_time" && (
+
+                      <div className="flex items-center gap-2.5">
+                        <div className="text-right">
+                          <div className="text-base font-extrabold text-white">
+                            {formatInr(exp.amountPaise)}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1">
                           <button
                             type="button"
-                            title="Log a past month bill for this vendor"
-                            onClick={() => openPastBillSheet(exp)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-[10px] font-bold text-zinc-300 transition hover:border-[#D4AF37]/50 hover:text-[#F2D779]"
+                            title="Edit expense"
+                            onClick={() => openEditSheet(exp)}
+                            className="rounded-xl border border-zinc-800 bg-zinc-950 p-2 text-zinc-400 transition hover:border-zinc-600 hover:text-white"
                           >
-                            <Plus className="h-3 w-3" />
-                            <span className="hidden sm:inline">Past Bill</span>
+                            <Pencil className="h-3.5 w-3.5" />
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          title="Edit expense"
-                          onClick={() => openEditSheet(exp)}
-                          className="rounded-xl border border-zinc-800 bg-zinc-950 p-2 text-zinc-400 transition hover:border-zinc-600 hover:text-white"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          title="Delete expense"
-                          onClick={() => setDeleteTarget(exp)}
-                          className="rounded-xl border border-zinc-800 bg-zinc-950 p-2 text-zinc-500 transition hover:border-red-500/40 hover:text-red-400"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                          <button
+                            type="button"
+                            title="Delete expense"
+                            onClick={() => setDeleteTarget(exp)}
+                            className="rounded-xl border border-zinc-800 bg-zinc-950 p-2 text-zinc-500 transition hover:border-red-500/40 hover:text-red-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
+                );
+              }
+
+              // Grouped Pay-Per-Use / Monthly Fixed / Yearly Card
+              const catStyle = getCategoryStyle(entry.category);
+              const btMeta =
+                BILLING_TYPE_META[entry.billingType] ||
+                BILLING_TYPE_META.pay_per_use;
+              const isExpanded = Boolean(expandedGroups[entry.key]);
+              const oldestPaid =
+                entry.paidItems[entry.paidItems.length - 1] || entry.activeItem;
+
+              return (
+                <div
+                  key={entry.key}
+                  className="overflow-hidden rounded-2xl border border-zinc-800/90 bg-zinc-900/80 transition hover:border-zinc-700"
+                >
+                  <div className="p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-extrabold text-white">
+                            {entry.title}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${catStyle.pill}`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${catStyle.dot}`}
+                            />
+                            {entry.category}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${btMeta.pill}`}
+                          >
+                            <Repeat className="h-2.5 w-2.5" />
+                            {btMeta.label}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-400">
+                          {entry.vendor && (
+                            <span className="inline-flex items-center gap-1 font-semibold text-zinc-200">
+                              <Building2 className="h-3 w-3 text-[#D4AF37]" />
+                              {entry.vendor}
+                            </span>
+                          )}
+                          <span>
+                            {entry.paidItems.length}{" "}
+                            {entry.paidItems.length === 1 ? "bill" : "bills"}{" "}
+                            logged
+                          </span>
+                          {entry.nextBillingDate && (
+                            <span className="inline-flex items-center gap-1 font-semibold text-sky-300">
+                              <CalendarClock className="h-3 w-3" />
+                              Next Bill: {formatShortDate(entry.nextBillingDate)}
+                            </span>
+                          )}
+                          {entry.paymentUrl && (
+                            <a
+                              href={entry.paymentUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2 py-0.5 text-[10px] font-extrabold text-[#F2D779] hover:bg-[#D4AF37]/20"
+                            >
+                              <span>Pay Page</span>
+                              <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="text-right">
+                        <div className="text-base font-extrabold text-white">
+                          {entry.totalPaise > 0
+                            ? formatInr(entry.totalPaise)
+                            : "TBD"}
+                        </div>
+                        <div className="text-[10px] text-zinc-500">
+                          {entry.paidItems.length > 1
+                            ? `Total (${entry.paidItems.length} bills)`
+                            : entry.paidItems.length === 1
+                              ? formatShortDate(entry.paidItems[0].expenseDate)
+                              : "Upcoming cycle"}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Grouped Card Quick Actions */}
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedGroups((prev) => ({
+                            ...prev,
+                            [entry.key]: !prev[entry.key],
+                          }))
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-[11px] font-bold text-zinc-200 transition hover:border-zinc-600 hover:text-white"
+                      >
+                        {isExpanded ? (
+                          <ChevronUp className="h-3.5 w-3.5 text-[#D4AF37]" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5 text-[#D4AF37]" />
+                        )}
+                        <span>
+                          {isExpanded ? "Hide" : "View"} History (
+                          {entry.items.length})
+                        </span>
+                      </button>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openPastBillSheet(
+                              entry.activeItem,
+                              addMonthsIso(
+                                oldestPaid.expenseDate || todayIso(),
+                                -1
+                              )
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/12 px-3 py-1.5 text-[11px] font-extrabold text-[#F2D779] transition hover:bg-[#D4AF37]/20"
+                        >
+                          <Plus className="h-3 w-3" />
+                          <span>Add Past Bill</span>
+                        </button>
+
+                        {entry.nextBillingDate ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMarkPaidTarget(entry.activeItem);
+                              setMarkPaidAmount(
+                                entry.billingType === "pay_per_use"
+                                  ? ""
+                                  : String(entry.activeItem.amountRupees)
+                              );
+                              setMarkPaidDate(todayIso());
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/12 px-3 py-1.5 text-[11px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/20"
+                          >
+                            <CheckCircle2 className="h-3 w-3" />
+                            <span>
+                              {entry.billingType === "pay_per_use"
+                                ? "Log Upcoming Bill"
+                                : "Mark Paid"}
+                            </span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              openEditSheet(entry.activeItem);
+                              setTrackNextBill(true);
+                              const base =
+                                entry.activeItem.expenseDate || todayIso();
+                              setNextBillingDateInput(
+                                entry.billingType === "yearly"
+                                  ? addMonthsIso(base, 12)
+                                  : addMonthsIso(base, 1)
+                              );
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full border border-sky-500/40 bg-sky-500/12 px-3 py-1.5 text-[11px] font-extrabold text-sky-300 transition hover:bg-sky-500/20"
+                          >
+                            <CalendarClock className="h-3 w-3" />
+                            <span>Set Due Date</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Expanded Monthly History Rows inside the same card */}
+                  {isExpanded && (
+                    <div className="divide-y divide-zinc-800/70 border-t border-zinc-800 bg-zinc-950/60">
+                      {entry.items.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-zinc-200">
+                                {item.amountPaise > 0
+                                  ? formatShortDate(item.expenseDate)
+                                  : "Upcoming Cycle (TBD)"}
+                              </span>
+                              {item.nextBillingDate && (
+                                <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+                                  Next: {formatShortDate(item.nextBillingDate)}
+                                </span>
+                              )}
+                              {item.paymentMode && item.amountPaise > 0 && (
+                                <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400">
+                                  {item.paymentMode}
+                                </span>
+                              )}
+                              {item.receiptUrl && (
+                                <a
+                                  href={item.receiptUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#F2D779] hover:underline"
+                                >
+                                  <ExternalLink className="h-2.5 w-2.5" />
+                                  Receipt
+                                </a>
+                              )}
+                            </div>
+                            {item.notes && (
+                              <div className="text-[11px] text-zinc-500">
+                                {item.notes}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-extrabold text-white">
+                              {item.amountPaise > 0
+                                ? formatInr(item.amountPaise)
+                                : "TBD"}
+                            </span>
+                            <button
+                              type="button"
+                              title="Edit bill"
+                              onClick={() => openEditSheet(item)}
+                              className="rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 hover:text-white"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Delete bill"
+                              onClick={() => setDeleteTarget(item)}
+                              className="rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-500 hover:text-red-400"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
