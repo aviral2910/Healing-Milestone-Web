@@ -53,6 +53,7 @@ interface ExpenseSummary {
   monthlyFixedPaise: number;
   upcoming30DaysCount: number;
   upcoming30DaysPaise: number;
+  upcoming30DaysVariableCount?: number;
   categoryTotalsPaise: Record<string, number>;
 }
 
@@ -237,6 +238,7 @@ export function ExpensesPanel({
     useState<BillingType>("one_time");
   const [amountInput, setAmountInput] = useState("");
   const [expenseDateInput, setExpenseDateInput] = useState(todayIso);
+  const [trackNextBill, setTrackNextBill] = useState(false);
   const [nextBillingDateInput, setNextBillingDateInput] = useState("");
   const [paymentModeInput, setPaymentModeInput] = useState("UPI");
   const [receiptUrlInput, setReceiptUrlInput] = useState("");
@@ -300,8 +302,27 @@ export function ExpensesPanel({
     setBillingTypeInput("one_time");
     setAmountInput("");
     setExpenseDateInput(today);
+    setTrackNextBill(false);
     setNextBillingDateInput("");
     setPaymentModeInput("UPI");
+    setReceiptUrlInput("");
+    setNotesInput("");
+    setAddingCat(false);
+    setNewCatName("");
+    setSheetOpen(true);
+  };
+
+  const openPastBillSheet = (exp: ProjectExpenseItem) => {
+    setEditingId(null);
+    setTitleInput(exp.title);
+    setCategoryInput(exp.category);
+    setVendorInput(exp.vendor || "");
+    setBillingTypeInput(exp.billingType);
+    setAmountInput("");
+    setExpenseDateInput(addMonthsIso(exp.expenseDate || todayIso(), -1));
+    setTrackNextBill(false);
+    setNextBillingDateInput("");
+    setPaymentModeInput(exp.paymentMode || "UPI");
     setReceiptUrlInput("");
     setNotesInput("");
     setAddingCat(false);
@@ -315,8 +336,9 @@ export function ExpensesPanel({
     setCategoryInput(exp.category);
     setVendorInput(exp.vendor || "");
     setBillingTypeInput(exp.billingType);
-    setAmountInput(String(exp.amountRupees));
+    setAmountInput(exp.amountPaise > 0 ? String(exp.amountRupees) : "");
     setExpenseDateInput(exp.expenseDate || todayIso());
+    setTrackNextBill(Boolean(exp.nextBillingDate));
     setNextBillingDateInput(exp.nextBillingDate || "");
     setPaymentModeInput(exp.paymentMode || "UPI");
     setReceiptUrlInput(exp.receiptUrl || "");
@@ -329,23 +351,36 @@ export function ExpensesPanel({
   const handleSelectBillingType = (bt: BillingType) => {
     setBillingTypeInput(bt);
     if (bt === "one_time") {
+      setTrackNextBill(false);
       setNextBillingDateInput("");
-    } else if (!nextBillingDateInput) {
+    } else {
       const base = expenseDateInput || todayIso();
-      setNextBillingDateInput(
-        bt === "yearly" ? addMonthsIso(base, 12) : addMonthsIso(base, 1)
-      );
+      setTrackNextBill(true);
+      if (!nextBillingDateInput) {
+        setNextBillingDateInput(
+          bt === "yearly" ? addMonthsIso(base, 12) : addMonthsIso(base, 1)
+        );
+      }
     }
   };
 
   const handleSaveExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
-    const amt = parseFloat(amountInput);
-    if (!titleInput.trim() || Number.isNaN(amt) || amt <= 0) {
+    const isTbdUpcoming =
+      billingTypeInput === "pay_per_use" &&
+      trackNextBill &&
+      Boolean(nextBillingDateInput.trim()) &&
+      !amountInput.trim();
+    const amt = isTbdUpcoming ? 0 : parseFloat(amountInput);
+    if (
+      !titleInput.trim() ||
+      Number.isNaN(amt) ||
+      (!isTbdUpcoming && amt <= 0)
+    ) {
       onStatusMsg({
         type: "err",
-        text: "Please enter a valid title and amount greater than 0.",
+        text: "Please enter a valid title and amount (or leave amount blank only for an upcoming Pay-Per-Use bill).",
       });
       return;
     }
@@ -370,7 +405,7 @@ export function ExpensesPanel({
           amountRupees: amt,
           expenseDate: expenseDateInput || todayIso(),
           nextBillingDate:
-            billingTypeInput === "one_time"
+            billingTypeInput === "one_time" || !trackNextBill
               ? null
               : nextBillingDateInput.trim() || null,
           paymentMode: paymentModeInput || null,
@@ -705,11 +740,18 @@ export function ExpensesPanel({
             Due Next 30 Days
           </div>
           <div className="mt-1 text-2xl font-extrabold text-sky-300">
-            {formatInr(summary.upcoming30DaysPaise)}
+            {summary.upcoming30DaysPaise > 0
+              ? formatInr(summary.upcoming30DaysPaise)
+              : (summary.upcoming30DaysVariableCount || 0) > 0
+                ? "Variable"
+                : "₹0"}
           </div>
           <div className="text-[10px] text-zinc-500">
             {summary.upcoming30DaysCount}{" "}
-            {summary.upcoming30DaysCount === 1 ? "bill" : "bills"} scheduled
+            {summary.upcoming30DaysCount === 1 ? "bill" : "bills"}
+            {(summary.upcoming30DaysVariableCount || 0) > 0
+              ? ` (${summary.upcoming30DaysVariableCount} pay-per-use)`
+              : " scheduled"}
           </div>
         </div>
       </div>
@@ -769,11 +811,24 @@ export function ExpensesPanel({
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
-                      <div className="text-sm font-extrabold text-white">
-                        {formatInr(bill.amountPaise)}
-                      </div>
+                      {bill.billingType === "pay_per_use" ? (
+                        <div>
+                          <div className="text-xs font-extrabold text-sky-300">
+                            Variable
+                          </div>
+                          <div className="text-[10px] text-zinc-500">
+                            {bill.amountPaise > 0
+                              ? `Last: ${formatInr(bill.amountPaise)}`
+                              : "Amount TBD"}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-sm font-extrabold text-white">
+                          {formatInr(bill.amountPaise)}
+                        </div>
+                      )}
                       <span
-                        className={`inline-block rounded-full border px-1.5 py-0.5 text-[9px] font-bold ${btMeta.pill}`}
+                        className={`mt-0.5 inline-block rounded-full border px-1.5 py-0.5 text-[9px] font-bold ${btMeta.pill}`}
                       >
                         {btMeta.short}
                       </span>
@@ -805,13 +860,21 @@ export function ExpensesPanel({
                       type="button"
                       onClick={() => {
                         setMarkPaidTarget(bill);
-                        setMarkPaidAmount(String(bill.amountRupees));
+                        setMarkPaidAmount(
+                          bill.billingType === "pay_per_use"
+                            ? ""
+                            : String(bill.amountRupees)
+                        );
                         setMarkPaidDate(todayIso());
                       }}
                       className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-1 text-[10px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/20"
                     >
                       <CheckCircle2 className="h-3 w-3" />
-                      <span>Mark Paid</span>
+                      <span>
+                        {bill.billingType === "pay_per_use"
+                          ? "Log Bill"
+                          : "Mark Paid"}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -1075,10 +1138,28 @@ export function ExpensesPanel({
                     <div className="flex items-center gap-2.5">
                       <div className="text-right">
                         <div className="text-base font-extrabold text-white">
-                          {formatInr(exp.amountPaise)}
+                          {exp.amountPaise > 0
+                            ? formatInr(exp.amountPaise)
+                            : "TBD"}
                         </div>
+                        {exp.amountPaise === 0 && (
+                          <div className="text-[10px] font-semibold text-sky-400">
+                            Upcoming bill
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center gap-1">
+                        {exp.billingType !== "one_time" && (
+                          <button
+                            type="button"
+                            title="Log a past month bill for this vendor"
+                            onClick={() => openPastBillSheet(exp)}
+                            className="inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-[10px] font-bold text-zinc-300 transition hover:border-[#D4AF37]/50 hover:text-[#F2D779]"
+                          >
+                            <Plus className="h-3 w-3" />
+                            <span className="hidden sm:inline">Past Bill</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           title="Edit expense"
@@ -1283,47 +1364,94 @@ export function ExpensesPanel({
                 </div>
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-zinc-300">
-                    Amount (₹) *
+                    Amount (₹){" "}
+                    {billingTypeInput === "pay_per_use" && trackNextBill
+                      ? "(Optional if TBD)"
+                      : "*"}
                   </label>
                   <input
                     type="number"
-                    required
-                    min="0.01"
+                    required={
+                      !(billingTypeInput === "pay_per_use" && trackNextBill)
+                    }
+                    min="0"
                     step="0.01"
                     value={amountInput}
                     onChange={(e) => setAmountInput(e.target.value)}
-                    placeholder="600"
+                    placeholder={
+                      billingTypeInput === "pay_per_use" && trackNextBill
+                        ? "TBD"
+                        : "600"
+                    }
                     className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs font-extrabold text-[#F2D779] placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
                   />
                 </div>
               </div>
 
-              {/* Dates: Paid Date + Next Billing Date */}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-[11px] font-bold text-zinc-300">
-                    Paid / Expense Date
-                  </label>
-                  <input
-                    type="date"
-                    value={expenseDateInput}
-                    onChange={(e) => setExpenseDateInput(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-semibold text-white focus:border-[#D4AF37] focus:outline-none"
-                  />
-                </div>
-
-                {billingTypeInput !== "one_time" && (
+              {/* Dates: Paid Date + Optional Upcoming Billing Tracker */}
+              <div className="space-y-2.5">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-[11px] font-bold text-sky-300">
-                      Next Billing / Renewal Date
+                    <label className="mb-1 block text-[11px] font-bold text-zinc-300">
+                      Paid / Bill Date
                     </label>
                     <input
                       type="date"
-                      value={nextBillingDateInput}
-                      onChange={(e) => setNextBillingDateInput(e.target.value)}
-                      className="w-full rounded-xl border border-sky-500/40 bg-zinc-950 px-3 py-2 text-xs font-semibold text-sky-200 focus:border-sky-400 focus:outline-none"
+                      value={expenseDateInput}
+                      onChange={(e) => setExpenseDateInput(e.target.value)}
+                      className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-semibold text-white focus:border-[#D4AF37] focus:outline-none"
                     />
                   </div>
+
+                  {billingTypeInput !== "one_time" && trackNextBill && (
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-sky-300">
+                        Next Billing / Renewal Date
+                      </label>
+                      <input
+                        type="date"
+                        value={nextBillingDateInput}
+                        onChange={(e) =>
+                          setNextBillingDateInput(e.target.value)
+                        }
+                        className="w-full rounded-xl border border-sky-500/40 bg-zinc-950 px-3 py-2 text-xs font-semibold text-sky-200 focus:border-sky-400 focus:outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {billingTypeInput !== "one_time" && (
+                  <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-zinc-800 bg-zinc-950/70 px-3 py-2 text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={trackNextBill}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setTrackNextBill(checked);
+                        if (checked && !nextBillingDateInput) {
+                          const base = expenseDateInput || todayIso();
+                          setNextBillingDateInput(
+                            billingTypeInput === "yearly"
+                              ? addMonthsIso(base, 12)
+                              : addMonthsIso(base, 1)
+                          );
+                        }
+                        if (!checked) {
+                          setNextBillingDateInput("");
+                        }
+                      }}
+                      className="mt-0.5 h-3.5 w-3.5 accent-[#D4AF37]"
+                    />
+                    <span className="text-zinc-300">
+                      <span className="font-bold text-white">
+                        Track upcoming billing date
+                      </span>{" "}
+                      <span className="text-zinc-500">
+                        — turn OFF when logging past months (e.g. Sep, Oct, Nov)
+                        so only the active bill shows in Upcoming.
+                      </span>
+                    </span>
+                  </label>
                 )}
               </div>
 
@@ -1418,7 +1546,9 @@ export function ExpensesPanel({
             className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-[#121216] p-5 shadow-2xl"
           >
             <h3 className="text-sm font-extrabold text-white">
-              Mark Bill as Paid
+              {markPaidTarget.billingType === "pay_per_use"
+                ? "Log Final Cycle Bill"
+                : "Mark Bill as Paid"}
             </h3>
             <p className="mt-1 text-xs text-zinc-400">
               {markPaidTarget.title}
@@ -1427,15 +1557,21 @@ export function ExpensesPanel({
             <div className="mt-4 space-y-3">
               <div>
                 <label className="mb-1 block text-[11px] font-bold text-zinc-300">
-                  Amount Paid (₹)
+                  Final Amount Paid (₹)
                 </label>
                 <input
                   type="number"
+                  autoFocus
                   min="0.01"
                   step="0.01"
                   value={markPaidAmount}
                   onChange={(e) => setMarkPaidAmount(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-sm font-extrabold text-[#F2D779] focus:border-[#D4AF37] focus:outline-none"
+                  placeholder={
+                    markPaidTarget.amountPaise > 0
+                      ? `Last bill: ${markPaidTarget.amountRupees}`
+                      : "Enter final bill amount"
+                  }
+                  className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-sm font-extrabold text-[#F2D779] placeholder-zinc-600 focus:border-[#D4AF37] focus:outline-none"
                 />
               </div>
               <div>
