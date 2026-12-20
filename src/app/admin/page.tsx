@@ -303,6 +303,8 @@ export default function AwarenessAdminPage() {
     Boolean(user?.email) && ADMIN_EMAILS.has(user!.email!.toLowerCase());
 
   const [checkingAccess, setCheckingAccess] = useState(false);
+  const [accessCheckNonce, setAccessCheckNonce] = useState(0);
+  const [accessCheckError, setAccessCheckError] = useState<string | null>(null);
   const [allowedSections, setAllowedSections] = useState<
     ("awareness" | "tags" | "distribution" | "expenses" | "access")[]
   >([]);
@@ -312,6 +314,7 @@ export default function AwarenessAdminPage() {
     if (!user) {
       setAllowedSections([]);
       setAccessLabel(null);
+      setAccessCheckError(null);
       setCheckingAccess(false);
       return;
     }
@@ -324,17 +327,22 @@ export default function AwarenessAdminPage() {
         "access",
       ]);
       setAccessLabel("Super Admin");
+      setAccessCheckError(null);
       setCheckingAccess(false);
       return;
     }
     let active = true;
     setCheckingAccess(true);
+    setAccessCheckError(null);
     (async () => {
       try {
-        const token = await user.getIdToken();
+        const token = await user.getIdToken(accessCheckNonce > 0);
         const res = await fetch(
           "https://healing-milestones-api.onrender.com/api/tags-qr/admin/me",
-          { headers: { Authorization: `Bearer ${token}` } }
+          {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: "no-store",
+          }
         );
         if (!active) return;
         if (res.ok) {
@@ -349,14 +357,24 @@ export default function AwarenessAdminPage() {
             : [];
           setAllowedSections(list);
           setAccessLabel(data.label || (list.length > 0 ? "Team Admin" : null));
+          setAccessCheckError(null);
         } else {
+          const errBody = await res.json().catch(() => null);
           setAllowedSections([]);
           setAccessLabel(null);
+          setAccessCheckError(
+            errBody?.detail || `Server returned ${res.status}. Tap Re-check Access.`
+          );
         }
-      } catch {
+      } catch (err) {
         if (active) {
           setAllowedSections([]);
           setAccessLabel(null);
+          setAccessCheckError(
+            err instanceof Error
+              ? err.message
+              : "Could not reach server. Tap Re-check Access."
+          );
         }
       } finally {
         if (active) setCheckingAccess(false);
@@ -365,7 +383,7 @@ export default function AwarenessAdminPage() {
     return () => {
       active = false;
     };
-  }, [user, isSuperAdmin]);
+  }, [user, isSuperAdmin, accessCheckNonce]);
 
   const isAdmin = isSuperAdmin || allowedSections.length > 0;
 
@@ -1856,17 +1874,34 @@ ${artworkEls.join("\n")}
             Access Restricted
           </h1>
           <p className="mt-2 text-sm text-zinc-400">
-            Signed in as <span className="text-white">{user.email}</span>. Ask a
-            Super Admin to grant your Gmail account access to the Admin Console.
+            Signed in as <span className="font-semibold text-white">{user.email}</span>.{" "}
+            {accessCheckError
+              ? "We couldn't verify your admin permissions right now."
+              : "Ask a Super Admin to grant this exact Gmail account access to the Admin Console."}
           </p>
-          <button
-            type="button"
-            onClick={() => logout()}
-            className="mt-6 inline-flex items-center gap-2 rounded-full border border-zinc-700 px-5 py-2.5 text-xs font-bold text-zinc-200 hover:border-zinc-500"
-          >
-            <LogOut className="h-4 w-4" />
-            <span>Sign Out</span>
-          </button>
+          {accessCheckError && (
+            <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-200">
+              {accessCheckError}
+            </div>
+          )}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setAccessCheckNonce((n) => n + 1)}
+              className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+            >
+              <RefreshCw className="h-4 w-4" />
+              <span>Re-check Access</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => logout()}
+              className="inline-flex items-center gap-2 rounded-full border border-zinc-700 px-5 py-2.5 text-xs font-bold text-zinc-200 hover:border-zinc-500"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>Sign Out</span>
+            </button>
+          </div>
         </div>
       </AwarenessShell>
     );
