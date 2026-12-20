@@ -7,6 +7,7 @@ import {
   Car,
   Check,
   Crown,
+  ListChecks,
   Loader2,
   Mail,
   Pencil,
@@ -20,7 +21,7 @@ import {
 
 const API_BASE = "https://healing-milestones-api.onrender.com/api/tags-qr";
 
-export type AdminSectionKey = "awareness" | "tags" | "distribution";
+export type AdminSectionKey = "awareness" | "tags" | "distribution" | "roadmap";
 
 interface AccessGrantItem {
   id: string;
@@ -55,6 +56,12 @@ const SECTION_META: {
     title: "Distribution Tracker",
     desc: "Create distribution packs, scan QRs & track buyers",
     icon: QrCode,
+  },
+  {
+    key: "roadmap",
+    title: "Roadmap & To-Do",
+    desc: "Plan phases, manage tasks, backlog & estimated costs",
+    icon: ListChecks,
   },
 ];
 

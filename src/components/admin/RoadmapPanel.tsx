@@ -156,9 +156,11 @@ function nextTaskStatus(current: TaskStatus): TaskStatus {
 
 export function RoadmapPanel({
   user,
+  isSuperAdmin = false,
   onStatusMsg,
 }: {
   user: User | null;
+  isSuperAdmin?: boolean;
   onStatusMsg: (msg: { type: "ok" | "err"; text: string } | null) => void;
 }) {
   const [phases, setPhases] = useState<RoadmapPhaseItem[]>([]);
@@ -618,7 +620,7 @@ export function RoadmapPanel({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {!task.linkedExpenseId && task.costType !== "free" && (
+          {isSuperAdmin && !task.linkedExpenseId && task.costType !== "free" && (
             <button
               type="button"
               onClick={() => {

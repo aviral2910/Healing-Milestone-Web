@@ -354,6 +354,7 @@ export default function AwarenessAdminPage() {
                 | "awareness"
                 | "tags"
                 | "distribution"
+                | "roadmap"
                 | "access"
               )[])
             : [];
@@ -2086,12 +2087,18 @@ ${artworkEls.join("\n")}
           </div>
         )}
 
-        {/* ROADMAP & TO-DO PANEL (Super Admin Only) */}
-        {!activeGuide && adminSection === "roadmap" && isSuperAdmin && (
-          <div>
-            <RoadmapPanel user={user} onStatusMsg={setStatusMsg} />
-          </div>
-        )}
+        {/* ROADMAP & TO-DO PANEL */}
+        {!activeGuide &&
+          adminSection === "roadmap" &&
+          allowedSections.includes("roadmap") && (
+            <div>
+              <RoadmapPanel
+                user={user}
+                isSuperAdmin={isSuperAdmin}
+                onStatusMsg={setStatusMsg}
+              />
+            </div>
+          )}
 
         {/* ACCESS CONTROL PANEL (Super Admin Only) */}
         {!activeGuide && adminSection === "access" && isSuperAdmin && (
