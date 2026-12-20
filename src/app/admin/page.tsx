@@ -3321,14 +3321,54 @@ ${art}
                           ? Math.round((b.claimed / b.count) * 100)
                           : 0;
                       const isExpanded = expandedBatch === b.batchCode;
+                      const currentStatus =
+                        b.printStatus === "pending_print"
+                          ? "not_printed"
+                          : b.printStatus;
+                      const statusMeta =
+                        currentStatus === "in_use"
+                          ? {
+                              label: "In Use",
+                              dot: "bg-violet-400",
+                              accent: "border-l-violet-500/80",
+                              pill: "border-violet-500/40 bg-violet-500/15 text-violet-300 hover:bg-violet-500/20",
+                            }
+                          : currentStatus === "printed"
+                            ? {
+                                label: "Printed",
+                                dot: "bg-emerald-400",
+                                accent: "border-l-emerald-500/80",
+                                pill: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/20",
+                              }
+                            : currentStatus === "sent_to_print"
+                              ? {
+                                  label: "Sent to Print",
+                                  dot: "bg-sky-400",
+                                  accent: "border-l-sky-500/80",
+                                  pill: "border-sky-500/40 bg-sky-500/15 text-sky-300 hover:bg-sky-500/20",
+                                }
+                              : {
+                                  label: "Not Yet Printed",
+                                  dot: "bg-amber-400",
+                                  accent: "border-l-amber-400/80",
+                                  pill: "border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/20",
+                                };
+                      const cardMenuOpen = openCardTypeMenu === b.batchCode;
+                      const cardLabel = b.printCardType || "Card Type";
+                      const statusMenuOpen = openStatusMenu === b.batchCode;
+                      const canPrintExports =
+                        b.printStatus !== "printed" &&
+                        b.printStatus !== "in_use";
+
                       return (
                         <div
                           key={b.batchCode}
-                          className="rounded-2xl border border-zinc-800 bg-zinc-900/80"
+                          className={`rounded-2xl border border-zinc-800/90 border-l-[3px] ${statusMeta.accent} bg-zinc-900/80 transition hover:border-zinc-700`}
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-4 p-4">
-                            <div className="min-w-[220px] flex-1 space-y-2">
-                              <div className="flex flex-wrap items-center gap-2">
+                          <div className="space-y-3 p-4">
+                            {/* Row 1: Identity + Status & Card Type Controls */}
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1">
                                 {editingBatchNameCode === b.batchCode ? (
                                   <form
                                     onSubmit={(e) => {
@@ -3339,7 +3379,7 @@ ${art}
                                         batchName: val,
                                       });
                                     }}
-                                    className="inline-flex items-center gap-1.5"
+                                    className="inline-flex flex-wrap items-center gap-1.5"
                                   >
                                     <input
                                       type="text"
@@ -3350,11 +3390,11 @@ ${art}
                                         setEditingBatchNameDraft(e.target.value)
                                       }
                                       placeholder="Batch name..."
-                                      className="w-44 rounded-lg border border-[#D4AF37]/60 bg-zinc-950 px-2.5 py-1 text-xs font-bold text-white focus:outline-none"
+                                      className="w-48 rounded-lg border border-[#D4AF37]/60 bg-zinc-950 px-2.5 py-1 text-xs font-bold text-white focus:outline-none"
                                     />
                                     <button
                                       type="submit"
-                                      className="rounded-lg bg-[#D4AF37] px-2 py-1 text-[10px] font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+                                      className="rounded-lg bg-[#D4AF37] px-2.5 py-1 text-[10px] font-extrabold text-zinc-950 hover:bg-[#e8c755]"
                                     >
                                       Save
                                     </button>
@@ -3369,365 +3409,357 @@ ${art}
                                     </button>
                                   </form>
                                 ) : (
-                                  <>
-                                    {b.batchName && (
-                                      <span className="text-base font-extrabold text-white">
-                                        {b.batchName}
+                                  <div className="space-y-0.5">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span
+                                        className={
+                                          b.batchName
+                                            ? "text-base font-extrabold tracking-tight text-white"
+                                            : "font-mono text-base font-extrabold text-[#F2D779]"
+                                        }
+                                      >
+                                        {b.batchName || b.batchCode}
                                       </span>
+                                      <button
+                                        type="button"
+                                        title={
+                                          b.batchName
+                                            ? "Rename batch"
+                                            : "Add batch name"
+                                        }
+                                        onClick={() => {
+                                          setEditingBatchNameCode(b.batchCode);
+                                          setEditingBatchNameDraft(
+                                            b.batchName || ""
+                                          );
+                                        }}
+                                        className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950/90 text-zinc-500 transition hover:border-[#D4AF37]/50 hover:text-[#F2D779]"
+                                      >
+                                        <Pencil className="h-3 w-3" />
+                                      </button>
+                                      {b.isSelf && (
+                                        <span className="rounded-full border border-sky-500/30 bg-sky-500/12 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+                                          Self-Created
+                                        </span>
+                                      )}
+                                    </div>
+                                    {b.batchName && (
+                                      <div className="font-mono text-[11px] font-bold text-[#D4AF37]/90">
+                                        {b.batchCode}
+                                      </div>
                                     )}
-                                    <span
-                                      className={`font-mono font-extrabold text-[#D4AF37] ${
-                                        b.batchName ? "text-xs" : "text-base"
-                                      }`}
-                                    >
-                                      {b.batchCode}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      title={
-                                        b.batchName
-                                          ? "Rename batch"
-                                          : "Name this batch"
-                                      }
-                                      onClick={() => {
-                                        setEditingBatchNameCode(b.batchCode);
-                                        setEditingBatchNameDraft(
-                                          b.batchName || ""
-                                        );
-                                      }}
-                                      className="inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[10px] font-semibold text-zinc-400 hover:border-[#D4AF37]/50 hover:text-[#D4AF37]"
-                                    >
-                                      <Pencil className="h-2.5 w-2.5" />
-                                      <span>{b.batchName ? "Rename" : "Name"}</span>
-                                    </button>
-                                  </>
+                                  </div>
                                 )}
-                                <span className="rounded-full bg-zinc-800 px-2.5 py-0.5 text-[10px] font-bold text-zinc-200">
-                                  {b.count} QR codes
-                                </span>
-                                {b.isSelf ? (
-                                  <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-bold text-sky-300">
-                                    Self-Created
-                                  </span>
-                                ) : (
-                                  <span className="rounded-full bg-[#D4AF37]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#D4AF37]">
-                                    Admin Print Batch
-                                  </span>
-                                )}
-                                <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                                  Generated
-                                </span>
                               </div>
 
-                              <div className="flex items-center gap-3 text-[11px] text-zinc-400">
-                                <div className="h-1.5 w-36 overflow-hidden rounded-full bg-zinc-800">
+                              {/* Status & Card Type Selectors */}
+                              <div className="flex flex-wrap items-center gap-2">
+                                <div className="relative">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOpenCardTypeMenu(
+                                        cardMenuOpen ? null : b.batchCode
+                                      )
+                                    }
+                                    className={`inline-flex items-center gap-1.5 rounded-full border py-1.5 pr-2.5 pl-3 text-[11px] font-bold transition ${
+                                      b.printCardType
+                                        ? "border-[#D4AF37]/40 bg-[#D4AF37]/10 text-[#F2D779] hover:bg-[#D4AF37]/20"
+                                        : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-white"
+                                    }`}
+                                  >
+                                    <Car className="h-3 w-3" />
+                                    <span>{cardLabel}</span>
+                                    <ChevronDown
+                                      className={`h-3 w-3 transition-transform ${
+                                        cardMenuOpen ? "rotate-180" : ""
+                                      }`}
+                                    />
+                                  </button>
+                                  {cardMenuOpen && (
+                                    <>
+                                      <div
+                                        className="fixed inset-0 z-20"
+                                        onClick={() =>
+                                          setOpenCardTypeMenu(null)
+                                        }
+                                      />
+                                      <div className="absolute right-0 z-30 mt-1.5 w-48 rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl">
+                                        {PRINT_CARD_TYPE_OPTIONS.map((opt) => {
+                                          const selected =
+                                            b.printCardType === opt;
+                                          return (
+                                            <button
+                                              key={opt}
+                                              type="button"
+                                              onClick={() => {
+                                                setOpenCardTypeMenu(null);
+                                                handleUpdateBatchMeta(
+                                                  b.batchCode,
+                                                  { printCardType: opt }
+                                                );
+                                              }}
+                                              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[11px] font-bold transition ${
+                                                selected
+                                                  ? "bg-zinc-800/90 text-[#F2D779]"
+                                                  : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+                                              }`}
+                                            >
+                                              <span>{opt}</span>
+                                              {selected && (
+                                                <Check className="h-3.5 w-3.5 text-[#D4AF37]" />
+                                              )}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+
+                                <div className="relative">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOpenStatusMenu(
+                                        statusMenuOpen ? null : b.batchCode
+                                      )
+                                    }
+                                    className={`inline-flex items-center gap-2 rounded-full border py-1.5 pr-3 pl-3.5 text-[11px] font-bold transition ${statusMeta.pill}`}
+                                  >
+                                    <span
+                                      className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`}
+                                    />
+                                    <span>{statusMeta.label}</span>
+                                    <ChevronDown
+                                      className={`h-3.5 w-3.5 transition-transform ${
+                                        statusMenuOpen ? "rotate-180" : ""
+                                      }`}
+                                    />
+                                  </button>
+
+                                  {statusMenuOpen && (
+                                    <>
+                                      <div
+                                        className="fixed inset-0 z-20"
+                                        onClick={() => setOpenStatusMenu(null)}
+                                      />
+                                      <div className="absolute right-0 z-30 mt-1.5 w-44 rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl">
+                                        {(
+                                          [
+                                            {
+                                              value: "not_printed",
+                                              label: "Not Yet Printed",
+                                              dot: "bg-amber-400",
+                                            },
+                                            {
+                                              value: "sent_to_print",
+                                              label: "Sent to Print",
+                                              dot: "bg-sky-400",
+                                            },
+                                            {
+                                              value: "printed",
+                                              label: "Printed",
+                                              dot: "bg-emerald-400",
+                                            },
+                                            {
+                                              value: "in_use",
+                                              label: "In Use",
+                                              dot: "bg-violet-400",
+                                            },
+                                          ] as const
+                                        ).map((opt) => {
+                                          const selected =
+                                            currentStatus === opt.value;
+                                          return (
+                                            <button
+                                              key={opt.value}
+                                              type="button"
+                                              onClick={() => {
+                                                setOpenStatusMenu(null);
+                                                if (!selected) {
+                                                  handleUpdateBatchStatus(
+                                                    b.batchCode,
+                                                    opt.value
+                                                  );
+                                                }
+                                              }}
+                                              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[11px] font-bold transition ${
+                                                selected
+                                                  ? "bg-zinc-800/90 text-white"
+                                                  : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+                                              }`}
+                                            >
+                                              <span className="flex items-center gap-2">
+                                                <span
+                                                  className={`h-1.5 w-1.5 rounded-full ${opt.dot}`}
+                                                />
+                                                <span>{opt.label}</span>
+                                              </span>
+                                              {selected && (
+                                                <Check className="h-3.5 w-3.5 text-[#D4AF37]" />
+                                              )}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Row 2: Clean Metrics & Claim Progress Strip */}
+                            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3.5 py-2.5">
+                              <div className="flex flex-wrap items-center gap-4 text-xs">
+                                <div>
+                                  <span className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+                                    Total
+                                  </span>
+                                  <div className="font-mono text-sm font-extrabold text-white">
+                                    {b.count}
+                                  </div>
+                                </div>
+                                <div className="h-6 w-px bg-zinc-800" />
+                                <div>
+                                  <span className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+                                    Claimed
+                                  </span>
+                                  <div className="font-mono text-sm font-extrabold text-emerald-400">
+                                    {b.claimed}
+                                  </div>
+                                </div>
+                                <div className="h-6 w-px bg-zinc-800" />
+                                <div>
+                                  <span className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+                                    Unclaimed
+                                  </span>
+                                  <div className="font-mono text-sm font-extrabold text-[#F2D779]">
+                                    {b.unclaimed}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2.5">
+                                <div className="h-1.5 w-24 overflow-hidden rounded-full bg-zinc-800 sm:w-36">
                                   <div
                                     className="h-full rounded-full bg-emerald-400 transition-all"
                                     style={{ width: `${pct}%` }}
                                   />
                                 </div>
-                                <span>
-                                  {b.claimed} claimed &bull; {b.unclaimed}{" "}
-                                  unclaimed
+                                <span className="w-9 text-right font-mono text-[11px] font-bold text-zinc-400">
+                                  {pct}%
                                 </span>
                               </div>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-2">
-                              {(() => {
-                                const cardMenuOpen =
-                                  openCardTypeMenu === b.batchCode;
-                                const cardLabel =
-                                  b.printCardType || "Card Type";
-                                return (
-                                  <div className="relative">
+                            {/* Row 3: Action Footer (Exports Left, Inspect & Delete Right) */}
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {canPrintExports && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={printingSheet}
+                                      onClick={() =>
+                                        handlePrintA3Sheet(b.batchCode)
+                                      }
+                                      className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-3.5 py-1.5 text-[11px] font-extrabold text-zinc-950 shadow-sm shadow-[#D4AF37]/20 transition hover:bg-[#e8c755] disabled:opacity-50"
+                                    >
+                                      <Printer className="h-3.5 w-3.5" />
+                                      <span>
+                                        {SHEET_DIMENSIONS_MM[
+                                          composerSheetSize
+                                        ].label.replace(" in", "")}{" "}
+                                        Sheet ({sheetGridStats.perSheet}/pg)
+                                      </span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      disabled={printingSheet}
+                                      onClick={async () => {
+                                        const list =
+                                          await fetchBatchTagsForCode(
+                                            b.batchCode
+                                          );
+                                        if (list.length === 0) return;
+                                        await handleDownloadCorelSvg(
+                                          list.map((t) => ({
+                                            tagCode: t.tagCode,
+                                            url: t.url,
+                                            theme: stickerTheme,
+                                            size: batchPrintSize,
+                                          })),
+                                          composerSheetSize,
+                                          `healing-milestones-${b.batchCode}-${batchPrintSize}`
+                                        );
+                                      }}
+                                      className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-500/40 bg-fuchsia-500/12 px-3 py-1.5 text-[11px] font-bold text-fuchsia-200 transition hover:bg-fuchsia-500/20 disabled:opacity-50"
+                                    >
+                                      <Download className="h-3 w-3" />
+                                      <span>Corel SVG</span>
+                                    </button>
+
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        setOpenCardTypeMenu(
-                                          cardMenuOpen ? null : b.batchCode
-                                        )
+                                        openComposerForBatch(b.batchCode)
                                       }
-                                      className={`inline-flex items-center gap-1.5 rounded-full border py-1.5 pr-2.5 pl-3 text-[11px] font-bold transition ${
-                                        b.printCardType
-                                          ? "border-[#D4AF37]/40 bg-[#D4AF37]/10 text-[#F2D779] hover:bg-[#D4AF37]/20"
-                                          : "border-zinc-700 bg-zinc-950 text-zinc-400 hover:border-zinc-500 hover:text-white"
-                                      }`}
+                                      className="inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-[11px] font-bold text-zinc-200 transition hover:border-[#D4AF37]/60 hover:text-[#F2D779]"
                                     >
-                                      <Car className="h-3 w-3" />
-                                      <span>{cardLabel}</span>
-                                      <ChevronDown
-                                        className={`h-3 w-3 transition-transform ${
-                                          cardMenuOpen ? "rotate-180" : ""
-                                        }`}
-                                      />
+                                      <Plus className="h-3 w-3 text-[#D4AF37]" />
+                                      <span>Mixed Sheet</span>
                                     </button>
-                                    {cardMenuOpen && (
-                                      <>
-                                        <div
-                                          className="fixed inset-0 z-20"
-                                          onClick={() =>
-                                            setOpenCardTypeMenu(null)
-                                          }
-                                        />
-                                        <div className="absolute right-0 z-30 mt-1.5 w-48 rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl">
-                                          {PRINT_CARD_TYPE_OPTIONS.map(
-                                            (opt) => {
-                                              const selected =
-                                                b.printCardType === opt;
-                                              return (
-                                                <button
-                                                  key={opt}
-                                                  type="button"
-                                                  onClick={() => {
-                                                    setOpenCardTypeMenu(null);
-                                                    handleUpdateBatchMeta(
-                                                      b.batchCode,
-                                                      { printCardType: opt }
-                                                    );
-                                                  }}
-                                                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[11px] font-bold transition ${
-                                                    selected
-                                                      ? "bg-zinc-800/90 text-[#F2D779]"
-                                                      : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
-                                                  }`}
-                                                >
-                                                  <span>{opt}</span>
-                                                  {selected && (
-                                                    <Check className="h-3.5 w-3.5 text-[#D4AF37]" />
-                                                  )}
-                                                </button>
-                                              );
-                                            }
-                                          )}
-                                        </div>
-                                      </>
-                                    )}
-                                  </div>
-                                );
-                              })()}
-                              {(() => {
-                                const currentStatus =
-                                  b.printStatus === "pending_print"
-                                    ? "not_printed"
-                                    : b.printStatus;
-                                const statusMeta =
-                                  currentStatus === "in_use"
-                                    ? {
-                                        label: "In Use",
-                                        dot: "bg-violet-400",
-                                        pill: "border-violet-500/40 bg-violet-500/15 text-violet-300 hover:bg-violet-500/20",
-                                      }
-                                    : currentStatus === "printed"
-                                      ? {
-                                          label: "Printed",
-                                          dot: "bg-emerald-400",
-                                          pill: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/20",
-                                        }
-                                      : currentStatus === "sent_to_print"
-                                        ? {
-                                            label: "Sent to Print",
-                                            dot: "bg-sky-400",
-                                            pill: "border-sky-500/40 bg-sky-500/15 text-sky-300 hover:bg-sky-500/20",
-                                          }
-                                        : {
-                                            label: "Not Yet Printed",
-                                            dot: "bg-amber-400",
-                                            pill: "border-amber-500/40 bg-amber-500/15 text-amber-300 hover:bg-amber-500/20",
-                                          };
-                                const menuOpen = openStatusMenu === b.batchCode;
-                                return (
-                                  <div className="relative">
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setOpenStatusMenu(
-                                          menuOpen ? null : b.batchCode
-                                        )
-                                      }
-                                      className={`inline-flex items-center gap-2 rounded-full border py-1.5 pr-3 pl-3.5 text-[11px] font-bold transition ${statusMeta.pill}`}
-                                    >
-                                      <span
-                                        className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`}
-                                      />
-                                      <span>{statusMeta.label}</span>
-                                      <ChevronDown
-                                        className={`h-3.5 w-3.5 transition-transform ${
-                                          menuOpen ? "rotate-180" : ""
-                                        }`}
-                                      />
-                                    </button>
+                                  </>
+                                )}
 
-                                    {menuOpen && (
-                                      <>
-                                        <div
-                                          className="fixed inset-0 z-20"
-                                          onClick={() =>
-                                            setOpenStatusMenu(null)
-                                          }
-                                        />
-                                        <div className="absolute right-0 z-30 mt-1.5 w-44 rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl">
-                                          {(
-                                            [
-                                              {
-                                                value: "not_printed",
-                                                label: "Not Yet Printed",
-                                                dot: "bg-amber-400",
-                                              },
-                                              {
-                                                value: "sent_to_print",
-                                                label: "Sent to Print",
-                                                dot: "bg-sky-400",
-                                              },
-                                              {
-                                                value: "printed",
-                                                label: "Printed",
-                                                dot: "bg-emerald-400",
-                                              },
-                                              {
-                                                value: "in_use",
-                                                label: "In Use",
-                                                dot: "bg-violet-400",
-                                              },
-                                            ] as const
-                                          ).map((opt) => {
-                                            const selected =
-                                              currentStatus === opt.value;
-                                            return (
-                                              <button
-                                                key={opt.value}
-                                                type="button"
-                                                onClick={() => {
-                                                  setOpenStatusMenu(null);
-                                                  if (!selected) {
-                                                    handleUpdateBatchStatus(
-                                                      b.batchCode,
-                                                      opt.value
-                                                    );
-                                                  }
-                                                }}
-                                                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[11px] font-bold transition ${
-                                                  selected
-                                                    ? "bg-zinc-800/90 text-white"
-                                                    : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
-                                                }`}
-                                              >
-                                                <span className="flex items-center gap-2">
-                                                  <span
-                                                    className={`h-1.5 w-1.5 rounded-full ${opt.dot}`}
-                                                  />
-                                                  <span>{opt.label}</span>
-                                                </span>
-                                                {selected && (
-                                                  <Check className="h-3.5 w-3.5 text-[#D4AF37]" />
-                                                )}
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
-                                      </>
-                                    )}
-                                  </div>
-                                );
-                              })()}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleExportBatchCsv(b.batchCode)
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-[11px] font-bold text-zinc-300 transition hover:border-zinc-600 hover:text-white"
+                                >
+                                  <Download className="h-3 w-3 text-[#D4AF37]" />
+                                  <span>CSV</span>
+                                </button>
+                              </div>
 
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleExportBatchCsv(b.batchCode)
-                                }
-                                className="inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-[11px] font-bold text-zinc-200 hover:border-[#D4AF37]/60"
-                              >
-                                <Download className="h-3 w-3 text-[#D4AF37]" />
-                                <span>CSV</span>
-                              </button>
-
-                              {b.printStatus !== "printed" &&
-                                b.printStatus !== "in_use" && (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={printingSheet}
-                                    onClick={() =>
-                                      handlePrintA3Sheet(b.batchCode)
-                                    }
-                                    className="inline-flex items-center gap-1 rounded-full bg-[#D4AF37]/15 px-3 py-1.5 text-[11px] font-bold text-[#D4AF37] hover:bg-[#D4AF37]/25 disabled:opacity-50"
-                                  >
-                                    <Printer className="h-3 w-3" />
-                                    <span>
-                                      {SHEET_DIMENSIONS_MM[
-                                        composerSheetSize
-                                      ].label.replace(" in", "")}{" "}
-                                      Sheet ({sheetGridStats.perSheet}/pg)
-                                    </span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    disabled={printingSheet}
-                                    onClick={async () => {
-                                      const list = await fetchBatchTagsForCode(
-                                        b.batchCode
-                                      );
-                                      if (list.length === 0) return;
-                                      await handleDownloadCorelSvg(
-                                        list.map((t) => ({
-                                          tagCode: t.tagCode,
-                                          url: t.url,
-                                          theme: stickerTheme,
-                                          size: batchPrintSize,
-                                        })),
-                                        composerSheetSize,
-                                        `healing-milestones-${b.batchCode}-${batchPrintSize}`
-                                      );
-                                    }}
-                                    className="inline-flex items-center gap-1 rounded-full border border-fuchsia-500/40 bg-fuchsia-500/10 px-3 py-1.5 text-[11px] font-bold text-fuchsia-300 hover:bg-fuchsia-500/20 disabled:opacity-50"
-                                  >
-                                    <Download className="h-3 w-3" />
-                                    <span>Corel SVG</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      openComposerForBatch(b.batchCode)
-                                    }
-                                    className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/40 bg-zinc-950 px-3 py-1.5 text-[11px] font-bold text-[#D4AF37] hover:bg-[#D4AF37]/15"
-                                  >
-                                    <Plus className="h-3 w-3" />
-                                    <span>Mixed Sheet</span>
-                                  </button>
-                                </>
-                              )}
-
-                              <button
-                                type="button"
-                                onClick={() => toggleExpandBatch(b.batchCode)}
-                                className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-3 py-1.5 text-[11px] font-semibold text-zinc-300 hover:text-white"
-                              >
-                                <span>
-                                  {isExpanded ? "Hide Codes" : "View Codes"}
-                                </span>
-                                <ChevronRight
-                                  className={`h-3 w-3 transition-transform ${
-                                    isExpanded ? "rotate-90" : ""
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleExpandBatch(b.batchCode)}
+                                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[11px] font-bold transition ${
+                                    isExpanded
+                                      ? "border-[#D4AF37]/50 bg-[#D4AF37]/12 text-[#F2D779]"
+                                      : "border-zinc-700 bg-zinc-950 text-zinc-200 hover:border-zinc-500 hover:text-white"
                                   }`}
-                                />
-                              </button>
+                                >
+                                  <span>
+                                    {isExpanded ? "Hide Codes" : "View Codes"}
+                                  </span>
+                                  <ChevronRight
+                                    className={`h-3.5 w-3.5 transition-transform ${
+                                      isExpanded ? "rotate-90" : ""
+                                    }`}
+                                  />
+                                </button>
 
-                              <button
-                                type="button"
-                                title={`Delete batch ${b.batchCode}`}
-                                onClick={() => {
-                                  setDeleteBatchTarget(b);
-                                  setDeleteBatchConfirmInput("");
-                                  setDeleteBatchIncludeClaimed(false);
-                                  setDeleteBatchError(null);
-                                }}
-                                className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-bold text-red-400 transition hover:border-red-500/60 hover:bg-red-500/20 hover:text-red-300"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </button>
+                                <button
+                                  type="button"
+                                  title={`Delete batch ${b.batchCode}`}
+                                  onClick={() => {
+                                    setDeleteBatchTarget(b);
+                                    setDeleteBatchConfirmInput("");
+                                    setDeleteBatchIncludeClaimed(false);
+                                    setDeleteBatchError(null);
+                                  }}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-800 bg-zinc-950 text-zinc-500 transition hover:border-red-500/50 hover:bg-red-500/12 hover:text-red-400"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
                             </div>
                           </div>
 
