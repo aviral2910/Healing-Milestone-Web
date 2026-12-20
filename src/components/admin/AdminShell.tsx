@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ExternalLink,
   LayoutGrid,
+  ListChecks,
   LogOut,
   Menu,
   QrCode,
@@ -23,6 +24,7 @@ export type AdminSectionId =
   | "tags"
   | "distribution"
   | "expenses"
+  | "roadmap"
   | "access";
 
 interface NavItemConfig {
@@ -110,6 +112,12 @@ export function AdminShell({
       group: "SYSTEM",
       label: "Expenses",
       icon: Wallet,
+    },
+    {
+      id: "roadmap",
+      group: "SYSTEM",
+      label: "Roadmap & To-Do",
+      icon: ListChecks,
     },
     {
       id: "access",

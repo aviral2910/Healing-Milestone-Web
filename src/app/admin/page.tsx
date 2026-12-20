@@ -51,6 +51,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { DistributionPanel } from "@/components/admin/DistributionPanel";
 import { AccessControlPanel } from "@/components/admin/AccessControlPanel";
 import { ExpensesPanel } from "@/components/admin/ExpensesPanel";
+import { RoadmapPanel } from "@/components/admin/RoadmapPanel";
 import { RestoreQrScannerModal } from "@/components/admin/RestoreQrScannerModal";
 import { GlobalQrLookupModal } from "@/components/admin/GlobalQrLookupModal";
 import { LanguagePill } from "@/components/awareness/LanguagePill";
@@ -176,7 +177,7 @@ export default function AwarenessAdminPage() {
   const [stickerTheme, setStickerTheme] = useState<"dark" | "light" | "shield">("dark");
   const [batchPrintSize, setBatchPrintSize] = useState<"car" | "bike">("car");
   const [adminSection, setAdminSection] = useState<
-    "awareness" | "tags" | "distribution" | "expenses" | "access"
+    "awareness" | "tags" | "distribution" | "expenses" | "roadmap" | "access"
   >("distribution");
   const [tagsSubTab, setTagsSubTab] = useState<
     "batches" | "logos" | "orders" | "privacy" | "danger"
@@ -306,7 +307,7 @@ export default function AwarenessAdminPage() {
   const [accessCheckNonce, setAccessCheckNonce] = useState(0);
   const [accessCheckError, setAccessCheckError] = useState<string | null>(null);
   const [allowedSections, setAllowedSections] = useState<
-    ("awareness" | "tags" | "distribution" | "expenses" | "access")[]
+    ("awareness" | "tags" | "distribution" | "expenses" | "roadmap" | "access")[]
   >([]);
   const [accessLabel, setAccessLabel] = useState<string | null>(null);
 
@@ -324,6 +325,7 @@ export default function AwarenessAdminPage() {
         "tags",
         "distribution",
         "expenses",
+        "roadmap",
         "access",
       ]);
       setAccessLabel("Super Admin");
@@ -1908,7 +1910,13 @@ ${artworkEls.join("\n")}
   }
 
   const handleSelectAdminSection = (
-    section: "awareness" | "tags" | "distribution" | "expenses" | "access"
+    section:
+      | "awareness"
+      | "tags"
+      | "distribution"
+      | "expenses"
+      | "roadmap"
+      | "access"
   ) => {
     setEditingId(null);
     setConfirmDeleteId(null);
@@ -2075,6 +2083,13 @@ ${artworkEls.join("\n")}
         {!activeGuide && adminSection === "expenses" && isSuperAdmin && (
           <div>
             <ExpensesPanel user={user} onStatusMsg={setStatusMsg} />
+          </div>
+        )}
+
+        {/* ROADMAP & TO-DO PANEL (Super Admin Only) */}
+        {!activeGuide && adminSection === "roadmap" && isSuperAdmin && (
+          <div>
+            <RoadmapPanel user={user} onStatusMsg={setStatusMsg} />
           </div>
         )}
 
