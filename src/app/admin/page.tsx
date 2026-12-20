@@ -50,6 +50,7 @@ import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { DistributionPanel } from "@/components/admin/DistributionPanel";
 import { AccessControlPanel } from "@/components/admin/AccessControlPanel";
+import { ExpensesPanel } from "@/components/admin/ExpensesPanel";
 import { RestoreQrScannerModal } from "@/components/admin/RestoreQrScannerModal";
 import { GlobalQrLookupModal } from "@/components/admin/GlobalQrLookupModal";
 import { LanguagePill } from "@/components/awareness/LanguagePill";
@@ -175,7 +176,7 @@ export default function AwarenessAdminPage() {
   const [stickerTheme, setStickerTheme] = useState<"dark" | "light" | "shield">("dark");
   const [batchPrintSize, setBatchPrintSize] = useState<"car" | "bike">("car");
   const [adminSection, setAdminSection] = useState<
-    "awareness" | "tags" | "distribution" | "access"
+    "awareness" | "tags" | "distribution" | "expenses" | "access"
   >("distribution");
   const [tagsSubTab, setTagsSubTab] = useState<
     "batches" | "logos" | "orders" | "privacy" | "danger"
@@ -303,7 +304,7 @@ export default function AwarenessAdminPage() {
 
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [allowedSections, setAllowedSections] = useState<
-    ("awareness" | "tags" | "distribution" | "access")[]
+    ("awareness" | "tags" | "distribution" | "expenses" | "access")[]
   >([]);
   const [accessLabel, setAccessLabel] = useState<string | null>(null);
 
@@ -315,7 +316,13 @@ export default function AwarenessAdminPage() {
       return;
     }
     if (isSuperAdmin) {
-      setAllowedSections(["awareness", "tags", "distribution", "access"]);
+      setAllowedSections([
+        "awareness",
+        "tags",
+        "distribution",
+        "expenses",
+        "access",
+      ]);
       setAccessLabel("Super Admin");
       setCheckingAccess(false);
       return;
@@ -1866,7 +1873,7 @@ ${artworkEls.join("\n")}
   }
 
   const handleSelectAdminSection = (
-    section: "awareness" | "tags" | "distribution" | "access"
+    section: "awareness" | "tags" | "distribution" | "expenses" | "access"
   ) => {
     setEditingId(null);
     setConfirmDeleteId(null);
@@ -2028,6 +2035,13 @@ ${artworkEls.join("\n")}
           allowedSections.includes("awareness") && (
             <div className="mb-6">{awarenessToolbar}</div>
           )}
+
+        {/* EXPENSES & BILLING PANEL (Super Admin Only) */}
+        {!activeGuide && adminSection === "expenses" && isSuperAdmin && (
+          <div>
+            <ExpensesPanel user={user} onStatusMsg={setStatusMsg} />
+          </div>
+        )}
 
         {/* ACCESS CONTROL PANEL (Super Admin Only) */}
         {!activeGuide && adminSection === "access" && isSuperAdmin && (

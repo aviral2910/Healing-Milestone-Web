@@ -14,10 +14,16 @@ import {
   QrCode,
   ScanLine,
   ShieldCheck,
+  Wallet,
   X,
 } from "lucide-react";
 
-export type AdminSectionId = "awareness" | "tags" | "distribution" | "access";
+export type AdminSectionId =
+  | "awareness"
+  | "tags"
+  | "distribution"
+  | "expenses"
+  | "access";
 
 interface NavItemConfig {
   id: AdminSectionId;
@@ -98,6 +104,12 @@ export function AdminShell({
       label: "Emergency Guides",
       icon: BookOpen,
       badge: guideCount > 0 ? guideCount : undefined,
+    },
+    {
+      id: "expenses",
+      group: "SYSTEM",
+      label: "Expenses",
+      icon: Wallet,
     },
     {
       id: "access",
