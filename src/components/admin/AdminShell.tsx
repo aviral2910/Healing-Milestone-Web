@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
+  Bell,
   BookOpen,
   Car,
   ChevronLeft,
@@ -23,6 +24,7 @@ export type AdminSectionId =
   | "awareness"
   | "tags"
   | "distribution"
+  | "notifications"
   | "expenses"
   | "roadmap"
   | "access";
@@ -106,6 +108,12 @@ export function AdminShell({
       label: "Emergency Guides",
       icon: BookOpen,
       badge: guideCount > 0 ? guideCount : undefined,
+    },
+    {
+      id: "notifications",
+      group: "SYSTEM",
+      label: "Push Notifications",
+      icon: Bell,
     },
     {
       id: "expenses",

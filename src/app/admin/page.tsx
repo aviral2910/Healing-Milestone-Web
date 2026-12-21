@@ -54,6 +54,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { DistributionPanel } from "@/components/admin/DistributionPanel";
 import { AccessControlPanel } from "@/components/admin/AccessControlPanel";
 import { ExpensesPanel } from "@/components/admin/ExpensesPanel";
+import { PushNotificationsPanel } from "@/components/admin/PushNotificationsPanel";
 import { RoadmapPanel } from "@/components/admin/RoadmapPanel";
 import { RestoreQrScannerModal } from "@/components/admin/RestoreQrScannerModal";
 import { GlobalQrLookupModal } from "@/components/admin/GlobalQrLookupModal";
@@ -180,7 +181,13 @@ export default function AwarenessAdminPage() {
   const [stickerTheme, setStickerTheme] = useState<"dark" | "light" | "shield">("dark");
   const [batchPrintSize, setBatchPrintSize] = useState<"car" | "bike">("car");
   const [adminSection, setAdminSection] = useState<
-    "awareness" | "tags" | "distribution" | "expenses" | "roadmap" | "access"
+    | "awareness"
+    | "tags"
+    | "distribution"
+    | "notifications"
+    | "expenses"
+    | "roadmap"
+    | "access"
   >("distribution");
   const [tagsSubTab, setTagsSubTab] = useState<
     "batches" | "logos" | "orders" | "privacy" | "danger"
@@ -316,7 +323,15 @@ export default function AwarenessAdminPage() {
   const [passcodeVerifying, setPasscodeVerifying] = useState(false);
   const [passcodeError, setPasscodeError] = useState<string | null>(null);
   const [allowedSections, setAllowedSections] = useState<
-    ("awareness" | "tags" | "distribution" | "expenses" | "roadmap" | "access")[]
+    (
+      | "awareness"
+      | "tags"
+      | "distribution"
+      | "notifications"
+      | "expenses"
+      | "roadmap"
+      | "access"
+    )[]
   >([]);
   const [accessLabel, setAccessLabel] = useState<string | null>(null);
 
@@ -382,6 +397,7 @@ export default function AwarenessAdminPage() {
               "awareness",
               "tags",
               "distribution",
+              "notifications",
               "expenses",
               "roadmap",
               "access",
@@ -410,6 +426,7 @@ export default function AwarenessAdminPage() {
             "awareness",
             "tags",
             "distribution",
+            "notifications",
             "expenses",
             "roadmap",
             "access",
@@ -432,6 +449,7 @@ export default function AwarenessAdminPage() {
               "awareness",
               "tags",
               "distribution",
+              "notifications",
               "expenses",
               "roadmap",
               "access",
@@ -2103,6 +2121,7 @@ ${artworkEls.join("\n")}
       | "awareness"
       | "tags"
       | "distribution"
+      | "notifications"
       | "expenses"
       | "roadmap"
       | "access"
@@ -2267,6 +2286,13 @@ ${artworkEls.join("\n")}
           allowedSections.includes("awareness") && (
             <div className="mb-6">{awarenessToolbar}</div>
           )}
+
+        {/* PUSH NOTIFICATIONS PANEL (Super Admin Only) */}
+        {!activeGuide && adminSection === "notifications" && isSuperAdmin && (
+          <div>
+            <PushNotificationsPanel user={user} onStatusMsg={setStatusMsg} />
+          </div>
+        )}
 
         {/* EXPENSES & BILLING PANEL (Super Admin Only) */}
         {!activeGuide && adminSection === "expenses" && isSuperAdmin && (
