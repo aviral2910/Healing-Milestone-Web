@@ -43,24 +43,52 @@ interface SendResult {
 
 const PRESETS = [
   {
-    label: "Test Ping",
-    title: "Healing Milestones Test Push",
-    body: "Push notifications are live on your device!",
+    label: "Vehicle Alert",
+    title: "UP32NZ3207 • Headlights Left On",
+    body: "Someone scanned your vehicle QR sticker and alerted you that your headlights are left on.",
     routeType: "vehicle_tag_alert",
     urgent: true,
   },
   {
-    label: "Vehicle Alert",
-    title: "Vehicle QR Alert",
-    body: "Someone scanned your vehicle tag — tap to view details.",
-    routeType: "vehicle_tag_alert",
+    label: "Vehicle Emergency",
+    title: "UP32NZ3207 • Urgent Roadside Alert",
+    body: "Emergency scan triggered on your vehicle QR tag. Tap immediately to check details.",
+    routeType: "vehicle_emergency",
     urgent: true,
   },
   {
     label: "Order Shipped",
     title: "Your Vehicle QR Sticker has shipped!",
-    body: "Track your sticker delivery inside Healing Milestones.",
+    body: "Order status updated to shipped. AWB: SR9876543210",
     routeType: "order_update",
+    urgent: false,
+  },
+  {
+    label: "Comment",
+    title: "Aviral commented on your story",
+    body: "So inspiring to read your recovery journey! Wishing you strength every single day.",
+    routeType: "story_comment",
+    urgent: false,
+  },
+  {
+    label: "Like / Reaction",
+    title: "Aviral reacted (love)",
+    body: "On \"My 6-Month Healing Milestone\"",
+    routeType: "story_reaction",
+    urgent: false,
+  },
+  {
+    label: "Message / Chat",
+    title: "New chat request from Aviral",
+    body: "Tap to accept or view the conversation.",
+    routeType: "chat_request",
+    urgent: true,
+  },
+  {
+    label: "Profile / Verified",
+    title: "Verification Badge Approved!",
+    body: "Congratulations! Your Healing Milestones profile is now verified.",
+    routeType: "verification_update",
     urgent: false,
   },
 ] as const;
@@ -76,10 +104,11 @@ export function PushNotificationsPanel({
   const [loading, setLoading] = useState(false);
 
   const [targetEmail, setTargetEmail] = useState(user?.email || "");
-  const [title, setTitle] = useState("Healing Milestones Test Push");
-  const [body, setBody] = useState("Push notifications are live on your phone!");
-  const [routeType, setRouteType] = useState("vehicle_tag_alert");
-  const [urgent, setUrgent] = useState(true);
+  const [title, setTitle] = useState<string>(PRESETS[0].title);
+  const [body, setBody] = useState<string>(PRESETS[0].body);
+  const [routeType, setRouteType] = useState<string>(PRESETS[0].routeType);
+  const [urgent, setUrgent] = useState<boolean>(PRESETS[0].urgent);
+  const [respectUserPrefs, setRespectUserPrefs] = useState(true);
   const [sending, setSending] = useState(false);
   const [lastResult, setLastResult] = useState<SendResult | null>(null);
 
@@ -136,6 +165,7 @@ export function PushNotificationsPanel({
           body: body.trim(),
           routeType,
           urgent,
+          respectUserPrefs,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -316,22 +346,43 @@ export function PushNotificationsPanel({
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-[11px] font-bold text-zinc-400">
-                On Tap Opens
+                Demo Notification Type
               </label>
               <select
                 value={routeType}
-                onChange={(e) => setRouteType(e.target.value)}
+                onChange={(e) => {
+                  const nextType = e.target.value;
+                  setRouteType(nextType);
+                  const matched = PRESETS.find((p) => p.routeType === nextType);
+                  if (matched) {
+                    setTitle(matched.title);
+                    setBody(matched.body);
+                    setUrgent(matched.urgent);
+                  }
+                }}
                 className="w-full rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2.5 text-xs font-semibold text-white outline-none focus:border-[#D4AF37]/60"
               >
-                <option value="vehicle_tag_alert">Vehicle QR Screen (/tag)</option>
-                <option value="order_update">Order Update (/tag)</option>
-                <option value="chat_request">Connect / Chat (/connect)</option>
-                <option value="verification_update">Profile (/profile)</option>
+                <option value="vehicle_tag_alert">Vehicle QR Alert (Gold)</option>
+                <option value="vehicle_emergency">Vehicle Emergency (Red)</option>
+                <option value="order_update">Sticker Order Shipped (Violet)</option>
+                <option value="story_comment">Story Comment (Avatar)</option>
+                <option value="story_reaction">Story Like / Reaction (Avatar)</option>
+                <option value="chat_request">Message / Chat Request (Emerald)</option>
+                <option value="verification_update">Profile / Verification (Emerald)</option>
               </select>
             </div>
 
-            <div className="flex items-end">
-              <label className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/80 px-3.5 py-2.5 text-xs font-semibold text-zinc-200">
+            <div className="flex flex-col justify-end gap-2">
+              <label className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/80 px-3.5 py-2 text-xs font-semibold text-zinc-200">
+                <span>Respect User Mute Settings</span>
+                <input
+                  type="checkbox"
+                  checked={respectUserPrefs}
+                  onChange={(e) => setRespectUserPrefs(e.target.checked)}
+                  className="h-4 w-4 accent-[#D4AF37]"
+                />
+              </label>
+              <label className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/80 px-3.5 py-2 text-xs font-semibold text-zinc-200">
                 <span>Urgent High-Priority Channel</span>
                 <input
                   type="checkbox"
