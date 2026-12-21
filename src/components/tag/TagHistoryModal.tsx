@@ -190,16 +190,6 @@ export function TagHistoryModal({
     return allActivities.filter((a) => !a.isCall);
   }, [allActivities, activityFilter]);
 
-  const totalSpentPaise = useMemo(
-    () => orders.reduce((acc, o) => acc + (o.totalPaise || 0), 0),
-    [orders]
-  );
-
-  const totalCallsCount = useMemo(
-    () => allActivities.filter((a) => a.isCall).length,
-    [allActivities]
-  );
-
   const handleCopy = (val: string) => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       void navigator.clipboard.writeText(val);
@@ -242,37 +232,6 @@ export function TagHistoryModal({
           >
             <X className="h-4 w-4" />
           </button>
-        </div>
-
-        {/* Summary Strip */}
-        <div className="grid grid-cols-3 gap-2 border-b border-zinc-800/80 bg-zinc-950/60 px-5 py-3">
-          <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 px-3 py-2">
-            <p className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
-              Total Spent
-            </p>
-            <p className="mt-0.5 text-sm font-extrabold text-[#F5DC84]">
-              {formatInr(totalSpentPaise)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 px-3 py-2">
-            <p className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
-              Purchases
-            </p>
-            <p className="mt-0.5 text-sm font-extrabold text-white">
-              {orders.length}
-            </p>
-          </div>
-          <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 px-3 py-2">
-            <p className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
-              Calls &amp; Alerts
-            </p>
-            <p className="mt-0.5 text-sm font-extrabold text-white">
-              {allActivities.length}{" "}
-              <span className="text-[10px] font-semibold text-zinc-400">
-                ({totalCallsCount} call{totalCallsCount === 1 ? "" : "s"})
-              </span>
-            </p>
-          </div>
         </div>
 
         {/* Main Tabs */}
