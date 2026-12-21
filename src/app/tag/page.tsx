@@ -15,6 +15,7 @@ import {
   CreditCard,
   Download,
   ExternalLink,
+  History,
   Loader2,
   LogIn,
   Moon,
@@ -33,6 +34,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
+import { TagHistoryModal } from "@/components/tag/TagHistoryModal";
 
 const API_BASE = "https://healing-milestones-api.onrender.com/api/tags-qr";
 const VEHICLE_NUMBER_RE =
@@ -68,8 +70,12 @@ interface PrivacyPlanState {
     orderKind: string;
     label: string;
     category: string;
+    amountPaise?: number;
     totalPaise: number;
     shippingPaise: number;
+    razorpayOrderId?: string | null;
+    razorpayPaymentId?: string | null;
+    paymentStatus?: string | null;
     fulfillmentStatus: string;
     tagCode?: string | null;
     stickerTemplate?: string | null;
@@ -219,6 +225,10 @@ export default function MyVehicleTagsPage() {
 
   // Printable Card Preview Modal state
   const [cardTag, setCardTag] = useState<OwnerTag | null>(null);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [historyInitialTab, setHistoryInitialTab] = useState<
+    "purchases" | "activity"
+  >("purchases");
   const [cardTheme, setCardTheme] = useState<"dark" | "light" | "shield">("dark");
   const [cardVehicleSize, setCardVehicleSize] = useState<"car" | "bike">("car");
   const [cardPreviewUrl, setCardPreviewUrl] = useState<string | null>(null);
@@ -1219,6 +1229,22 @@ export default function MyVehicleTagsPage() {
                     <Package className="h-3.5 w-3.5 text-[#D4AF37]" />
                     <span>Order Sticker</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHistoryInitialTab("purchases");
+                      setHistoryModalOpen(true);
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-xs font-bold text-zinc-200 hover:border-[#D4AF37]/50 hover:text-white"
+                  >
+                    <History className="h-3.5 w-3.5 text-[#D4AF37]" />
+                    <span>History</span>
+                    {(privacyPlan?.orders?.length ?? 0) > 0 && (
+                      <span className="rounded-full bg-[#D4AF37]/20 px-1.5 py-0.2 text-[10px] font-extrabold text-[#F5DC84]">
+                        {privacyPlan?.orders?.length}
+                      </span>
+                    )}
+                  </button>
                 </div>
               </div>
 
@@ -1329,9 +1355,21 @@ export default function MyVehicleTagsPage() {
                 privacyPlan.orders.filter((o) => o.category === "sticker")
                   .length > 0 && (
                   <div className="mt-4 border-t border-zinc-800/80 pt-3">
-                    <p className="mb-2 text-[10px] font-bold tracking-wider text-zinc-500 uppercase">
-                      Physical Sticker Orders
-                    </p>
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-bold tracking-wider text-zinc-500 uppercase">
+                        Physical Sticker Orders
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHistoryInitialTab("purchases");
+                          setHistoryModalOpen(true);
+                        }}
+                        className="text-[11px] font-bold text-[#D4AF37] hover:underline"
+                      >
+                        View Full History &rarr;
+                      </button>
+                    </div>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {privacyPlan.orders
                         .filter((o) => o.category === "sticker")
@@ -3973,6 +4011,13 @@ export default function MyVehicleTagsPage() {
           </div>
         </div>
       )}
+      <TagHistoryModal
+        open={historyModalOpen}
+        initialTab={historyInitialTab}
+        onClose={() => setHistoryModalOpen(false)}
+        orders={privacyPlan?.orders ?? []}
+        tags={tags}
+      />
     </AwarenessShell>
   );
 }
