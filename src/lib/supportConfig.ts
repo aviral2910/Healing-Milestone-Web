@@ -1,0 +1,20 @@
+export const SUPPORT_WHATSAPP_DIGITS = "917080125886";
+export const SUPPORT_WHATSAPP_DISPLAY = "+91 70801 25886";
+export const SUPPORT_EMAIL = "admin@healingmilestones.in";
+export const SUPPORT_HOURS = "Mon–Sat, 10:00 AM – 7:00 PM IST";
+export const SUPPORT_OPERATOR = "GenesisApps (Healing Milestones)";
+
+export function buildSupportWhatsAppUrl(message?: string): string {
+  const base = `https://wa.me/${SUPPORT_WHATSAPP_DIGITS}`;
+  const trimmed = (message || "").trim();
+  if (!trimmed) return base;
+  return `${base}?text=${encodeURIComponent(trimmed)}`;
+}
+
+export function buildSupportMailtoUrl(subject?: string, body?: string): string {
+  const params = new URLSearchParams();
+  if (subject) params.set("subject", subject);
+  if (body) params.set("body", body);
+  const query = params.toString();
+  return `mailto:${SUPPORT_EMAIL}${query ? `?${query}` : ""}`;
+}

@@ -14,10 +14,11 @@ export default function Footer() {
         <div className="footer-links">
           <Link href="/awareness">Emergency Care</Link>
           <Link href="/tag">Vehicle QR Tags</Link>
-          <Link href="/awareness/cpr-coach">CPR Coach</Link>
+          <Link href="/help">Help &amp; Support</Link>
+          <Link href="/refund">Refund Policy</Link>
           <Link href="/privacy">Privacy Policy</Link>
           <Link href="/terms">Terms of Service</Link>
-          <a href="mailto:support@healingmilestones.in">Contact Us</a>
+          <Link href="/contact">Contact Us</Link>
         </div>
       </div>
       <div className="footer-bottom">

@@ -50,7 +50,7 @@ export default function PrivacyPolicy() {
             <p>We have implemented appropriate technical and organizational security measures designed to protect the security of any personal information we process. However, please also remember that we cannot guarantee that the internet itself is 100% secure.</p>
 
             <h2>6. Contact Us</h2>
-            <p>If you have questions or comments about this notice, you may email us at support@healingmilestones.in.</p>
+            <p>If you have questions or comments about this notice, you may email us at <a href="mailto:admin@healingmilestones.in" style={{ color: '#D4AF37' }}>admin@healingmilestones.in</a> or visit our <Link href="/help" style={{ color: '#D4AF37' }}>Help &amp; Support Center</Link>.</p>
           </div>
         </div>
       </main>

@@ -9,6 +9,7 @@ import {
   CreditCard,
   ExternalLink,
   History,
+  MessageCircle,
   Package,
   Phone,
   PhoneCall,
@@ -16,6 +17,7 @@ import {
   Truck,
   X,
 } from "lucide-react";
+import { buildSupportWhatsAppUrl } from "@/lib/supportConfig";
 
 export interface HistoryOrderItem {
   id: string;
@@ -388,32 +390,32 @@ export function TagHistoryModal({
                         </div>
                       </div>
 
-                      {/* Extra metadata row: courier/tracking + payment ID */}
-                      {(o.category === "sticker" || paymentRef) && (
-                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/70 pt-2.5 text-[11px]">
-                          <div className="flex flex-wrap items-center gap-2 text-zinc-400">
-                            {o.category === "sticker" && (
-                              <span className="inline-flex items-center gap-1">
-                                <Truck className="h-3 w-3 text-[#D4AF37]" />
-                                {o.courierName || "Courier"} &bull;{" "}
-                                {o.etaDays || "3-5 days"}
-                              </span>
-                            )}
-                            {o.awbTracking && (
-                              <a
-                                href={`https://shiprocket.co/tracking/${encodeURIComponent(
-                                  o.awbTracking
-                                )}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#F5DC84] hover:bg-[#D4AF37]/20"
-                              >
-                                <span>Track {o.awbTracking}</span>
-                                <ExternalLink className="h-2.5 w-2.5" />
-                              </a>
-                            )}
-                          </div>
+                      {/* Extra metadata row: courier/tracking + payment ID + Need Help */}
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/70 pt-2.5 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-2 text-zinc-400">
+                          {o.category === "sticker" && (
+                            <span className="inline-flex items-center gap-1">
+                              <Truck className="h-3 w-3 text-[#D4AF37]" />
+                              {o.courierName || "Courier"} &bull;{" "}
+                              {o.etaDays || "3-5 days"}
+                            </span>
+                          )}
+                          {o.awbTracking && (
+                            <a
+                              href={`https://shiprocket.co/tracking/${encodeURIComponent(
+                                o.awbTracking
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#F5DC84] hover:bg-[#D4AF37]/20"
+                            >
+                              <span>Track {o.awbTracking}</span>
+                              <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                        </div>
 
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {paymentRef && (
                             <button
                               type="button"
@@ -436,8 +438,19 @@ export function TagHistoryModal({
                               )}
                             </button>
                           )}
+                          <a
+                            href={buildSupportWhatsAppUrl(
+                              `Hi Healing Milestones Support, I need help with my order: ${o.label}${o.tagCode ? ` (Tag: ${o.tagCode})` : ""}${paymentRef ? ` | Payment ID: ${paymentRef}` : ""}`
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20"
+                          >
+                            <MessageCircle className="h-2.5 w-2.5" />
+                            <span>Need help?</span>
+                          </a>
                         </div>
-                      )}
+                      </div>
                     </div>
                   );
                 })}

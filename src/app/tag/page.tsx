@@ -15,6 +15,7 @@ import {
   CreditCard,
   Download,
   ExternalLink,
+  HelpCircle,
   History,
   Loader2,
   LogIn,
@@ -1245,6 +1246,13 @@ export default function MyVehicleTagsPage() {
                       </span>
                     )}
                   </button>
+                  <Link
+                    href="/help"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-xs font-bold text-zinc-200 hover:border-[#D4AF37]/50 hover:text-white"
+                  >
+                    <HelpCircle className="h-3.5 w-3.5 text-[#D4AF37]" />
+                    <span>Help</span>
+                  </Link>
                 </div>
               </div>
 
