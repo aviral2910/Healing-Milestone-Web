@@ -15,6 +15,7 @@ import {
   CreditCard,
   Download,
   ExternalLink,
+  HeartPulse,
   HelpCircle,
   History,
   Loader2,
@@ -36,6 +37,10 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import { TagHistoryModal } from "@/components/tag/TagHistoryModal";
+import {
+  arePhoneNumbersSame,
+  findSavedIceFromTags,
+} from "@/lib/vehicleIceHelper";
 
 const API_BASE = "https://healing-milestones-api.onrender.com/api/tags-qr";
 const VEHICLE_NUMBER_RE =
@@ -753,14 +758,14 @@ export default function MyVehicleTagsPage() {
     }
   };
 
-  const openEditModal = (tag: OwnerTag) => {
+  const openEditModal = (tag: OwnerTag, focusIce = false) => {
     setEditingTag(tag);
     setEditError(null);
     setEditVehicleNumber(tag.vehicleNumber || "");
     setEditLabel(tag.vehicleLabel || "");
     setEditWhatsapp(tag.whatsappNumber || "");
     setEditPrivacyMode(!tag.showPhone);
-    setEditShowIce(Boolean(tag.showIce));
+    setEditShowIce(focusIce ? true : Boolean(tag.showIce));
     setEditIceBlood(tag.iceBloodGroup || "");
     setEditIceName(tag.iceContactName || "");
     setEditIcePhone(tag.iceContactPhone || "");
@@ -779,6 +784,12 @@ export default function MyVehicleTagsPage() {
     const phoneDigits = editWhatsapp.replace(/\D/g, "");
     if (phoneDigits.length < 10) {
       setEditError("Enter a valid 10-digit WhatsApp / phone number.");
+      return;
+    }
+    if (editShowIce && arePhoneNumbersSame(editWhatsapp, editIcePhone)) {
+      setEditError(
+        "Emergency (ICE) contact number cannot be the same as your vehicle contact number. Please use a family member or friend's number."
+      );
       return;
     }
     const existingForVehicleCount = tags.filter(
@@ -1710,6 +1721,19 @@ export default function MyVehicleTagsPage() {
                                         {tag.isActive ? "Active" : "Paused"}
                                       </button>
 
+                                      {(!tag.showIce || !tag.iceContactPhone) && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            openEditModal(tag, true)
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-full border border-red-500/35 bg-red-500/10 px-3 py-1 text-[11px] font-bold text-red-300 hover:bg-red-500/20"
+                                        >
+                                          <HeartPulse className="h-3 w-3" />
+                                          <span>+ Add ICE</span>
+                                        </button>
+                                      )}
+
                                       <button
                                         type="button"
                                         onClick={() => openEditModal(tag)}
@@ -1898,6 +1922,19 @@ export default function MyVehicleTagsPage() {
                                       </p>
                                     </div>
                                     <div className="flex flex-wrap gap-2">
+                                      {(!tag.showIce || !tag.iceContactPhone) && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            openEditModal(tag, true)
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-full border border-red-500/35 bg-red-500/10 px-3 py-1 text-[11px] font-bold text-red-300 hover:bg-red-500/20"
+                                        >
+                                          <HeartPulse className="h-3 w-3" />
+                                          <span>+ Add ICE</span>
+                                        </button>
+                                      )}
+
                                       <button
                                         type="button"
                                         onClick={() => openEditModal(tag)}
@@ -2400,40 +2437,93 @@ export default function MyVehicleTagsPage() {
               </div>
             </div>
 
-            <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
-              <input
-                type="checkbox"
-                checked={editShowIce}
-                onChange={(e) => setEditShowIce(e.target.checked)}
-              />
-              <span>Show In-Case-of-Emergency (ICE) info</span>
-            </label>
-
-            {editShowIce && (
-              <div className="grid grid-cols-1 gap-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 sm:grid-cols-3">
-                <input
-                  type="text"
-                  value={editIceBlood}
-                  onChange={(e) => setEditIceBlood(e.target.value)}
-                  placeholder="Blood (O+)"
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
-                />
-                <input
-                  type="text"
-                  value={editIceName}
-                  onChange={(e) => setEditIceName(e.target.value)}
-                  placeholder="ICE Name"
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
-                />
-                <input
-                  type="tel"
-                  value={editIcePhone}
-                  onChange={(e) => setEditIcePhone(e.target.value)}
-                  placeholder="ICE Phone"
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
-                />
+            <div className="space-y-2.5 rounded-2xl border border-red-500/30 bg-red-500/5 p-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-xs font-extrabold text-red-300">
+                    <HeartPulse className="h-3.5 w-3.5" />
+                    <span>In Case of Emergency (ICE) Contact</span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-400">
+                    Use a family member or friend&apos;s number —{" "}
+                    <strong className="text-zinc-200">
+                      do not enter your own vehicle contact number
+                    </strong>
+                    .
+                  </p>
+                </div>
+                <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] font-bold text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={editShowIce}
+                    onChange={(e) => setEditShowIce(e.target.checked)}
+                    className="accent-red-400"
+                  />
+                  <span>Show</span>
+                </label>
               </div>
-            )}
+
+              {(() => {
+                const otherIce = findSavedIceFromTags(tags, editingTag?.tagCode);
+                if (!otherIce) return null;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditShowIce(true);
+                      setEditIceBlood(otherIce.bloodGroup);
+                      setEditIceName(otherIce.contactName);
+                      setEditIcePhone(otherIce.contactPhone);
+                    }}
+                    className="inline-flex w-full items-center justify-between gap-2 rounded-xl border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-3 py-1.5 text-left text-[11px] font-bold text-[#F5DC84] hover:bg-[#D4AF37]/15"
+                  >
+                    <span className="truncate">
+                      Use saved ICE: {otherIce.contactName || "Emergency"}{" "}
+                      &bull; {otherIce.contactPhone}
+                    </span>
+                    <span className="shrink-0 underline">Apply</span>
+                  </button>
+                );
+              })()}
+
+              {editShowIce && (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <input
+                      type="text"
+                      value={editIceBlood}
+                      onChange={(e) => setEditIceBlood(e.target.value)}
+                      placeholder="Blood (O+)"
+                      className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      type="text"
+                      value={editIceName}
+                      onChange={(e) => setEditIceName(e.target.value)}
+                      placeholder="ICE Name"
+                      className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      type="tel"
+                      value={editIcePhone}
+                      onChange={(e) => setEditIcePhone(e.target.value)}
+                      placeholder="ICE Phone"
+                      className={`rounded-lg border bg-zinc-950 px-3 py-2 text-xs text-white ${
+                        arePhoneNumbersSame(editWhatsapp, editIcePhone)
+                          ? "border-red-500"
+                          : "border-zinc-800"
+                      }`}
+                    />
+                  </div>
+                  {arePhoneNumbersSame(editWhatsapp, editIcePhone) && (
+                    <p className="text-[11px] font-semibold text-red-400">
+                      Emergency (ICE) number cannot be the same as your vehicle
+                      contact number.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
 
             <div className="flex justify-end gap-2 pt-2">
               <button

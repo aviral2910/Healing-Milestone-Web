@@ -8,7 +8,9 @@ import {
   ArrowRight,
   BellRing,
   Car,
+  Check,
   CheckCircle2,
+  Copy,
   CreditCard,
   HeartPulse,
   Lightbulb,
@@ -24,6 +26,11 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
+import {
+  arePhoneNumbersSame,
+  findSavedIceFromTags,
+  type SavedIceContact,
+} from "@/lib/vehicleIceHelper";
 
 const API_BASE = "https://healing-milestones-api.onrender.com/api/tags-qr";
 const VEHICLE_NUMBER_RE = /^[A-Z0-9]{4,14}$/;
@@ -104,10 +111,12 @@ export default function PublicVehicleTagPage() {
   const [vehicleLabel, setVehicleLabel] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [privacyMode, setPrivacyMode] = useState(false);
-  const [showIce, setShowIce] = useState(false);
+  const [showIce, setShowIce] = useState(true);
   const [iceBloodGroup, setIceBloodGroup] = useState("");
   const [iceContactName, setIceContactName] = useState("");
   const [iceContactPhone, setIceContactPhone] = useState("");
+  const [savedIce, setSavedIce] = useState<SavedIceContact | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [myTagsCount, setMyTagsCount] = useState<number | null>(null);
   const [myActiveTags, setMyActiveTags] = useState<
@@ -118,6 +127,9 @@ export default function PublicVehicleTagPage() {
       isActive?: boolean;
       dndActive?: boolean;
       dndUntil?: string | null;
+      iceBloodGroup?: string | null;
+      iceContactName?: string | null;
+      iceContactPhone?: string | null;
     }[]
   >([]);
   const [claimMode, setClaimMode] = useState<"link" | "new">("new");
@@ -415,6 +427,7 @@ export default function PublicVehicleTagPage() {
             (t: { vehicleNumber?: string | null }) => Boolean(t.vehicleNumber)
           );
           setMyActiveTags(linked);
+          setSavedIce(findSavedIceFromTags(list));
           if (linked.length > 0) {
             setClaimMode("link");
             setSelectedLinkVehicle(linked[0].vehicleNumber || "");
@@ -698,6 +711,12 @@ export default function PublicVehicleTagPage() {
       setError("Please enter a valid 10-digit WhatsApp / phone number.");
       return;
     }
+    if (showIce && arePhoneNumbersSame(whatsappNumber, iceContactPhone)) {
+      setError(
+        "Emergency (ICE) contact number cannot be the same as your vehicle contact number. Please use a family member or friend's number."
+      );
+      return;
+    }
     setClaiming(true);
     setError(null);
     try {
@@ -747,13 +766,55 @@ export default function PublicVehicleTagPage() {
               Tag Not Found
             </h1>
             <p className="mt-1 text-sm text-zinc-400">{error}</p>
-            <Link
-              href="/awareness"
-              className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950"
-            >
-              <HeartPulse className="h-4 w-4" />
-              <span>Open Emergency Care</span>
-            </Link>
+            {tagCode && (
+              <div className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-zinc-700/90 bg-zinc-950/90 px-4 py-2.5">
+                <span className="text-[11px] font-semibold text-zinc-400">
+                  Tag Code:
+                </span>
+                <span className="font-mono text-sm font-extrabold tracking-wider text-[#F5DC84]">
+                  {tagCode}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof navigator !== "undefined" && navigator.clipboard) {
+                      void navigator.clipboard.writeText(tagCode);
+                      setCopiedCode(true);
+                      setTimeout(() => setCopiedCode(false), 1800);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2.5 py-1 text-[11px] font-bold text-[#F5DC84] hover:bg-[#D4AF37]/20"
+                  title="Copy tag code"
+                >
+                  {copiedCode ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-400" />
+                      <span className="text-emerald-300">Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+              <Link
+                href="/awareness"
+                className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950"
+              >
+                <HeartPulse className="h-4 w-4" />
+                <span>Open Emergency Care</span>
+              </Link>
+              <Link
+                href="/help"
+                className="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-950 px-5 py-2.5 text-xs font-bold text-zinc-200 hover:border-[#D4AF37]/50"
+              >
+                <span>Need Help?</span>
+              </Link>
+            </div>
           </div>
         ) : tagData?.status === "unclaimed" ? (
           <div className="rounded-3xl border border-[rgba(212,175,55,0.3)] bg-zinc-900/85 p-6 sm:p-8">
@@ -1058,42 +1119,90 @@ export default function PublicVehicleTagPage() {
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2.5 text-xs font-semibold text-zinc-300">
-                  <input
-                    type="checkbox"
-                    checked={showIce}
-                    onChange={(e) => setShowIce(e.target.checked)}
-                  />
-                  <span>
-                    Show In-Case-of-Emergency (ICE) info on scan page
-                  </span>
-                </label>
-
-                {showIce && (
-                  <div className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-4">
-                    <input
-                      type="text"
-                      value={iceBloodGroup}
-                      onChange={(e) => setIceBloodGroup(e.target.value)}
-                      placeholder="Blood Group (e.g. O+)"
-                      className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
-                    />
-                    <input
-                      type="text"
-                      value={iceContactName}
-                      onChange={(e) => setIceContactName(e.target.value)}
-                      placeholder="Emergency Contact Name"
-                      className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
-                    />
-                    <input
-                      type="tel"
-                      value={iceContactPhone}
-                      onChange={(e) => setIceContactPhone(e.target.value)}
-                      placeholder="Emergency Contact Phone"
-                      className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
-                    />
+                <div className="space-y-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="inline-flex items-center gap-1.5 text-xs font-extrabold text-red-300">
+                        <HeartPulse className="h-3.5 w-3.5" />
+                        <span>In Case of Emergency (ICE) Contact</span>
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-zinc-400">
+                        Add a family member or friend&apos;s number —{" "}
+                        <strong className="text-zinc-200">
+                          do not use your own vehicle contact number
+                        </strong>
+                        .
+                      </p>
+                    </div>
+                    <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] font-bold text-zinc-300">
+                      <input
+                        type="checkbox"
+                        checked={showIce}
+                        onChange={(e) => setShowIce(e.target.checked)}
+                        className="accent-red-400"
+                      />
+                      <span>Show on scan</span>
+                    </label>
                   </div>
-                )}
+
+                  {savedIce && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowIce(true);
+                        setIceBloodGroup(savedIce.bloodGroup);
+                        setIceContactName(savedIce.contactName);
+                        setIceContactPhone(savedIce.contactPhone);
+                      }}
+                      className="inline-flex w-full items-center justify-between gap-2 rounded-xl border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-3 py-2 text-left text-[11px] font-bold text-[#F5DC84] hover:bg-[#D4AF37]/15"
+                    >
+                      <span className="truncate">
+                        Use saved ICE: {savedIce.contactName || "Emergency"}{" "}
+                        &bull; {savedIce.contactPhone}
+                      </span>
+                      <span className="shrink-0 underline">Apply</span>
+                    </button>
+                  )}
+
+                  {showIce && (
+                    <div className="space-y-2.5">
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={iceContactName}
+                          onChange={(e) => setIceContactName(e.target.value)}
+                          placeholder="Emergency Contact Name (e.g. Dad)"
+                          className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
+                        />
+                        <input
+                          type="text"
+                          value={iceBloodGroup}
+                          onChange={(e) => setIceBloodGroup(e.target.value)}
+                          placeholder="Blood Group (e.g. O+)"
+                          className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
+                        />
+                      </div>
+                      <input
+                        type="tel"
+                        value={iceContactPhone}
+                        onChange={(e) => setIceContactPhone(e.target.value)}
+                        placeholder="Emergency Contact Phone (different from yours)"
+                        className={`w-full rounded-xl border bg-zinc-900 px-3 py-2 text-xs text-white ${
+                          arePhoneNumbersSame(whatsappNumber, iceContactPhone)
+                            ? "border-red-500"
+                            : "border-zinc-800"
+                        }`}
+                      />
+                      {arePhoneNumbersSame(whatsappNumber, iceContactPhone) && (
+                        <p className="text-[11px] font-semibold text-red-400">
+                          Emergency (ICE) number cannot be the same as your
+                          vehicle contact number. Please enter a family
+                          member&apos;s number.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
 
                 <button
                   type="submit"
@@ -1478,11 +1587,22 @@ export default function PublicVehicleTagPage() {
 
             {/* Optional ICE Card */}
             {tagData?.ice && (
-              <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-5">
-                <p className="text-xs font-bold tracking-wider text-red-300 uppercase">
-                  In Case of Emergency (ICE)
+              <div className="rounded-2xl border border-red-500/35 bg-red-500/10 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-red-300 uppercase">
+                    <HeartPulse className="h-3.5 w-3.5" />
+                    <span>In Case of Emergency (ICE)</span>
+                  </p>
+                  <span className="rounded-full border border-red-500/40 bg-red-500/15 px-2.5 py-0.5 text-[10px] font-bold text-red-200">
+                    Emergencies Only
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[11px] text-red-200/80">
+                  Please call this family contact only in a genuine accident or
+                  medical emergency — use the parking alerts above for routine
+                  issues.
                 </p>
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-1 text-sm text-zinc-200">
                     {tagData.ice.bloodGroup && (
                       <p>
@@ -1504,10 +1624,10 @@ export default function PublicVehicleTagPage() {
                   {tagData.ice.contactPhone && (
                     <a
                       href={`tel:${tagData.ice.contactPhone}`}
-                      className="inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-500"
+                      className="inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-red-500"
                     >
                       <PhoneCall className="h-3.5 w-3.5" />
-                      <span>Call ICE Contact</span>
+                      <span>Call Emergency Contact</span>
                     </a>
                   )}
                 </div>
