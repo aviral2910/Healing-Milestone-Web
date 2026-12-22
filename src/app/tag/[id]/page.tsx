@@ -1416,10 +1416,10 @@ export default function PublicVehicleTagPage() {
                     <div className="grid grid-cols-2 gap-2.5">
                       {tagData?.contactPhone ? (
                         <a
-                          href={`https://wa.me/${tagData.contactPhone.replace(
-                            /\D/g,
-                            ""
-                          )}?text=${encodeURIComponent(
+                          href={`https://wa.me/${(() => {
+                            const digits = tagData.contactPhone.replace(/\D/g, "");
+                            return digits.length === 10 ? `91${digits}` : digits;
+                          })()}?text=${encodeURIComponent(
                             `Healing Milestones Vehicle Alert (${
                               tagData.vehicleLabel || tagData.tagCode
                             }): ${

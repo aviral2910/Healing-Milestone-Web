@@ -83,7 +83,16 @@ export default async function StoryPage({ params }: Props) {
   const authorName = story.author?.displayName || story.authorName || "User";
   const authorPicture = story.author?.profilePicture || story.authorPicture || "";
   const reactions = story.reactionCounts || story.reactions || {};
-  const likesCount = Object.values(reactions).reduce((a, b) => (a as number) + (b as number), 0) || story.likesCount || 0;
+  const reactionEntries: Array<[string, number]> = Object.entries(reactions)
+    .map(([emoji, val]): [string, number] => [
+      emoji,
+      Array.isArray(val) ? val.length : Number(val) || 0,
+    ])
+    .filter(([, count]) => count > 0);
+  const likesCount =
+    reactionEntries.reduce((sum, [, count]) => sum + count, 0) ||
+    story.likesCount ||
+    0;
 
   // 2. Fetch Comments
   let commentsList: any[] = [];
@@ -107,9 +116,9 @@ export default async function StoryPage({ params }: Props) {
     <>
       <div className="banner">
         <AuthAwareLogo />
-        <a href="https://healingmilestones.in" target="_blank" rel="noopener noreferrer">
+        <Link href="/download">
           <button className="download-btn">Download the App</button>
-        </a>
+        </Link>
       </div>
       {/* Full-width Immersive Hero Section */}
       <div className="story-hero-section">
@@ -164,24 +173,23 @@ export default async function StoryPage({ params }: Props) {
         </div>
 
         {/* Reactions Section */}
-        {(likesCount > 0 || Object.keys(reactions).length > 0) && (
+        {(likesCount > 0 || reactionEntries.length > 0) && (
           <div className="reactions-container">
             <div className="reactions-title">Reactions</div>
             <div className="reactions-list">
-              {likesCount > 0 && (
+              {reactionEntries.length > 0 ? (
+                reactionEntries.map(([emoji, count]) => (
+                  <div key={emoji} className="reaction-badge">
+                    <span>{emoji}</span>
+                    <span className="reaction-count">{count}</span>
+                  </div>
+                ))
+              ) : (
                 <div className="reaction-badge">
                   <span>❤️</span>
                   <span className="reaction-count">{likesCount}</span>
                 </div>
               )}
-              {Object.entries(reactions).map(([emoji, users]: [string, any]) => (
-                users.length > 0 && (
-                  <div key={emoji} className="reaction-badge">
-                    <span>{emoji}</span>
-                    <span className="reaction-count">{users.length}</span>
-                  </div>
-                )
-              ))}
             </div>
           </div>
         )}
@@ -194,40 +202,45 @@ export default async function StoryPage({ params }: Props) {
           
           {commentsList.length > 0 ? (
             <div className="comments-list">
-              {commentsList.map((comment) => (
-                <div key={comment.id} className="comment-card">
-                  <div className="comment-avatar">
-                    {comment.user.profilePicture ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src={comment.user.profilePicture} alt={comment.user.displayName} />
-                    ) : (
-                      <div className="avatar-placeholder">
-                        {comment.user.displayName?.charAt(0)?.toUpperCase() || "?"}
-                      </div>
-                    )}
-                  </div>
-                  <div className="comment-content">
-                    <div className="comment-header">
-                      <span className="comment-author">{comment.user.displayName}</span>
-                      {comment.createdAt && (
-                        <span className="comment-date">
-                          {new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(safeUtcDate(comment.createdAt))}
-                        </span>
+              {commentsList.map((comment) => {
+                const commenterName =
+                  comment.user?.displayName || "Deleted User";
+                const commenterAvatar = comment.user?.profilePicture || "";
+                return (
+                  <div key={comment.id} className="comment-card">
+                    <div className="comment-avatar">
+                      {commenterAvatar ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img src={commenterAvatar} alt={commenterName} />
+                      ) : (
+                        <div className="avatar-placeholder">
+                          {commenterName.charAt(0).toUpperCase() || "?"}
+                        </div>
                       )}
                     </div>
-                    <div className="comment-text">{comment.text}</div>
+                    <div className="comment-content">
+                      <div className="comment-header">
+                        <span className="comment-author">{commenterName}</span>
+                        {comment.createdAt && (
+                          <span className="comment-date">
+                            {new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(safeUtcDate(comment.createdAt))}
+                          </span>
+                        )}
+                      </div>
+                      <div className="comment-text">{comment.text}</div>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className="no-comments">No comments yet.</div>
           )}
           
           <div className="interaction-prompt" style={{ marginTop: '24px' }}>
-            <a href="https://healingmilestones.in" target="_blank" rel="noopener noreferrer">
+            <Link href="/download">
               Join the conversation on the Healing Milestones App
-            </a>
+            </Link>
           </div>
         </div>
       </main>

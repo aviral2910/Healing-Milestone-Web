@@ -477,6 +477,19 @@ export default function MyVehicleTagsPage() {
       const token = await user.getIdToken();
       const body: Record<string, unknown> = { orderKind };
       if (orderKind.startsWith("sticker_")) {
+        const phoneDigits = shipPhone.replace(/\D/g, "");
+        if (!shipName.trim()) {
+          throw new Error("Please enter the recipient's full name.");
+        }
+        if (phoneDigits.length < 10) {
+          throw new Error("Please enter a valid 10-digit phone number for delivery.");
+        }
+        if (!shipAddress.trim() || !shipCity.trim() || !shipState.trim()) {
+          throw new Error("Please enter your complete delivery address, city, and state.");
+        }
+        if (!/^\d{6}$/.test(shipPincode.trim())) {
+          throw new Error("Please enter a valid 6-digit Indian pincode.");
+        }
         const effectiveCart =
           stickerCart.length > 0
             ? stickerCart
@@ -523,10 +536,17 @@ export default function MyVehicleTagsPage() {
 
       const RazorpayCtor = (
         window as unknown as {
-          Razorpay: new (opts: Record<string, unknown>) => { open: () => void };
+          Razorpay: new (opts: Record<string, unknown>) => {
+            open: () => void;
+            on?: (
+              event: string,
+              cb: (resp: { error?: { description?: string } }) => void
+            ) => void;
+          };
         }
       ).Razorpay;
 
+      let paymentSucceeded = false;
       const rzp = new RazorpayCtor({
         key: createData.razorpayKeyId,
         amount: createData.amountPaise,
@@ -540,11 +560,19 @@ export default function MyVehicleTagsPage() {
           contact: shipPhone.trim() || undefined,
         },
         theme: { color: "#D4AF37" },
+        modal: {
+          ondismiss: () => {
+            if (!paymentSucceeded) {
+              setCheckoutLoadingKind(null);
+            }
+          },
+        },
         handler: async (resp: {
           razorpay_order_id: string;
           razorpay_payment_id: string;
           razorpay_signature: string;
         }) => {
+          paymentSucceeded = true;
           try {
             const verifyRes = await fetch(`${API_BASE}/orders/verify`, {
               method: "POST",
@@ -606,6 +634,13 @@ export default function MyVehicleTagsPage() {
             setCheckoutError("Network error while verifying payment.");
           }
         },
+      });
+      rzp.on?.("payment.failed", (resp) => {
+        setCheckoutError(
+          resp?.error?.description ||
+            "Payment failed or was declined. No order was confirmed — please try again."
+        );
+        setCheckoutLoadingKind(null);
       });
       rzp.open();
     } catch (e) {
@@ -1410,7 +1445,21 @@ export default function MyVehicleTagsPage() {
                                   : ""}
                                 {o.courierName || "Courier"} &bull;{" "}
                                 {o.etaDays || "3-5 days"}
-                                {o.awbTracking ? ` • AWB: ${o.awbTracking}` : ""}
+                                {o.awbTracking && (
+                                  <>
+                                    {" • "}
+                                    <a
+                                      href={`https://shiprocket.co/tracking/${encodeURIComponent(
+                                        o.awbTracking
+                                      )}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="font-semibold text-[#D4AF37] underline underline-offset-2 hover:text-[#e8c755]"
+                                    >
+                                      Track AWB {o.awbTracking}
+                                    </a>
+                                  </>
+                                )}
                               </p>
                             </div>
                             <span className="rounded-full bg-[#D4AF37]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#D4AF37] uppercase">
