@@ -14,10 +14,10 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
+import { IceContactEditor } from "@/components/tag/IceContactEditor";
 import {
   arePhoneNumbersSame,
-  findSavedIceFromTags,
-  type SavedIceContact,
+  collectIceSuggestions,
 } from "@/lib/vehicleIceHelper";
 
 const API_BASE = "https://healing-milestones-api.onrender.com/api/tags-qr";
@@ -53,7 +53,17 @@ export default function NewVehicleTagPage() {
   const [iceBloodGroup, setIceBloodGroup] = useState("");
   const [iceContactName, setIceContactName] = useState("");
   const [iceContactPhone, setIceContactPhone] = useState("");
-  const [savedIce, setSavedIce] = useState<SavedIceContact | null>(null);
+  const [allMineTags, setAllMineTags] = useState<
+    Array<{
+      tagCode?: string | null;
+      vehicleNumber?: string | null;
+      vehicleLabel?: string | null;
+      whatsappNumber?: string | null;
+      iceBloodGroup?: string | null;
+      iceContactName?: string | null;
+      iceContactPhone?: string | null;
+    }>
+  >([]);
 
   const normalizedNum = normalizeVehicleNumber(vehicleNumber);
   const isVehicleNumberValid = VEHICLE_NUMBER_RE.test(normalizedNum);
@@ -90,7 +100,7 @@ export default function NewVehicleTagPage() {
               const v = (t.vehicleNumber || "").toUpperCase();
               if (v) counts[v] = (counts[v] || 0) + 1;
             }
-            setSavedIce(findSavedIceFromTags(list));
+            setAllMineTags(list);
           }
           setVehicleQrCounts(counts);
           setSlotUsage({
@@ -442,89 +452,21 @@ export default function NewVehicleTagPage() {
                   )}
                 </div>
 
-                <div className="space-y-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="inline-flex items-center gap-1.5 text-xs font-extrabold text-red-300">
-                        <HeartPulse className="h-3.5 w-3.5" />
-                        <span>In Case of Emergency (ICE) Contact</span>
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-zinc-400">
-                        Add a family member or friend&apos;s number —{" "}
-                        <strong className="text-zinc-200">
-                          do not enter your own vehicle contact number
-                        </strong>
-                        .
-                      </p>
-                    </div>
-                    <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] font-bold text-zinc-300">
-                      <input
-                        type="checkbox"
-                        checked={showIce}
-                        onChange={(e) => setShowIce(e.target.checked)}
-                        className="accent-red-400"
-                      />
-                      <span>Show on scan</span>
-                    </label>
-                  </div>
-
-                  {savedIce && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowIce(true);
-                        setIceBloodGroup(savedIce.bloodGroup);
-                        setIceContactName(savedIce.contactName);
-                        setIceContactPhone(savedIce.contactPhone);
-                      }}
-                      className="inline-flex w-full items-center justify-between gap-2 rounded-xl border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-3 py-2 text-left text-[11px] font-bold text-[#F5DC84] hover:bg-[#D4AF37]/15"
-                    >
-                      <span className="truncate">
-                        Use saved ICE: {savedIce.contactName || "Emergency"}{" "}
-                        &bull; {savedIce.contactPhone}
-                      </span>
-                      <span className="shrink-0 underline">Apply</span>
-                    </button>
+                <IceContactEditor
+                  showIce={showIce}
+                  onToggleShowIce={setShowIce}
+                  bloodGroup={iceBloodGroup}
+                  onChangeBloodGroup={setIceBloodGroup}
+                  contactName={iceContactName}
+                  onChangeContactName={setIceContactName}
+                  contactPhone={iceContactPhone}
+                  onChangeContactPhone={setIceContactPhone}
+                  driverPhone={whatsappNumber}
+                  suggestions={collectIceSuggestions(
+                    allMineTags,
+                    whatsappNumber
                   )}
-
-                  {showIce && (
-                    <div className="space-y-2">
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                        <input
-                          type="text"
-                          value={iceBloodGroup}
-                          onChange={(e) => setIceBloodGroup(e.target.value)}
-                          placeholder="Blood (O+)"
-                          className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
-                        />
-                        <input
-                          type="text"
-                          value={iceContactName}
-                          onChange={(e) => setIceContactName(e.target.value)}
-                          placeholder="ICE Name (e.g. Dad)"
-                          className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-white"
-                        />
-                        <input
-                          type="tel"
-                          value={iceContactPhone}
-                          onChange={(e) => setIceContactPhone(e.target.value)}
-                          placeholder="ICE Phone (different)"
-                          className={`rounded-lg border bg-zinc-900 px-3 py-2 text-xs text-white ${
-                            arePhoneNumbersSame(whatsappNumber, iceContactPhone)
-                              ? "border-red-500"
-                              : "border-zinc-800"
-                          }`}
-                        />
-                      </div>
-                      {arePhoneNumbersSame(whatsappNumber, iceContactPhone) && (
-                        <p className="text-[11px] font-semibold text-red-400">
-                          Emergency (ICE) number cannot be the same as your
-                          vehicle contact number.
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
+                />
 
                 <div className="flex items-center justify-between pt-2">
                   <button
