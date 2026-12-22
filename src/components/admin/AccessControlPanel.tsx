@@ -108,8 +108,8 @@ export function AccessControlPanel({
   const [savingPasscode, setSavingPasscode] = useState(false);
 
   // Configurable AI Daily Limits (Super Admin only)
-  const [storyAiLimit, setStoryAiLimit] = useState(3);
-  const [labAiLimit, setLabAiLimit] = useState(5);
+  const [storyAiLimit, setStoryAiLimit] = useState(4);
+  const [labAiLimit, setLabAiLimit] = useState(4);
   const [savingAiLimits, setSavingAiLimits] = useState(false);
 
   const loadAiLimits = useCallback(async () => {
