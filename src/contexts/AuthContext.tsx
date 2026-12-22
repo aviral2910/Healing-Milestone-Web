@@ -1,9 +1,10 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { User, onAuthStateChanged, signOut, signInWithPopup } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
+import { LogOut } from 'lucide-react';
 
 export interface BackendProfile {
   id: string;
@@ -22,7 +23,7 @@ interface AuthContextType {
   needsOnboarding: boolean;
   loading: boolean;
   loginWithGoogle: () => Promise<void>;
-  logout: () => Promise<void>;
+  logout: (options?: { skipConfirm?: boolean } | unknown) => Promise<boolean>;
   refreshProfile: () => Promise<void>;
 }
 
@@ -32,7 +33,7 @@ const AuthContext = createContext<AuthContextType>({
   needsOnboarding: false,
   loading: true,
   loginWithGoogle: async () => {},
-  logout: async () => {},
+  logout: async () => false,
   refreshProfile: async () => {},
 });
 
@@ -41,6 +42,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [profile, setProfile] = useState<BackendProfile | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const logoutResolverRef = useRef<((confirmed: boolean) => void) | null>(null);
   
   const router = useRouter();
   const pathname = usePathname();
@@ -116,18 +120,115 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const logout = async () => {
+  const performSignOut = async (): Promise<boolean> => {
+    setSigningOut(true);
     try {
       await signOut(auth);
       router.push('/');
+      return true;
     } catch (error) {
       console.error("Error logging out", error);
+      return false;
+    } finally {
+      setSigningOut(false);
     }
   };
+
+  const logout = async (options?: { skipConfirm?: boolean } | unknown): Promise<boolean> => {
+    const skipConfirm = Boolean(
+      options &&
+        typeof options === 'object' &&
+        'skipConfirm' in options &&
+        (options as { skipConfirm?: boolean }).skipConfirm
+    );
+    if (skipConfirm) {
+      return performSignOut();
+    }
+    return new Promise<boolean>((resolve) => {
+      logoutResolverRef.current = resolve;
+      setLogoutConfirmOpen(true);
+    });
+  };
+
+  const handleCancelLogout = () => {
+    if (signingOut) return;
+    setLogoutConfirmOpen(false);
+    logoutResolverRef.current?.(false);
+    logoutResolverRef.current = null;
+  };
+
+  const handleConfirmLogout = async () => {
+    if (signingOut) return;
+    const ok = await performSignOut();
+    setLogoutConfirmOpen(false);
+    logoutResolverRef.current?.(ok);
+    logoutResolverRef.current = null;
+  };
+
+  useEffect(() => {
+    if (!logoutConfirmOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleCancelLogout();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logoutConfirmOpen, signingOut]);
 
   return (
     <AuthContext.Provider value={{ user, profile, needsOnboarding, loading, loginWithGoogle, logout, refreshProfile }}>
       {children}
+      {logoutConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={handleCancelLogout}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="hm-signout-title"
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl border border-[#D4AF37]/25 bg-[#121216] p-6 text-zinc-100 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-red-500/15 text-red-400">
+                <LogOut className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 id="hm-signout-title" className="text-base font-extrabold text-white">
+                  Sign out?
+                </h3>
+                {user?.email && (
+                  <p className="text-xs text-zinc-400 truncate max-w-[230px]">
+                    {user.email}
+                  </p>
+                )}
+              </div>
+            </div>
+            <p className="text-xs leading-relaxed text-zinc-400">
+              You will need to sign in again to manage your Vehicle Safety QR tags, orders, or profile.
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={handleCancelLogout}
+                className="rounded-full border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-bold text-zinc-200 transition hover:bg-zinc-800 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={handleConfirmLogout}
+                className="rounded-full bg-red-600 px-4 py-2 text-xs font-extrabold text-white transition hover:bg-red-500 disabled:opacity-50"
+              >
+                {signingOut ? 'Signing out...' : 'Sign Out'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AuthContext.Provider>
   );
 };

@@ -339,7 +339,9 @@ export default function AwarenessAdminPage() {
     ? `hm_admin_passcode_${user.email.trim().toLowerCase()}`
     : null;
 
-  const handleAdminSignOut = () => {
+  const handleAdminSignOut = async () => {
+    const signedOut = await logout();
+    if (!signedOut) return;
     if (passcodeStorageKey && typeof window !== "undefined") {
       try {
         window.localStorage.removeItem(passcodeStorageKey);
@@ -349,7 +351,6 @@ export default function AwarenessAdminPage() {
     }
     setPasscodeInput("");
     setPasscodeError(null);
-    void logout();
   };
 
   useEffect(() => {
