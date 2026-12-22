@@ -18,11 +18,14 @@ import {
   QrCode,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
   Trash2,
   UserPlus,
 } from "lucide-react";
 
 const API_BASE = "https://healing-milestones-api.onrender.com/api/tags-qr";
+const STORIES_API_BASE =
+  "https://healing-milestones-api.onrender.com/api/stories";
 
 export type AdminSectionKey = "awareness" | "tags" | "distribution" | "roadmap";
 
@@ -104,6 +107,76 @@ export function AccessControlPanel({
   const [showNewPasscode, setShowNewPasscode] = useState(false);
   const [savingPasscode, setSavingPasscode] = useState(false);
 
+  // Configurable AI Daily Limits (Super Admin only)
+  const [storyAiLimit, setStoryAiLimit] = useState(3);
+  const [labAiLimit, setLabAiLimit] = useState(5);
+  const [savingAiLimits, setSavingAiLimits] = useState(false);
+
+  const loadAiLimits = useCallback(async () => {
+    if (!user) return;
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${STORIES_API_BASE}/admin/ai-limits`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data.storyDailyLimit === "number") {
+          setStoryAiLimit(data.storyDailyLimit);
+        }
+        if (typeof data.labDailyLimit === "number") {
+          setLabAiLimit(data.labDailyLimit);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [user]);
+
+  const handleSaveAiLimits = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setSavingAiLimits(true);
+    onStatusMsg(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${STORIES_API_BASE}/admin/ai-limits`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          storyDailyLimit: Math.max(0, Math.min(50, storyAiLimit)),
+          labDailyLimit: Math.max(0, Math.min(50, labAiLimit)),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.detail || `Failed to save AI limits (${res.status})`);
+      }
+      if (typeof data?.storyDailyLimit === "number") {
+        setStoryAiLimit(data.storyDailyLimit);
+      }
+      if (typeof data?.labDailyLimit === "number") {
+        setLabAiLimit(data.labDailyLimit);
+      }
+      onStatusMsg({
+        type: "ok",
+        text: `Saved daily AI limits: ${data?.storyDailyLimit ?? storyAiLimit} Story AI / day, ${data?.labDailyLimit ?? labAiLimit} Lab AI / day (resets midnight IST).`,
+      });
+    } catch (err) {
+      onStatusMsg({
+        type: "err",
+        text:
+          err instanceof Error ? err.message : "Could not save AI daily limits.",
+      });
+    } finally {
+      setSavingAiLimits(false);
+    }
+  };
+
   const loadPasscodeStatus = useCallback(async () => {
     if (!user) return;
     try {
@@ -158,7 +231,8 @@ export function AccessControlPanel({
   useEffect(() => {
     void loadGrants();
     void loadPasscodeStatus();
-  }, [loadGrants, loadPasscodeStatus]);
+    void loadAiLimits();
+  }, [loadGrants, loadPasscodeStatus, loadAiLimits]);
 
   const handleSaveMasterPasscode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -375,6 +449,83 @@ export function AccessControlPanel({
 
   return (
     <div className="space-y-6">
+      {/* Configurable Daily AI Limits (Super Admin Only) */}
+      <form
+        onSubmit={handleSaveAiLimits}
+        className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D4AF37]/15 text-[#F2D779]">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-extrabold text-white">
+                AI Daily Usage Limits (Per User · IST)
+              </h3>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                Enforced on the backend per user per calendar day (resets at
+                midnight IST). Set to <span className="font-bold text-zinc-200">0</span>{" "}
+                to pause an AI feature without redeploying.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="mb-1 block text-[10px] font-bold text-zinc-400">
+              AI Story Assistant (uses / day)
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={50}
+              value={storyAiLimit}
+              onChange={(e) =>
+                setStoryAiLimit(
+                  Math.max(0, Math.min(50, Number(e.target.value) || 0))
+                )
+              }
+              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs font-bold text-[#F2D779] focus:border-[#D4AF37] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[10px] font-bold text-zinc-400">
+              Lab Biomarker AI (extractions / day)
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={50}
+              value={labAiLimit}
+              onChange={(e) =>
+                setLabAiLimit(
+                  Math.max(0, Math.min(50, Number(e.target.value) || 0))
+                )
+              }
+              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs font-bold text-[#F2D779] focus:border-[#D4AF37] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-end">
+            <button
+              type="submit"
+              disabled={savingAiLimits}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e5c453] disabled:opacity-50"
+            >
+              {savingAiLimits ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Check className="h-3.5 w-3.5" />
+              )}
+              <span>Save AI Limits</span>
+            </button>
+          </div>
+        </div>
+      </form>
+
       {/* Master Admin Passcode Lock (New Sign-In Protection) */}
       <form
         onSubmit={handleSaveMasterPasscode}
