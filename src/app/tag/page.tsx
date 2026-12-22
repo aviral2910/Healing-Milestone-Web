@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import QRCode from "react-qr-code";
 import { renderStickerCardDataUrl } from "@/lib/stickerRenderer";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Bell,
@@ -1374,6 +1375,68 @@ export default function MyVehicleTagsPage() {
                   </button>
                 </div>
               </div>
+
+              {/* Low Masked Calls Warning Banner (< 2 calls or < 1 call per vehicle) */}
+              {(() => {
+                if (!privacyPlan?.isActive) return null;
+                const vehicleCount = new Set(
+                  tags
+                    .filter((t) => t.vehicleNumber)
+                    .map((t) => t.vehicleNumber)
+                ).size;
+                const callsLeft = privacyPlan.totalCallsRemaining ?? 0;
+                const threshold = Math.max(2, vehicleCount);
+                if (callsLeft >= threshold) return null;
+                const isZero = callsLeft === 0;
+                return (
+                  <div
+                    className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-xs ${
+                      isZero
+                        ? "border-red-500/45 bg-red-500/12 text-red-200"
+                        : "border-amber-500/40 bg-amber-500/10 text-amber-200"
+                    }`}
+                  >
+                    <div className="flex items-start gap-2 min-w-0 flex-1">
+                      <AlertTriangle
+                        className={`mt-0.5 h-4 w-4 shrink-0 ${
+                          isZero ? "text-red-400" : "text-amber-400"
+                        }`}
+                      />
+                      <p className="leading-snug">
+                        <strong className="font-extrabold">
+                          {isZero
+                            ? "0 masked calls left."
+                            : `Low masked calls (${callsLeft} left${
+                                vehicleCount > 1
+                                  ? ` across ${vehicleCount} vehicles`
+                                  : ""
+                              }).`}
+                        </strong>{" "}
+                        {isZero
+                          ? "Masked driver & emergency (ICE) calls won't connect until you top up."
+                          : "Keep at least 2 masked calls (or 1 per vehicle) so masked driver & ICE calls stay active."}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCheckoutError(null);
+                        setCheckoutMessage(null);
+                        setActivationSuccess(null);
+                        setPlansModalTab("topups");
+                        setPlansModalOpen(true);
+                      }}
+                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition ${
+                        isZero
+                          ? "bg-red-500 text-white hover:bg-red-400"
+                          : "bg-amber-400 text-zinc-950 hover:bg-amber-300"
+                      }`}
+                    >
+                      Top Up Calls
+                    </button>
+                  </div>
+                );
+              })()}
 
               {/* Row 3: Slim Golden Strip when spare Vehicle Slots exist */}
               {(() => {
