@@ -49,7 +49,8 @@ interface PublicTagData {
   maskedCallAvailable?: boolean;
   ice?: {
     bloodGroup?: string | null;
-    contactName?: string | null;
+    hasContact?: boolean;
+    maskedCallAvailable?: boolean;
     contactPhone?: string | null;
   } | null;
 }
@@ -99,6 +100,7 @@ export default function PublicVehicleTagPage() {
   const [callStatus, setCallStatus] = useState<
     "idle" | "connecting" | "ringing" | "connected"
   >("idle");
+  const [callTarget, setCallTarget] = useState<"driver" | "ice">("driver");
   const [callSecondsLeft, setCallSecondsLeft] = useState(59);
   const twilioDeviceRef = useRef<{ destroy: () => void } | null>(null);
   const activeCallRef = useRef<{ disconnect: () => void } | null>(null);
@@ -515,6 +517,7 @@ export default function PublicVehicleTagPage() {
     activeCallRef.current = null;
     twilioDeviceRef.current = null;
     setCallStatus("idle");
+    setCallTarget("driver");
   };
 
   const triggerFailedCallFallback = async (reasonMsg?: string) => {
@@ -528,20 +531,28 @@ export default function PublicVehicleTagPage() {
     await handleSendAlert("call");
   };
 
-  const handleStartMaskedCall = async () => {
+  const handleStartMaskedCall = async (target: "driver" | "ice" = "driver") => {
     if (callStatus !== "idle") return;
     callConnectedRef.current = false;
     callManualHangupRef.current = false;
     callFallbackSentRef.current = false;
+    setCallTarget(target);
     setCallStatus("connecting");
     setError(null);
     try {
       const res = await fetch(
-        `${API_BASE}/${encodeURIComponent(tagCode)}/call-token`,
+        `${API_BASE}/${encodeURIComponent(tagCode)}/call-token?target=${target}`,
         { method: "POST" }
       );
       if (res.status === 503 || res.status === 402) {
         setCallStatus("idle");
+        setCallTarget("driver");
+        if (target === "ice") {
+          setError(
+            "Masked emergency call credits are currently unavailable. Please send an urgent alert above."
+          );
+          return;
+        }
         await handleSendAlert("call");
         return;
       }
@@ -556,7 +567,9 @@ export default function PublicVehicleTagPage() {
       });
       twilioDeviceRef.current = device;
 
-      const call = await device.connect({ params: { tagCode } });
+      const call = await device.connect({
+        params: { tagCode, callTarget: target },
+      });
       activeCallRef.current = call;
 
       call.on("ringing", () => setCallStatus("ringing"));
@@ -1471,7 +1484,7 @@ export default function PublicVehicleTagPage() {
                           onClick={
                             tagData?.maskedCallAvailable === false
                               ? () => handleSendAlert("call")
-                              : handleStartMaskedCall
+                              : () => handleStartMaskedCall("driver")
                           }
                           className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-sky-500/35 bg-sky-500/10 px-3 py-3 text-center transition hover:bg-sky-500/20 disabled:opacity-50"
                         >
@@ -1492,7 +1505,7 @@ export default function PublicVehicleTagPage() {
                       )}
                     </div>
 
-                    {callStatus !== "idle" && (
+                    {callStatus !== "idle" && callTarget === "driver" && (
                       <div className="flex items-center justify-between gap-3 rounded-2xl border border-sky-500/40 bg-sky-500/15 px-4 py-3 text-xs">
                         <div className="flex items-center gap-2.5">
                           <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
@@ -1553,16 +1566,22 @@ export default function PublicVehicleTagPage() {
                         </strong>
                       </p>
                     )}
-                    {tagData.ice.contactName && (
-                      <p>
-                        Emergency Contact:{" "}
-                        <strong className="text-white">
-                          {tagData.ice.contactName}
-                        </strong>
-                      </p>
-                    )}
                   </div>
-                  {tagData.ice.contactPhone && (
+                  {tagData.ice.maskedCallAvailable ? (
+                    <button
+                      type="button"
+                      disabled={callStatus !== "idle"}
+                      onClick={() => handleStartMaskedCall("ice")}
+                      className="inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-red-500 disabled:opacity-50"
+                    >
+                      {callStatus !== "idle" && callTarget === "ice" ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <PhoneCall className="h-3.5 w-3.5" />
+                      )}
+                      <span>Call Emergency Contact (Masked)</span>
+                    </button>
+                  ) : tagData.ice.contactPhone ? (
                     <a
                       href={`tel:${tagData.ice.contactPhone}`}
                       className="inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-red-500"
@@ -1570,8 +1589,36 @@ export default function PublicVehicleTagPage() {
                       <PhoneCall className="h-3.5 w-3.5" />
                       <span>Call Emergency Contact</span>
                     </a>
-                  )}
+                  ) : tagData.ice.hasContact ? (
+                    <p className="text-[11px] font-semibold text-red-200/80">
+                      Masked emergency call credits unavailable — send an urgent
+                      alert above.
+                    </p>
+                  ) : null}
                 </div>
+                {callStatus !== "idle" && callTarget === "ice" && (
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-red-500/45 bg-red-500/20 px-4 py-3 text-xs">
+                    <div className="flex items-center gap-2.5">
+                      <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                      <span className="font-bold text-white">
+                        {callStatus === "connecting"
+                          ? "Connecting masked emergency call..."
+                          : callStatus === "ringing"
+                            ? "Ringing emergency contact (numbers hidden)..."
+                            : `Emergency Call Connected — Numbers Hidden (0:${String(
+                                callSecondsLeft
+                              ).padStart(2, "0")})`}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleEndMaskedCall(true)}
+                      className="rounded-full bg-red-600 px-3.5 py-1.5 text-[11px] font-extrabold text-white hover:bg-red-500"
+                    >
+                      End Call
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
