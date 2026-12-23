@@ -66,7 +66,7 @@ export default function ShareStoryPage() {
           <div style={{ backgroundColor: 'rgba(212, 175, 55, 0.1)', padding: '1.5rem', borderRadius: '12px', border: '1px solid var(--primary)', marginBottom: '2.5rem', textAlign: 'left' }}>
             <h3 style={{ color: 'var(--primary)', marginBottom: '0.8rem', fontSize: '1.1rem' }}>What happens next?</h3>
             <ul style={{ color: 'white', fontSize: '1rem', lineHeight: '1.6', margin: 0, paddingLeft: '1.2rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <li>We may reach out to you from <strong>support@healingmilestones.in</strong> if we need any further information.</li>
+              <li>We may reach out to you from <strong>admin@healingmilestones.in</strong> if we need any further information.</li>
               <li>Your story will be featured in our official <strong>Healing Milestones app</strong>, launching very soon!</li>
             </ul>
           </div>

@@ -328,10 +328,15 @@ export default function PublicVehicleTagPage() {
         window as unknown as {
           Razorpay: new (opts: Record<string, unknown>) => {
             open: () => void;
+            on?: (
+              event: string,
+              cb: (resp: { error?: { description?: string } }) => void
+            ) => void;
           };
         }
       ).Razorpay;
 
+      let paymentSucceeded = false;
       const rzp = new RazorpayCtor({
         key: createData.razorpayKeyId,
         amount: createData.amountPaise,
@@ -344,11 +349,19 @@ export default function PublicVehicleTagPage() {
           email: user.email || undefined,
         },
         theme: { color: "#D4AF37" },
+        modal: {
+          ondismiss: () => {
+            if (!paymentSucceeded) {
+              setPurchasingPackKind(null);
+            }
+          },
+        },
         handler: async (resp: {
           razorpay_order_id: string;
           razorpay_payment_id: string;
           razorpay_signature: string;
         }) => {
+          paymentSucceeded = true;
           try {
             const freshToken = await user.getIdToken();
             const verifyRes = await fetch(`${API_BASE}/orders/verify`, {
@@ -366,7 +379,7 @@ export default function PublicVehicleTagPage() {
             const verifyData = await verifyRes.json().catch(() => ({}));
             if (!verifyRes.ok) {
               setPrivacyModalError(
-                verifyData.detail || "Payment verification failed."
+                `${verifyData.detail || "Payment verification failed."} Payment Ref: ${resp.razorpay_payment_id} — share this Ref on WhatsApp Support if debited.`
               );
               return;
             }
@@ -394,16 +407,26 @@ export default function PublicVehicleTagPage() {
             }
             setPrivacyModalOpen(false);
           } catch {
-            setPrivacyModalError("Network error while verifying payment.");
+            setPrivacyModalError(
+              `Network error while verifying payment (Ref: ${resp.razorpay_payment_id}). Your plan will auto-confirm shortly — refresh or share this Ref on WhatsApp Support.`
+            );
+          } finally {
+            setPurchasingPackKind(null);
           }
         },
+      });
+      rzp.on?.("payment.failed", (resp) => {
+        setPrivacyModalError(
+          resp?.error?.description ||
+            "Payment failed or was declined. Please try again."
+        );
+        setPurchasingPackKind(null);
       });
       rzp.open();
     } catch (e) {
       setPrivacyModalError(
         e instanceof Error ? e.message : "Payment failed. Please try again."
       );
-    } finally {
       setPurchasingPackKind(null);
     }
   };

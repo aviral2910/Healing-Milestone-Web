@@ -17,7 +17,10 @@ export default function QRSharePage() {
 
   const generateSession = async () => {
     setStatus('loading');
-    const newSessionId = Math.random().toString(36).substring(2, 10).toUpperCase();
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const newSessionId = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
     
     try {
       await setDoc(doc(db, 'qr_sessions', newSessionId), {
@@ -31,6 +34,7 @@ export default function QRSharePage() {
       setStatus('active');
     } catch (err) {
       console.error("Failed to generate session", err);
+      setStatus('expired');
     }
   };
 

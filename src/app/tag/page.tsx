@@ -589,7 +589,9 @@ export default function MyVehicleTagsPage() {
             });
             const verifyData = await verifyRes.json().catch(() => ({}));
             if (!verifyRes.ok) {
-              setCheckoutError(verifyData.detail || "Payment verification failed.");
+              setCheckoutError(
+                `${verifyData.detail || "Payment verification failed."} Payment Ref: ${resp.razorpay_payment_id} — if money was debited, it will auto-confirm shortly or share this Ref on WhatsApp Support.`
+              );
               return;
             }
             setCheckoutMessage(`Payment successful: ${createData.label}`);
@@ -632,7 +634,11 @@ export default function MyVehicleTagsPage() {
             }
             await loadPrivacyPlan();
           } catch {
-            setCheckoutError("Network error while verifying payment.");
+            setCheckoutError(
+              `Network error while verifying payment (Ref: ${resp.razorpay_payment_id}). Your order will auto-confirm shortly via Razorpay webhook — refresh in 30 seconds or share this Ref on WhatsApp Support.`
+            );
+          } finally {
+            setCheckoutLoadingKind(null);
           }
         },
       });
@@ -646,7 +652,6 @@ export default function MyVehicleTagsPage() {
       rzp.open();
     } catch (e) {
       setCheckoutError(e instanceof Error ? e.message : "Payment failed.");
-    } finally {
       setCheckoutLoadingKind(null);
     }
   };

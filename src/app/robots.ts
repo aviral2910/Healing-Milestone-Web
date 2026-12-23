@@ -6,8 +6,20 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin", "/admin/", "/api/"],
+        disallow: [
+          "/admin",
+          "/admin/",
+          "/api/",
+          "/q/",
+          "/login",
+          "/onboarding",
+          "/sync",
+          "/web",
+          "/connect",
+          "/tag/new",
+        ],
       },
     ],
+    sitemap: "https://healingmilestones.in/sitemap.xml",
   };
 }

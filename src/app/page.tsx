@@ -209,9 +209,11 @@ export default async function Home() {
             <Link href="/tag" style={{ color: 'var(--primary)', fontWeight: 'bold' }}>Vehicle QR Tags</Link>
             <Link href="/connect" style={{ color: 'var(--primary)', fontWeight: 'bold' }}>HM Connect</Link>
             <Link href="/web" style={{ color: 'var(--primary)', fontWeight: 'bold' }}>Web Sync</Link>
+            <Link href="/help">Help &amp; Support</Link>
+            <Link href="/refund">Refund &amp; Shipping</Link>
             <Link href="/privacy">Privacy Policy</Link>
             <Link href="/terms">Terms of Service</Link>
-            <a href="mailto:support@healingmilestones.in">Contact Us</a>
+            <Link href="/contact">Contact Us</Link>
           </div>
         </div>
         <div className="footer-bottom">
