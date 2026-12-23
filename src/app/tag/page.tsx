@@ -1445,7 +1445,7 @@ export default function MyVehicleTagsPage() {
                         privacyPlan.callerVcardUrl ||
                         `${API_BASE}/caller-contact.vcf`
                       }
-                      download="HealingMilestones-VehicleQR.vcf"
+                      download="HealingMilestones.vcf"
                       className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 px-3 py-1.5 text-[11px] font-extrabold text-[#F5DC84] transition hover:bg-[#D4AF37]/25"
                     >
                       <UserPlus className="h-3.5 w-3.5" />
@@ -1458,11 +1458,11 @@ export default function MyVehicleTagsPage() {
                         const vcardUrl =
                           privacyPlan.callerVcardUrl ||
                           `${API_BASE}/caller-contact.vcf`;
-                        const shareText = `Save this Healing Milestones · Vehicle QR Safe Caller contact (${num}) so our masked vehicle & emergency (ICE) calls never look like spam.\n\nTap to save with logo: ${vcardUrl}`;
+                        const shareText = `Save this Healing Milestones contact (${num}) so our masked vehicle & emergency (ICE) calls show as Healing Milestones instead of spam.\n\nTap to save with logo: ${vcardUrl}`;
                         try {
                           if (typeof navigator !== "undefined" && navigator.share) {
                             await navigator.share({
-                              title: "Healing Milestones · Vehicle QR Safe Caller",
+                              title: "Healing Milestones",
                               text: shareText,
                             });
                             return;
