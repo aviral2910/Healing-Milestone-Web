@@ -3373,42 +3373,122 @@ export default function MyVehicleTagsPage() {
                       <label className="text-[11px] font-bold text-zinc-300">
                         Quick Family Combos
                       </label>
-                      <div className="mt-1 grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setStickerCart([
-                              { template: "dark", size: "car", qty: 1 },
-                              { template: "shield", size: "bike", qty: 1 },
-                            ])
-                          }
-                          className="rounded-xl border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2.5 py-2 text-left transition hover:bg-[#D4AF37]/20"
-                        >
-                          <p className="text-[11px] font-extrabold text-white">
-                            Car + Bike
-                          </p>
-                          <p className="text-[10px] font-bold text-[#D4AF37]">
-                            2 Stickers &bull; ₹149
-                          </p>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setStickerCart([
-                              { template: "dark", size: "car", qty: 2 },
-                              { template: "shield", size: "bike", qty: 2 },
-                            ])
-                          }
-                          className="rounded-xl border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2.5 py-2 text-left transition hover:bg-[#D4AF37]/20"
-                        >
-                          <p className="text-[11px] font-extrabold text-white">
-                            Family 4-Pack
-                          </p>
-                          <p className="text-[10px] font-bold text-[#D4AF37]">
-                            2 Car + 2 Bike &bull; ₹249
-                          </p>
-                        </button>
-                      </div>
+                      {(() => {
+                        const isCarBikeCombo =
+                          stickerCart.length === 2 &&
+                          stickerCart.some(
+                            (c) =>
+                              c.template === "dark" &&
+                              c.size === "car" &&
+                              c.qty === 1
+                          ) &&
+                          stickerCart.some(
+                            (c) =>
+                              c.template === "shield" &&
+                              c.size === "bike" &&
+                              c.qty === 1
+                          );
+                        const isFamily4Combo =
+                          stickerCart.length === 2 &&
+                          stickerCart.some(
+                            (c) =>
+                              c.template === "dark" &&
+                              c.size === "car" &&
+                              c.qty === 2
+                          ) &&
+                          stickerCart.some(
+                            (c) =>
+                              c.template === "shield" &&
+                              c.size === "bike" &&
+                              c.qty === 2
+                          );
+                        return (
+                          <div className="mt-1 grid grid-cols-2 gap-1.5">
+                            <button
+                              type="button"
+                              aria-pressed={isCarBikeCombo}
+                              onClick={() =>
+                                setStickerCart(
+                                  isCarBikeCombo
+                                    ? []
+                                    : [
+                                        { template: "dark", size: "car", qty: 1 },
+                                        {
+                                          template: "shield",
+                                          size: "bike",
+                                          qty: 1,
+                                        },
+                                      ]
+                                )
+                              }
+                              className={`rounded-xl border px-2.5 py-2 text-left transition ${
+                                isCarBikeCombo
+                                  ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white"
+                                  : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <p className="text-[11px] font-extrabold">
+                                  Car + Bike
+                                </p>
+                                {isCarBikeCombo && (
+                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                                )}
+                              </div>
+                              <p
+                                className={`text-[10px] font-bold ${
+                                  isCarBikeCombo
+                                    ? "text-[#F5DC84]"
+                                    : "text-zinc-400"
+                                }`}
+                              >
+                                2 Stickers &bull; ₹149
+                              </p>
+                            </button>
+                            <button
+                              type="button"
+                              aria-pressed={isFamily4Combo}
+                              onClick={() =>
+                                setStickerCart(
+                                  isFamily4Combo
+                                    ? []
+                                    : [
+                                        { template: "dark", size: "car", qty: 2 },
+                                        {
+                                          template: "shield",
+                                          size: "bike",
+                                          qty: 2,
+                                        },
+                                      ]
+                                )
+                              }
+                              className={`rounded-xl border px-2.5 py-2 text-left transition ${
+                                isFamily4Combo
+                                  ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white"
+                                  : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <p className="text-[11px] font-extrabold">
+                                  Family 4-Pack
+                                </p>
+                                {isFamily4Combo && (
+                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                                )}
+                              </div>
+                              <p
+                                className={`text-[10px] font-bold ${
+                                  isFamily4Combo
+                                    ? "text-[#F5DC84]"
+                                    : "text-zinc-400"
+                                }`}
+                              >
+                                2 Car + 2 Bike &bull; ₹249
+                              </p>
+                            </button>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     <div>
