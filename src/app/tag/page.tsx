@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import QRCode from "react-qr-code";
 import { renderStickerCardDataUrl } from "@/lib/stickerRenderer";
+import { SafeCallerContactCard } from "@/components/tag/SafeCallerContactCard";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -12,9 +13,7 @@ import {
   Bell,
   Camera,
   Car,
-  Check,
   CheckCircle2,
-  Copy,
   CreditCard,
   Download,
   ExternalLink,
@@ -30,13 +29,11 @@ import {
   Plus,
   QrCode,
   Search,
-  Share2,
   ShieldCheck,
   Sparkles,
   Trash2,
   Truck,
   Unlink,
-  UserPlus,
   X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -269,12 +266,14 @@ export default function MyVehicleTagsPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const [privacyPlan, setPrivacyPlan] = useState<PrivacyPlanState | null>(null);
-  const [copiedCallerNum, setCopiedCallerNum] = useState(false);
   const [plansModalOpen, setPlansModalOpen] = useState(false);
   const [plansModalTab, setPlansModalTab] = useState<"plans" | "topups">("plans");
   const [activationSuccess, setActivationSuccess] = useState<{
     title: string;
     subtitle: string;
+    showSaveCallerCard?: boolean;
+    callerNumber?: string | null;
+    callerVcardUrl?: string | null;
   } | null>(null);
   const [stickerModalOpen, setStickerModalOpen] = useState(false);
   const [stickerStep, setStickerStep] = useState<1 | 2 | 3>(1);
@@ -478,6 +477,7 @@ export default function MyVehicleTagsPage() {
 
   const handleRazorpayCheckout = async (orderKind: string) => {
     if (!user) return;
+    const wasPrivacyActive = Boolean(privacyPlan?.isActive);
     setCheckoutLoadingKind(orderKind);
     setCheckoutError(null);
     setCheckoutMessage(null);
@@ -606,9 +606,17 @@ export default function MyVehicleTagsPage() {
               verifyData?.privacyPlan?.totalCallsRemaining ??
               privacyPlan?.totalCallsRemaining ??
               0;
+            const resolvedCallerNum =
+              verifyData?.privacyPlan?.maskedCallerNumber ||
+              privacyPlan?.maskedCallerNumber ||
+              null;
+            const resolvedVcardUrl =
+              verifyData?.privacyPlan?.callerVcardUrl ||
+              privacyPlan?.callerVcardUrl ||
+              null;
             if (orderKind.startsWith("sticker_")) {
               const hadAddon = Boolean(
-                !privacyPlan?.isActive && cartPrivacyAddon
+                !wasPrivacyActive && cartPrivacyAddon
               );
               setStickerModalOpen(false);
               setCartPrivacyAddon("");
@@ -617,6 +625,9 @@ export default function MyVehicleTagsPage() {
                 subtitle: hadAddon
                   ? `Your physical sticker order is confirmed and Privacy Shield is now active with ${updatedCalls} masked calls.`
                   : "Your physical sticker order is confirmed and queued for printing & dispatch.",
+                showSaveCallerCard: hadAddon && Boolean(resolvedCallerNum),
+                callerNumber: resolvedCallerNum,
+                callerVcardUrl: resolvedVcardUrl,
               });
             } else if (orderKind.startsWith("qr_topup_")) {
               setQrModalOpen(false);
@@ -627,16 +638,22 @@ export default function MyVehicleTagsPage() {
               setActivationSuccess({
                 title: `${createData.label} Added!`,
                 subtitle: `You now have ${updatedSlots} Vehicle Slots (2 QRs per vehicle, never expires).`,
+                showSaveCallerCard: false,
               });
             } else if (orderKind.startsWith("topup_")) {
               setActivationSuccess({
                 title: `${createData.label} Added!`,
                 subtitle: `Your Call Wallet now has ${updatedCalls} masked calls remaining (never expires).`,
+                showSaveCallerCard: false,
               });
             } else {
               setActivationSuccess({
                 title: `${createData.label} Activated!`,
                 subtitle: `Privacy Shield is now active forever with ${updatedCalls} masked calls in your Call Wallet.`,
+                showSaveCallerCard:
+                  !wasPrivacyActive && Boolean(resolvedCallerNum),
+                callerNumber: resolvedCallerNum,
+                callerVcardUrl: resolvedVcardUrl,
               });
             }
             await loadPrivacyPlan();
@@ -1388,101 +1405,12 @@ export default function MyVehicleTagsPage() {
                 </div>
               </div>
 
-              {/* Safe Caller ID Contact Card (prevents international spam fear) */}
-              {privacyPlan?.maskedCallerNumber && (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800/90 bg-zinc-950/75 px-3.5 py-2.5">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/logo.png"
-                      alt="Healing Milestones"
-                      className="h-9 w-9 shrink-0 rounded-xl border border-[#D4AF37]/30 bg-black object-contain p-1"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <p className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
-                          Safe Caller Number
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (
-                              typeof navigator !== "undefined" &&
-                              navigator.clipboard &&
-                              privacyPlan.maskedCallerNumber
-                            ) {
-                              void navigator.clipboard.writeText(
-                                privacyPlan.maskedCallerNumber
-                              );
-                              setCopiedCallerNum(true);
-                              setTimeout(() => setCopiedCallerNum(false), 1800);
-                            }
-                          }}
-                          title="Copy number"
-                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400 hover:bg-zinc-800 hover:text-white"
-                        >
-                          {copiedCallerNum ? (
-                            <>
-                              <Check className="h-3 w-3 text-emerald-400" />
-                              <span className="text-emerald-400">Copied</span>
-                            </>
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )}
-                        </button>
-                      </div>
-                      <p className="truncate font-mono text-xs font-extrabold text-[#F5DC84]">
-                        {privacyPlan.maskedCallerNumber}
-                      </p>
-                      <p className="text-[11px] text-zinc-400">
-                        Save with logo so masked vehicle &amp; ICE calls never look like spam.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <a
-                      href={
-                        privacyPlan.callerVcardUrl ||
-                        `${API_BASE}/caller-contact.vcf`
-                      }
-                      download="HealingMilestones.vcf"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 px-3 py-1.5 text-[11px] font-extrabold text-[#F5DC84] transition hover:bg-[#D4AF37]/25"
-                    >
-                      <UserPlus className="h-3.5 w-3.5" />
-                      <span>Save Contact</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const num = privacyPlan.maskedCallerNumber || "";
-                        const vcardUrl =
-                          privacyPlan.callerVcardUrl ||
-                          `${API_BASE}/caller-contact.vcf`;
-                        const shareText = `Save this Healing Milestones contact (${num}) so our masked vehicle & emergency (ICE) calls show as Healing Milestones instead of spam.\n\nTap to save with logo: ${vcardUrl}`;
-                        try {
-                          if (typeof navigator !== "undefined" && navigator.share) {
-                            await navigator.share({
-                              title: "Healing Milestones",
-                              text: shareText,
-                            });
-                            return;
-                          }
-                        } catch {
-                          // Fall back to WhatsApp share
-                        }
-                        window.open(
-                          `https://wa.me/?text=${encodeURIComponent(shareText)}`,
-                          "_blank",
-                          "noopener,noreferrer"
-                        );
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-[11px] font-bold text-zinc-200 transition hover:border-[#D4AF37]/50 hover:text-white"
-                    >
-                      <Share2 className="h-3.5 w-3.5 text-[#D4AF37]" />
-                      <span>Share with Family / ICE</span>
-                    </button>
-                  </div>
-                </div>
+              {/* Safe Caller ID Contact Card (only when Privacy Shield is active) */}
+              {privacyPlan?.isActive && privacyPlan?.maskedCallerNumber && (
+                <SafeCallerContactCard
+                  callerNumber={privacyPlan.maskedCallerNumber}
+                  vcardUrl={privacyPlan.callerVcardUrl}
+                />
               )}
 
               {/* Low Masked Calls Warning Banner (< 2 calls or < 1 call per vehicle) */}
@@ -2480,6 +2408,16 @@ export default function MyVehicleTagsPage() {
                     </div>
                   )}
                 </div>
+
+                {privacyPlan?.isActive &&
+                  newPrivacyMode &&
+                  privacyPlan?.maskedCallerNumber && (
+                    <SafeCallerContactCard
+                      compact
+                      callerNumber={privacyPlan.maskedCallerNumber}
+                      vcardUrl={privacyPlan.callerVcardUrl}
+                    />
+                  )}
 
                 {/* Optional ICE toggle */}
                 <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
@@ -4154,7 +4092,14 @@ export default function MyVehicleTagsPage() {
       {/* Payment / Activation Success Modal */}
       {activationSuccess && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-3xl border border-emerald-500/40 bg-zinc-950 p-6 text-center shadow-2xl">
+          <div
+            className={`w-full rounded-3xl border border-emerald-500/40 bg-zinc-950 p-6 text-center shadow-2xl ${
+              activationSuccess.showSaveCallerCard &&
+              (activationSuccess.callerNumber || privacyPlan?.maskedCallerNumber)
+                ? "max-w-md"
+                : "max-w-sm"
+            }`}
+          >
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/15">
               <CheckCircle2 className="h-8 w-8 text-emerald-400" />
             </div>
@@ -4164,6 +4109,24 @@ export default function MyVehicleTagsPage() {
             <p className="mt-2 text-xs leading-relaxed text-zinc-300">
               {activationSuccess.subtitle}
             </p>
+            {activationSuccess.showSaveCallerCard &&
+              (activationSuccess.callerNumber ||
+                privacyPlan?.maskedCallerNumber) && (
+                <div className="mt-4 text-left">
+                  <SafeCallerContactCard
+                    compact
+                    callerNumber={
+                      activationSuccess.callerNumber ||
+                      privacyPlan?.maskedCallerNumber ||
+                      ""
+                    }
+                    vcardUrl={
+                      activationSuccess.callerVcardUrl ||
+                      privacyPlan?.callerVcardUrl
+                    }
+                  />
+                </div>
+              )}
             <button
               type="button"
               onClick={() => {

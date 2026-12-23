@@ -15,6 +15,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import { IceContactEditor } from "@/components/tag/IceContactEditor";
+import { SafeCallerContactCard } from "@/components/tag/SafeCallerContactCard";
 import {
   arePhoneNumbersSame,
   collectIceSuggestions,
@@ -41,6 +42,10 @@ export default function NewVehicleTagPage() {
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [privacyMode, setPrivacyMode] = useState(false);
   const [hasPrivacyShield, setHasPrivacyShield] = useState(false);
+  const [maskedCallerNumber, setMaskedCallerNumber] = useState<string | null>(
+    null
+  );
+  const [callerVcardUrl, setCallerVcardUrl] = useState<string | null>(null);
   const [slotUsage, setSlotUsage] = useState<{
     used: number;
     max: number;
@@ -87,6 +92,16 @@ export default function NewVehicleTagPage() {
           const isActive = Boolean(data?.isActive);
           setHasPrivacyShield(isActive);
           setPrivacyMode(isActive);
+          setMaskedCallerNumber(
+            typeof data?.maskedCallerNumber === "string"
+              ? data.maskedCallerNumber
+              : null
+          );
+          setCallerVcardUrl(
+            typeof data?.callerVcardUrl === "string"
+              ? data.callerVcardUrl
+              : null
+          );
           let hasReusable = false;
           const counts: Record<string, number> = {};
           if (mineRes.ok) {
@@ -451,6 +466,14 @@ export default function NewVehicleTagPage() {
                     </div>
                   )}
                 </div>
+
+                {hasPrivacyShield && privacyMode && maskedCallerNumber && (
+                  <SafeCallerContactCard
+                    compact
+                    callerNumber={maskedCallerNumber}
+                    vcardUrl={callerVcardUrl}
+                  />
+                )}
 
                 <IceContactEditor
                   showIce={showIce}

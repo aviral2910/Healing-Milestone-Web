@@ -27,6 +27,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import { IceContactEditor } from "@/components/tag/IceContactEditor";
+import { SafeCallerContactCard } from "@/components/tag/SafeCallerContactCard";
 import {
   arePhoneNumbersSame,
   collectIceSuggestions,
@@ -113,6 +114,12 @@ export default function PublicVehicleTagPage() {
   const [vehicleLabel, setVehicleLabel] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [privacyMode, setPrivacyMode] = useState(false);
+  const [maskedCallerNumber, setMaskedCallerNumber] = useState<string | null>(
+    null
+  );
+  const [callerVcardUrl, setCallerVcardUrl] = useState<string | null>(null);
+  const [firstTimePrivacyActivated, setFirstTimePrivacyActivated] =
+    useState(false);
   const [showIce, setShowIce] = useState(true);
   const [iceBloodGroup, setIceBloodGroup] = useState("");
   const [iceContactName, setIceContactName] = useState("");
@@ -337,6 +344,7 @@ export default function PublicVehicleTagPage() {
       ).Razorpay;
 
       let paymentSucceeded = false;
+      const wasPrivacyActive = hasPrivacyShield;
       const rzp = new RazorpayCtor({
         key: createData.razorpayKeyId,
         amount: createData.amountPaise,
@@ -385,6 +393,17 @@ export default function PublicVehicleTagPage() {
             }
             setHasPrivacyShield(true);
             setPrivacyMode(true);
+            const resolvedCallerNum =
+              verifyData?.privacyPlan?.maskedCallerNumber ||
+              maskedCallerNumber ||
+              null;
+            const resolvedVcardUrl =
+              verifyData?.privacyPlan?.callerVcardUrl || callerVcardUrl || null;
+            if (resolvedCallerNum) setMaskedCallerNumber(resolvedCallerNum);
+            if (resolvedVcardUrl) setCallerVcardUrl(resolvedVcardUrl);
+            if (!wasPrivacyActive && resolvedCallerNum) {
+              setFirstTimePrivacyActivated(true);
+            }
             // Automatically enable Privacy Mode on this tag
             const patchRes = await fetch(`${API_BASE}/${tagCode}`, {
               method: "PATCH",
@@ -473,6 +492,16 @@ export default function PublicVehicleTagPage() {
           const isActive = Boolean(planData?.isActive);
           setHasPrivacyShield(isActive);
           setPrivacyMode(isActive);
+          setMaskedCallerNumber(
+            typeof planData?.maskedCallerNumber === "string"
+              ? planData.maskedCallerNumber
+              : null
+          );
+          setCallerVcardUrl(
+            typeof planData?.callerVcardUrl === "string"
+              ? planData.callerVcardUrl
+              : null
+          );
           setSlotUsage({
             used: Number(planData?.usedQrSlots ?? listLen),
             max: Number(planData?.maxQrSlots ?? 2),
@@ -1164,6 +1193,14 @@ export default function PublicVehicleTagPage() {
                     </button>
                   </div>
                 </div>
+
+                {hasPrivacyShield && privacyMode && maskedCallerNumber && (
+                  <SafeCallerContactCard
+                    compact
+                    callerNumber={maskedCallerNumber}
+                    vcardUrl={callerVcardUrl}
+                  />
+                )}
 
                 <IceContactEditor
                   showIce={showIce}
@@ -1894,6 +1931,37 @@ export default function PublicVehicleTagPage() {
                 </span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* First-Time Privacy Shield Activation: Save Caller Contact Modal */}
+      {firstTimePrivacyActivated && maskedCallerNumber && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl border border-emerald-500/40 bg-zinc-950 p-6 text-center shadow-2xl">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/15">
+              <CheckCircle2 className="h-8 w-8 text-emerald-400" />
+            </div>
+            <h3 className="mt-4 text-lg font-black text-white">
+              Privacy Shield Activated!
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-300">
+              Your number is now hidden on this tag. Save our caller contact so
+              masked vehicle &amp; emergency calls show as Healing Milestones.
+            </p>
+            <div className="mt-4 text-left">
+              <SafeCallerContactCard
+                compact
+                callerNumber={maskedCallerNumber}
+                vcardUrl={callerVcardUrl}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setFirstTimePrivacyActivated(false)}
+              className="mt-5 w-full rounded-full bg-[#D4AF37] py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+            >
+              Done
+            </button>
           </div>
         </div>
       )}
