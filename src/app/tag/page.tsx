@@ -301,6 +301,39 @@ export default function MyVehicleTagsPage() {
   const [stickerCart, setStickerCart] = useState<
     { template: "dark" | "light" | "shield"; size: "car" | "bike"; qty: number }[]
   >([]);
+  const [addedComboKey, setAddedComboKey] = useState<
+    "car_bike" | "family_4" | null
+  >(null);
+  const addItemsToStickerCart = (
+    items: {
+      template: "dark" | "light" | "shield";
+      size: "car" | "bike";
+      qty: number;
+    }[]
+  ) => {
+    setStickerCart((prev) => {
+      const next = prev.map((x) => ({ ...x }));
+      let total = next.reduce((sum, x) => sum + x.qty, 0);
+      for (const incoming of items) {
+        if (total >= 50) break;
+        const allowed = Math.min(incoming.qty, 50 - total);
+        if (allowed <= 0) continue;
+        const idx = next.findIndex(
+          (x) => x.template === incoming.template && x.size === incoming.size
+        );
+        if (idx >= 0) {
+          const updatedQty = Math.min(20, next[idx].qty + allowed);
+          total += updatedQty - next[idx].qty;
+          next[idx] = { ...next[idx], qty: updatedQty };
+        } else {
+          const addedQty = Math.min(20, allowed);
+          total += addedQty;
+          next.push({ ...incoming, qty: addedQty });
+        }
+      }
+      return next;
+    });
+  };
   const [shipName, setShipName] = useState("");
   const [shipPhone, setShipPhone] = useState("");
   const [shipAddress, setShipAddress] = useState("");
@@ -3368,122 +3401,112 @@ export default function MyVehicleTagsPage() {
                       Ships ready to stick. Scan on arrival to link to an existing or new vehicle (up to 2 QRs/vehicle).
                     </div>
 
-                    {/* Quick Family Combos (1-tap presets) */}
+                    {/* Quick Family Combos (1-tap add / merge presets) */}
                     <div>
-                      <label className="text-[11px] font-bold text-zinc-300">
-                        Quick Family Combos
-                      </label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-[11px] font-bold text-zinc-300">
+                          Quick Family Combos
+                        </label>
+                        <span className="text-[10px] font-semibold text-zinc-400">
+                          Adds to cart
+                        </span>
+                      </div>
                       {(() => {
-                        const isCarBikeCombo =
-                          stickerCart.length === 2 &&
-                          stickerCart.some(
-                            (c) =>
-                              c.template === "dark" &&
-                              c.size === "car" &&
-                              c.qty === 1
-                          ) &&
-                          stickerCart.some(
-                            (c) =>
-                              c.template === "shield" &&
-                              c.size === "bike" &&
-                              c.qty === 1
-                          );
-                        const isFamily4Combo =
-                          stickerCart.length === 2 &&
-                          stickerCart.some(
-                            (c) =>
-                              c.template === "dark" &&
-                              c.size === "car" &&
-                              c.qty === 2
-                          ) &&
-                          stickerCart.some(
-                            (c) =>
-                              c.template === "shield" &&
-                              c.size === "bike" &&
-                              c.qty === 2
-                          );
+                        const cartHasItems = stickerCart.length > 0;
+                        const handleAddCombo = (
+                          key: "car_bike" | "family_4",
+                          items: {
+                            template: "dark" | "light" | "shield";
+                            size: "car" | "bike";
+                            qty: number;
+                          }[]
+                        ) => {
+                          addItemsToStickerCart(items);
+                          setAddedComboKey(key);
+                          setTimeout(() => {
+                            setAddedComboKey((cur) =>
+                              cur === key ? null : cur
+                            );
+                          }, 1200);
+                        };
+                        const carBikeAdded = addedComboKey === "car_bike";
+                        const family4Added = addedComboKey === "family_4";
                         return (
                           <div className="mt-1 grid grid-cols-2 gap-1.5">
                             <button
                               type="button"
-                              aria-pressed={isCarBikeCombo}
                               onClick={() =>
-                                setStickerCart(
-                                  isCarBikeCombo
-                                    ? []
-                                    : [
-                                        { template: "dark", size: "car", qty: 1 },
-                                        {
-                                          template: "shield",
-                                          size: "bike",
-                                          qty: 1,
-                                        },
-                                      ]
-                                )
+                                handleAddCombo("car_bike", [
+                                  { template: "dark", size: "car", qty: 1 },
+                                  { template: "shield", size: "bike", qty: 1 },
+                                ])
                               }
                               className={`rounded-xl border px-2.5 py-2 text-left transition ${
-                                isCarBikeCombo
-                                  ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white"
-                                  : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                                carBikeAdded
+                                  ? "border-emerald-500/60 bg-emerald-500/12 text-white"
+                                  : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-[#D4AF37]/60 hover:text-white"
                               }`}
                             >
                               <div className="flex items-center justify-between gap-1">
                                 <p className="text-[11px] font-extrabold">
                                   Car + Bike
                                 </p>
-                                {isCarBikeCombo && (
-                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                                {carBikeAdded ? (
+                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                                ) : (
+                                  <Plus className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
                                 )}
                               </div>
                               <p
                                 className={`text-[10px] font-bold ${
-                                  isCarBikeCombo
-                                    ? "text-[#F5DC84]"
+                                  carBikeAdded
+                                    ? "text-emerald-300"
                                     : "text-zinc-400"
                                 }`}
                               >
-                                2 Stickers &bull; ₹149
+                                {carBikeAdded
+                                  ? "Added to cart"
+                                  : cartHasItems
+                                    ? "+2 Stickers • +₹100"
+                                    : "2 Stickers • ₹149"}
                               </p>
                             </button>
                             <button
                               type="button"
-                              aria-pressed={isFamily4Combo}
                               onClick={() =>
-                                setStickerCart(
-                                  isFamily4Combo
-                                    ? []
-                                    : [
-                                        { template: "dark", size: "car", qty: 2 },
-                                        {
-                                          template: "shield",
-                                          size: "bike",
-                                          qty: 2,
-                                        },
-                                      ]
-                                )
+                                handleAddCombo("family_4", [
+                                  { template: "dark", size: "car", qty: 2 },
+                                  { template: "shield", size: "bike", qty: 2 },
+                                ])
                               }
                               className={`rounded-xl border px-2.5 py-2 text-left transition ${
-                                isFamily4Combo
-                                  ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white"
-                                  : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                                family4Added
+                                  ? "border-emerald-500/60 bg-emerald-500/12 text-white"
+                                  : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-[#D4AF37]/60 hover:text-white"
                               }`}
                             >
                               <div className="flex items-center justify-between gap-1">
                                 <p className="text-[11px] font-extrabold">
                                   Family 4-Pack
                                 </p>
-                                {isFamily4Combo && (
-                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                                {family4Added ? (
+                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                                ) : (
+                                  <Plus className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
                                 )}
                               </div>
                               <p
                                 className={`text-[10px] font-bold ${
-                                  isFamily4Combo
-                                    ? "text-[#F5DC84]"
+                                  family4Added
+                                    ? "text-emerald-300"
                                     : "text-zinc-400"
                                 }`}
                               >
-                                2 Car + 2 Bike &bull; ₹249
+                                {family4Added
+                                  ? "Added to cart"
+                                  : cartHasItems
+                                    ? "+4 Stickers • +₹200"
+                                    : "2 Car + 2 Bike • ₹249"}
                               </p>
                             </button>
                           </div>
@@ -3492,9 +3515,14 @@ export default function MyVehicleTagsPage() {
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-bold text-zinc-300">
-                        1. Vehicle Size
-                      </label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-[11px] font-bold text-zinc-300">
+                          1. Vehicle Size
+                        </label>
+                        <span className="text-[10px] font-semibold text-[#D4AF37]">
+                          ₹99 first &bull; ₹50 each extra
+                        </span>
+                      </div>
                       <div className="mt-1 grid grid-cols-2 gap-1.5">
                         <button
                           type="button"
@@ -3626,31 +3654,13 @@ export default function MyVehicleTagsPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setStickerCart((prev) => {
-                        const idx = prev.findIndex(
-                          (item) =>
-                            item.template === selectedOrderTemplate &&
-                            item.size === selectedOrderVehicleSize
-                        );
-                        if (idx >= 0) {
-                          return prev.map((item, i) =>
-                            i === idx
-                              ? {
-                                  ...item,
-                                  qty: Math.min(20, item.qty + selectedOrderQty),
-                                }
-                              : item
-                          );
-                        }
-                        return [
-                          ...prev,
-                          {
-                            template: selectedOrderTemplate,
-                            size: selectedOrderVehicleSize,
-                            qty: selectedOrderQty,
-                          },
-                        ];
-                      });
+                      addItemsToStickerCart([
+                        {
+                          template: selectedOrderTemplate,
+                          size: selectedOrderVehicleSize,
+                          qty: selectedOrderQty,
+                        },
+                      ]);
                       setSelectedOrderQty(1);
                     }}
                     className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/50 bg-[#D4AF37]/15 px-3.5 py-1.5 text-[11px] font-extrabold text-[#D4AF37] hover:bg-[#D4AF37]/25"
@@ -3664,6 +3674,10 @@ export default function MyVehicleTagsPage() {
                           ? "Light"
                           : "Dark"}{" "}
                       ({selectedOrderVehicleSize === "bike" ? "Bike" : "Car"})
+                      {" • "}
+                      {stickerCart.length === 0
+                        ? `₹${99 + Math.max(0, selectedOrderQty - 1) * 50}`
+                        : `+₹${selectedOrderQty * 50}`}
                     </span>
                   </button>
                 </div>
@@ -3691,72 +3705,96 @@ export default function MyVehicleTagsPage() {
                   </div>
                   {stickerCart.length > 0 ? (
                     <div className="mt-2 space-y-1.5">
-                      {stickerCart.map((c, idx) => (
-                        <div
-                          key={`${c.template}-${c.size}`}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-[11px]"
-                        >
-                          <span className="font-bold text-zinc-200">
-                            {c.template === "shield"
-                              ? "Shield"
-                              : c.template === "light"
-                                ? "Light Pearl"
-                                : "Dark Gold"}{" "}
-                            &bull;{" "}
-                            <span className="text-[#D4AF37]">
-                              {c.size === "bike"
-                                ? 'Bike (2.0×2.4")'
-                                : 'Car (2.7×3.3")'}
-                            </span>
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setStickerCart((prev) =>
-                                  prev
-                                    .map((x, i) =>
-                                      i === idx ? { ...x, qty: x.qty - 1 } : x
-                                    )
-                                    .filter((x) => x.qty > 0)
-                                )
-                              }
-                              className="rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] font-bold text-zinc-300"
-                            >
-                              -
-                            </button>
-                            <span className="min-w-[16px] text-center font-mono font-bold text-white">
-                              {c.qty}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setStickerCart((prev) =>
-                                  prev.map((x, i) =>
-                                    i === idx
-                                      ? { ...x, qty: Math.min(20, x.qty + 1) }
-                                      : x
+                      {stickerCart.map((c, idx) => {
+                        const isFirstRow = idx === 0;
+                        const extraQty = Math.max(0, c.qty - 1);
+                        const lineTotal = isFirstRow
+                          ? 99 + extraQty * 50
+                          : c.qty * 50;
+                        const unitNote = isFirstRow
+                          ? extraQty > 0
+                            ? `₹99 + ${extraQty}×₹50`
+                            : "₹99"
+                          : c.qty > 1
+                            ? `${c.qty}×₹50`
+                            : "₹50";
+                        return (
+                          <div
+                            key={`${c.template}-${c.size}`}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-2 text-[11px]"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-bold text-zinc-200">
+                                {c.template === "shield"
+                                  ? "Shield"
+                                  : c.template === "light"
+                                    ? "Light Pearl"
+                                    : "Dark Gold"}{" "}
+                                &bull;{" "}
+                                <span className="text-[#D4AF37]">
+                                  {c.size === "bike"
+                                    ? 'Bike (2.0×2.4")'
+                                    : 'Car (2.7×3.3")'}
+                                </span>
+                              </p>
+                              <p className="text-[10px] font-semibold text-zinc-400">
+                                <span className="font-bold text-[#F5DC84]">
+                                  ₹{lineTotal}
+                                </span>{" "}
+                                ({unitNote})
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setStickerCart((prev) =>
+                                    prev
+                                      .map((x, i) =>
+                                        i === idx
+                                          ? { ...x, qty: x.qty - 1 }
+                                          : x
+                                      )
+                                      .filter((x) => x.qty > 0)
                                   )
-                                )
-                              }
-                              className="rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] font-bold text-zinc-300"
-                            >
-                              +
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setStickerCart((prev) =>
-                                  prev.filter((_, i) => i !== idx)
-                                )
-                              }
-                              className="ml-1 text-zinc-500 hover:text-red-400"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
+                                }
+                                className="rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] font-bold text-zinc-300"
+                              >
+                                -
+                              </button>
+                              <span className="min-w-[16px] text-center font-mono font-bold text-white">
+                                {c.qty}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setStickerCart((prev) =>
+                                    prev.map((x, i) =>
+                                      i === idx
+                                        ? { ...x, qty: Math.min(20, x.qty + 1) }
+                                        : x
+                                    )
+                                  )
+                                }
+                                className="rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] font-bold text-zinc-300"
+                              >
+                                +
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setStickerCart((prev) =>
+                                    prev.filter((_, i) => i !== idx)
+                                  )
+                                }
+                                className="ml-1 text-zinc-500 hover:text-red-400"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
                     <p className="mt-1.5 text-[11px] text-zinc-400">
