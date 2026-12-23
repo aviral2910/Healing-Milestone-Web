@@ -12,7 +12,9 @@ import {
   Bell,
   Camera,
   Car,
+  Check,
   CheckCircle2,
+  Copy,
   CreditCard,
   Download,
   ExternalLink,
@@ -28,11 +30,13 @@ import {
   Plus,
   QrCode,
   Search,
+  Share2,
   ShieldCheck,
   Sparkles,
   Trash2,
   Truck,
   Unlink,
+  UserPlus,
   X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -73,6 +77,8 @@ interface PrivacyPlanState {
   maxQrSlots?: number;
   usedQrSlots?: number;
   billingEnforced: boolean;
+  maskedCallerNumber?: string | null;
+  callerVcardUrl?: string | null;
   orders: Array<{
     id: string;
     orderKind: string;
@@ -263,6 +269,7 @@ export default function MyVehicleTagsPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const [privacyPlan, setPrivacyPlan] = useState<PrivacyPlanState | null>(null);
+  const [copiedCallerNum, setCopiedCallerNum] = useState(false);
   const [plansModalOpen, setPlansModalOpen] = useState(false);
   const [plansModalTab, setPlansModalTab] = useState<"plans" | "topups">("plans");
   const [activationSuccess, setActivationSuccess] = useState<{
@@ -1380,6 +1387,103 @@ export default function MyVehicleTagsPage() {
                   </button>
                 </div>
               </div>
+
+              {/* Safe Caller ID Contact Card (prevents international spam fear) */}
+              {privacyPlan?.maskedCallerNumber && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800/90 bg-zinc-950/75 px-3.5 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/logo.png"
+                      alt="Healing Milestones"
+                      className="h-9 w-9 shrink-0 rounded-xl border border-[#D4AF37]/30 bg-black object-contain p-1"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
+                          Safe Caller Number
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (
+                              typeof navigator !== "undefined" &&
+                              navigator.clipboard &&
+                              privacyPlan.maskedCallerNumber
+                            ) {
+                              void navigator.clipboard.writeText(
+                                privacyPlan.maskedCallerNumber
+                              );
+                              setCopiedCallerNum(true);
+                              setTimeout(() => setCopiedCallerNum(false), 1800);
+                            }
+                          }}
+                          title="Copy number"
+                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                        >
+                          {copiedCallerNum ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-400" />
+                              <span className="text-emerald-400">Copied</span>
+                            </>
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                        </button>
+                      </div>
+                      <p className="truncate font-mono text-xs font-extrabold text-[#F5DC84]">
+                        {privacyPlan.maskedCallerNumber}
+                      </p>
+                      <p className="text-[11px] text-zinc-400">
+                        Save with logo so masked vehicle &amp; ICE calls never look like spam.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={
+                        privacyPlan.callerVcardUrl ||
+                        `${API_BASE}/caller-contact.vcf`
+                      }
+                      download="HealingMilestones-VehicleQR.vcf"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 px-3 py-1.5 text-[11px] font-extrabold text-[#F5DC84] transition hover:bg-[#D4AF37]/25"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      <span>Save Contact</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const num = privacyPlan.maskedCallerNumber || "";
+                        const vcardUrl =
+                          privacyPlan.callerVcardUrl ||
+                          `${API_BASE}/caller-contact.vcf`;
+                        const shareText = `Save this Healing Milestones · Vehicle QR Safe Caller contact (${num}) so our masked vehicle & emergency (ICE) calls never look like spam.\n\nTap to save with logo: ${vcardUrl}`;
+                        try {
+                          if (typeof navigator !== "undefined" && navigator.share) {
+                            await navigator.share({
+                              title: "Healing Milestones · Vehicle QR Safe Caller",
+                              text: shareText,
+                            });
+                            return;
+                          }
+                        } catch {
+                          // Fall back to WhatsApp share
+                        }
+                        window.open(
+                          `https://wa.me/?text=${encodeURIComponent(shareText)}`,
+                          "_blank",
+                          "noopener,noreferrer"
+                        );
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-[11px] font-bold text-zinc-200 transition hover:border-[#D4AF37]/50 hover:text-white"
+                    >
+                      <Share2 className="h-3.5 w-3.5 text-[#D4AF37]" />
+                      <span>Share with Family / ICE</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Low Masked Calls Warning Banner (< 2 calls or < 1 call per vehicle) */}
               {(() => {
