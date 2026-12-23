@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download, MonitorSmartphone, ExternalLink, Users } from "lucide-react";
+import { MonitorSmartphone, ExternalLink, Users } from "lucide-react";
 import StoryCard from "@/components/StoryCard";
 import StoriesCarousel from "@/components/StoriesCarousel";
 import AuthAwareLogo from '@/components/AuthAwareLogo';
@@ -57,13 +57,13 @@ export default async function Home() {
           </p>
           
           <div className="app-buttons">
-            <Link href="/download" className="nav-btn nav-btn-gold hero-store-btn">
-              <div className="btn-icon"><Download size={20} /></div>
+            <button className="nav-btn disabled hero-store-btn" disabled>
+              <div className="btn-icon">🤖</div>
               <div className="btn-text">
-                <span className="small">Play Store Soon &bull; Early Access</span>
-                <span className="large">Download Android</span>
+                <span className="small">Coming Soon</span>
+                <span className="large">Google Play</span>
               </div>
-            </Link>
+            </button>
             <button className="nav-btn disabled hero-store-btn" disabled>
               <div className="btn-icon">🍏</div>
               <div className="btn-text">

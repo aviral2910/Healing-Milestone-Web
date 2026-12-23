@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ChevronDown,
-  Download,
   HeartPulse,
   Menu,
   MonitorSmartphone,
@@ -27,13 +26,6 @@ const navItems = [
     description: "Windshield safety QR & privacy alerts",
     icon: QrCode,
     highlight: false,
-  },
-  {
-    href: "/download",
-    label: "Download App",
-    description: "Android APK • Play Store soon",
-    icon: Download,
-    highlight: true,
   },
   {
     href: "/connect",

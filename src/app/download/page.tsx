@@ -3,24 +3,10 @@ import Link from "next/link";
 import AuthAwareLogo from "@/components/AuthAwareLogo";
 
 export const metadata: Metadata = {
-  title: "Download App | Healing Milestones",
+  title: "Mobile App Coming Soon | Healing Milestones",
   description:
-    "Download the official Healing Milestones Android app early access APK. Coming very soon to Google Play Store.",
+    "The official Healing Milestones mobile app is coming soon to Google Play Store and Apple App Store.",
 };
-
-const installSteps = [
-  <>
-    Tap <strong>Download Android App (.apk)</strong> above.
-  </>,
-  <>
-    Open the downloaded <strong>HealingMilestones.apk</strong> file from your
-    browser or Notifications bar.
-  </>,
-  <>
-    If Android asks, tap <strong>Settings &rarr; Allow from this source</strong>,
-    then tap <strong>Install</strong>.
-  </>,
-];
 
 const features = [
   {
@@ -37,6 +23,11 @@ const features = [
     title: "Medical Vault & Biomarkers",
     description:
       "Organize lab reports and track biomarker trends in one place.",
+  },
+  {
+    title: "Vehicle Safety QR Tags",
+    description:
+      "Receive instant alerts and privacy-protected calls for your car or bike.",
   },
 ];
 
@@ -68,111 +59,68 @@ export default function DownloadPage() {
             }}
           >
             <span>✨</span>
-            <span>Coming Very Soon on Google Play Store</span>
+            <span>Coming Soon on Google Play &amp; App Store</span>
           </div>
 
           <h1 className="legal-title" style={{ marginBottom: "8px" }}>
-            Download Healing Milestones
+            Healing Milestones App
           </h1>
           <p className="legal-last-updated" style={{ marginBottom: "20px" }}>
-            Early Access Android Release (v1.0.0) &bull; Official Signed Build
+            Android &amp; iOS &bull; Official Store Release Coming Soon
           </p>
 
           <div className="legal-body" style={{ textAlign: "left" }}>
             <p style={{ textAlign: "center", lineHeight: 1.65 }}>
-              Our Google Play Store listing is currently in final review and
-              testing, and will be available on the Play Store{" "}
-              <strong>very soon</strong>. In the meantime, you can install the
-              official, signed Android app directly right here!
+              Our mobile app is preparing for launch on{" "}
+              <strong>Google Play Store</strong> and the{" "}
+              <strong>Apple App Store</strong>. Meanwhile, you can use Vehicle
+              QR Tags, Emergency Care, and HM Connect directly on the web.
             </p>
 
             <div
               style={{
                 margin: "24px 0 28px",
-                padding: "22px 20px",
-                borderRadius: "16px",
-                background: "rgba(213, 179, 66, 0.08)",
-                border: "1px solid rgba(213, 179, 66, 0.28)",
                 display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
+                flexWrap: "wrap",
+                justifyContent: "center",
                 gap: "12px",
-                textAlign: "center",
               }}
             >
-              <a
-                href="/downloads/healing-milestones.apk"
-                download="HealingMilestones.apk"
+              <Link
+                href="/tag"
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: "10px",
-                  padding: "14px 28px",
+                  padding: "12px 24px",
                   borderRadius: "999px",
                   background: "linear-gradient(135deg, #e8c75e 0%, #c89d2b 100%)",
                   color: "#111111",
                   fontWeight: 700,
-                  fontSize: "1.05rem",
+                  fontSize: "0.95rem",
                   textDecoration: "none",
-                  boxShadow: "0 8px 24px rgba(213, 179, 66, 0.28)",
                 }}
               >
-                <span>Download Android App (.apk)</span>
-              </a>
-              <span style={{ fontSize: "0.85rem", opacity: 0.78 }}>
-                Android 7.0+ &bull; Signed by Genesis Apps &bull; Google Play
-                version coming soon
-              </span>
+                Open Vehicle QR Tags
+              </Link>
+              <Link
+                href="/"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: "12px 24px",
+                  borderRadius: "999px",
+                  border: "1px solid rgba(255, 255, 255, 0.18)",
+                  color: "#ffffff",
+                  fontWeight: 600,
+                  fontSize: "0.95rem",
+                  textDecoration: "none",
+                }}
+              >
+                Explore Home
+              </Link>
             </div>
-
-            <h2 style={{ textAlign: "left", marginBottom: "14px" }}>
-              How to Install on Android
-            </h2>
-            <ol
-              style={{
-                listStyle: "none",
-                padding: 0,
-                margin: "0 0 28px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "12px",
-              }}
-            >
-              {installSteps.map((step, index) => (
-                <li
-                  key={index}
-                  style={{
-                    display: "flex",
-                    alignItems: "flex-start",
-                    gap: "12px",
-                    textAlign: "left",
-                    lineHeight: 1.55,
-                  }}
-                >
-                  <span
-                    style={{
-                      flexShrink: 0,
-                      width: "26px",
-                      height: "26px",
-                      borderRadius: "50%",
-                      background: "rgba(213, 179, 66, 0.16)",
-                      border: "1px solid rgba(213, 179, 66, 0.42)",
-                      color: "#e6c65c",
-                      fontSize: "0.82rem",
-                      fontWeight: 700,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      marginTop: "2px",
-                    }}
-                  >
-                    {index + 1}
-                  </span>
-                  <span>{step}</span>
-                </li>
-              ))}
-            </ol>
 
             <h2 style={{ textAlign: "left", marginBottom: "14px" }}>
               What&apos;s Inside
@@ -204,18 +152,6 @@ export default function DownloadPage() {
                 </li>
               ))}
             </ul>
-
-            <p
-              style={{
-                marginTop: "24px",
-                fontSize: "0.9rem",
-                opacity: 0.85,
-                textAlign: "center",
-              }}
-            >
-              Using iPhone or prefer the browser?{" "}
-              <Link href="/">Explore Healing Milestones on the web</Link>.
-            </p>
           </div>
         </div>
       </main>
