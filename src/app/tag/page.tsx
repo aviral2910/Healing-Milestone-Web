@@ -28,6 +28,7 @@ import {
   Phone,
   Plus,
   QrCode,
+  Receipt,
   Search,
   ShieldCheck,
   Sparkles,
@@ -35,6 +36,7 @@ import {
   Truck,
   Unlink,
   X,
+  Zap,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
@@ -305,10 +307,25 @@ export default function MyVehicleTagsPage() {
   const [shipPincode, setShipPincode] = useState("");
   const [shipQuote, setShipQuote] = useState<{
     deliverable: boolean;
+    pincode?: string;
+    selectedSpeed?: "standard" | "express";
     shippingFee: number;
-    etaDays: string;
-    courier: string;
+    shippingPaise?: number;
+    etaDays: string | null;
+    courier: string | null;
+    source?: string;
+    options?: Array<{
+      speed: "standard" | "express";
+      label: string;
+      courier: string;
+      etaDays: string;
+      shippingFee: number;
+      shippingPaise: number;
+    }>;
   } | null>(null);
+  const [deliverySpeed, setDeliverySpeed] = useState<"standard" | "express">(
+    "standard"
+  );
   const [quotingShipping, setQuotingShipping] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
 
@@ -439,8 +456,8 @@ export default function MyVehicleTagsPage() {
     activationSuccess,
   ]);
 
-  const handleCheckShippingQuote = async () => {
-    const clean = shipPincode.trim();
+  const fetchShippingQuote = async (rawPin: string, isCancelled?: () => boolean) => {
+    const clean = rawPin.trim();
     if (!/^\d{6}$/.test(clean)) {
       setQuoteError("Enter a valid 6-digit Indian pincode.");
       return;
@@ -452,15 +469,60 @@ export default function MyVehicleTagsPage() {
         `${API_BASE}/shipping-quote?pincode=${encodeURIComponent(clean)}`
       );
       const data = await res.json().catch(() => ({}));
+      if (isCancelled?.()) return;
       if (!res.ok) throw new Error(data.detail || "Could not check pincode.");
       setShipQuote(data);
+      const opts = Array.isArray(data?.options) ? data.options : [];
+      if (
+        deliverySpeed === "express" &&
+        !opts.some((o: { speed?: string }) => o.speed === "express")
+      ) {
+        setDeliverySpeed("standard");
+      }
     } catch (e) {
+      if (isCancelled?.()) return;
       setQuoteError(e instanceof Error ? e.message : "Shipping check failed.");
       setShipQuote(null);
     } finally {
-      setQuotingShipping(false);
+      if (!isCancelled?.()) setQuotingShipping(false);
     }
   };
+
+  const handleCheckShippingQuote = () => {
+    void fetchShippingQuote(shipPincode);
+  };
+
+  useEffect(() => {
+    if (!stickerModalOpen || stickerStep !== 3) return;
+    const clean = shipPincode.trim();
+    if (!/^\d{6}$/.test(clean)) return;
+    if (shipQuote?.pincode === clean) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void fetchShippingQuote(clean, () => cancelled);
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shipPincode, stickerModalOpen, stickerStep]);
+
+  const selectedShippingOption = (() => {
+    if (!shipQuote?.deliverable) return null;
+    const opts = Array.isArray(shipQuote.options) ? shipQuote.options : [];
+    if (opts.length > 0) {
+      return opts.find((o) => o.speed === deliverySpeed) || opts[0];
+    }
+    return {
+      speed: "standard" as const,
+      label: "Standard Delivery",
+      courier: shipQuote.courier || "Standard Courier",
+      etaDays: shipQuote.etaDays || "3-5 days",
+      shippingFee: shipQuote.shippingFee,
+      shippingPaise: shipQuote.shippingPaise ?? shipQuote.shippingFee * 100,
+    };
+  })();
 
   const loadRazorpayScript = () =>
     new Promise<boolean>((resolve) => {
@@ -498,6 +560,12 @@ export default function MyVehicleTagsPage() {
         if (!/^\d{6}$/.test(shipPincode.trim())) {
           throw new Error("Please enter a valid 6-digit Indian pincode.");
         }
+        if (!shipQuote || !shipQuote.deliverable || !selectedShippingOption) {
+          throw new Error(
+            "Please wait for a serviceable delivery rate for your pincode."
+          );
+        }
+        body.deliverySpeed = selectedShippingOption.speed;
         const effectiveCart =
           stickerCart.length > 0
             ? stickerCart
@@ -620,6 +688,7 @@ export default function MyVehicleTagsPage() {
               );
               setStickerModalOpen(false);
               setCartPrivacyAddon("");
+              setDeliverySpeed("standard");
               setActivationSuccess({
                 title: `${createData.label} Ordered!`,
                 subtitle: hadAddon
@@ -3832,11 +3901,19 @@ export default function MyVehicleTagsPage() {
                   </button>
                 </div>
 
-                {/* Pincode Delivery Check */}
+                {/* Pincode Delivery Check & Speed Selection */}
                 <div className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3">
-                  <label className="text-[11px] font-bold text-zinc-300">
-                    Delivery Pincode &amp; Rate
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[11px] font-bold text-zinc-300">
+                      Delivery Pincode &amp; Speed
+                    </label>
+                    {quotingShipping && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#D4AF37]">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Checking live rates...
+                      </span>
+                    )}
+                  </div>
                   <div className="mt-1.5 flex gap-2">
                     <input
                       type="text"
@@ -3846,17 +3923,22 @@ export default function MyVehicleTagsPage() {
                       onChange={(e) => {
                         setShipPincode(e.target.value.replace(/\D/g, ""));
                         setShipQuote(null);
+                        setQuoteError(null);
                       }}
                       placeholder="6-digit pincode (e.g. 110024)"
                       className="min-w-0 flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-[#D4AF37] sm:text-xs"
                     />
                     <button
                       type="button"
-                      disabled={quotingShipping}
+                      disabled={quotingShipping || shipPincode.trim().length < 6}
                       onClick={handleCheckShippingQuote}
                       className="shrink-0 rounded-xl bg-zinc-800 px-4 py-2 text-xs font-bold text-white hover:bg-zinc-700 disabled:opacity-50"
                     >
-                      {quotingShipping ? "..." : "Check"}
+                      {quotingShipping
+                        ? "..."
+                        : shipQuote
+                          ? "Recheck"
+                          : "Check"}
                     </button>
                   </div>
                   {quoteError && (
@@ -3864,15 +3946,55 @@ export default function MyVehicleTagsPage() {
                       {quoteError}
                     </p>
                   )}
-                  {shipQuote && (
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-emerald-300">
-                      <span className="inline-flex items-center gap-1">
-                        <Truck className="h-3.5 w-3.5" />
-                        {shipQuote.courier} &bull; {shipQuote.etaDays}
-                      </span>
-                      <span className="font-bold">
-                        Shipping: ₹{shipQuote.shippingFee}
-                      </span>
+                  {shipQuote && !shipQuote.deliverable && (
+                    <div className="mt-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-[11px] font-semibold text-red-300">
+                      Sorry, pincode {shipPincode} is not serviceable for
+                      physical delivery.
+                    </div>
+                  )}
+                  {shipQuote?.deliverable && (
+                    <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {(shipQuote.options && shipQuote.options.length > 0
+                        ? shipQuote.options
+                        : selectedShippingOption
+                          ? [selectedShippingOption]
+                          : []
+                      ).map((opt) => {
+                        const active =
+                          selectedShippingOption?.speed === opt.speed;
+                        const isFast = opt.speed === "express";
+                        return (
+                          <button
+                            key={opt.speed}
+                            type="button"
+                            onClick={() => setDeliverySpeed(opt.speed)}
+                            className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition ${
+                              active
+                                ? "border-[#D4AF37] bg-[#D4AF37]/12 text-white"
+                                : "border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:border-zinc-700"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                {isFast ? (
+                                  <Zap className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                                ) : (
+                                  <Truck className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                                )}
+                                <span className="truncate text-xs font-extrabold">
+                                  {opt.label}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 truncate text-[10.5px] text-zinc-400">
+                                {opt.etaDays} &bull; {opt.courier}
+                              </p>
+                            </div>
+                            <span className="shrink-0 text-sm font-black text-[#F5DC84]">
+                              ₹{opt.shippingFee}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -3920,58 +4042,158 @@ export default function MyVehicleTagsPage() {
                   </div>
                 </div>
 
-                <div className="sticky bottom-0 mt-4 flex items-center justify-between gap-2 border-t border-zinc-800 bg-zinc-950/95 pt-3 pb-1 backdrop-blur-sm sm:static sm:mt-5 sm:pt-4 sm:pb-0">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      goToStickerStep(privacyPlan?.isActive ? 1 : 2)
-                    }
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-700 px-3.5 py-2.5 text-xs font-bold text-zinc-300 hover:text-white"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    <span>Back</span>
-                  </button>
-                  <div className="text-right">
-                    <p className="text-[10px] text-zinc-400">
-                      Total (incl. ₹{shipQuote?.shippingFee ?? 49} ship)
-                    </p>
-                    <p className="text-base font-black text-white">
-                      ₹
-                      {99 +
-                        Math.max(
-                          0,
-                          (stickerCart.length > 0
-                            ? stickerCart.reduce((a, b) => a + b.qty, 0)
-                            : selectedOrderQty) - 1
-                        ) *
-                          50 +
-                        (!privacyPlan?.isActive &&
-                        cartPrivacyAddon === "privacy_starter"
-                          ? 99
-                          : !privacyPlan?.isActive &&
-                              cartPrivacyAddon === "privacy_plus"
-                            ? 199
-                            : !privacyPlan?.isActive &&
-                                cartPrivacyAddon === "privacy_pro"
-                              ? 449
-                              : 0) +
-                        (shipQuote?.shippingFee ?? 49)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={checkoutLoadingKind !== null}
-                    onClick={() => handleRazorpayCheckout("sticker_custom")}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
-                  >
-                    {checkoutLoadingKind === "sticker_custom" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <CreditCard className="h-3.5 w-3.5" />
-                    )}
-                    <span>Pay &amp; Order</span>
-                  </button>
-                </div>
+                {/* Invoice-Style Order Summary / Price Breakdown */}
+                {(() => {
+                  const totalQty =
+                    stickerCart.length > 0
+                      ? stickerCart.reduce((a, b) => a + b.qty, 0)
+                      : selectedOrderQty;
+                  const stickerSubtotal = 99 + Math.max(0, totalQty - 1) * 50;
+                  const addonPrice =
+                    !privacyPlan?.isActive &&
+                    cartPrivacyAddon === "privacy_starter"
+                      ? 99
+                      : !privacyPlan?.isActive &&
+                          cartPrivacyAddon === "privacy_plus"
+                        ? 199
+                        : !privacyPlan?.isActive &&
+                            cartPrivacyAddon === "privacy_pro"
+                          ? 449
+                          : 0;
+                  const addonName =
+                    cartPrivacyAddon === "privacy_starter"
+                      ? "Shield Plus"
+                      : cartPrivacyAddon === "privacy_plus"
+                        ? "Shield Pro"
+                        : cartPrivacyAddon === "privacy_pro"
+                          ? "Shield Ultra"
+                          : "";
+                  const itemsSubtotal = stickerSubtotal + addonPrice;
+                  const shippingFee = selectedShippingOption?.shippingFee ?? null;
+                  const grandTotal =
+                    shippingFee !== null ? itemsSubtotal + shippingFee : null;
+                  const itemsLabel =
+                    stickerCart.length > 0
+                      ? stickerCart
+                          .map(
+                            (c) =>
+                              `${c.qty}× ${c.template.toUpperCase()} (${c.size.toUpperCase()})`
+                          )
+                          .join(", ")
+                      : `${selectedOrderQty}× ${selectedOrderTemplate.toUpperCase()} (${selectedOrderVehicleSize.toUpperCase()})`;
+
+                  return (
+                    <>
+                      <div className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/55 p-3.5 text-xs">
+                        <div className="flex items-center gap-1.5 pb-2 text-[11px] font-extrabold tracking-wide text-zinc-200 uppercase">
+                          <Receipt className="h-3.5 w-3.5 text-[#D4AF37]" />
+                          <span>Order Summary</span>
+                        </div>
+                        <div className="space-y-1.5 border-t border-zinc-800/80 pt-2">
+                          <div className="flex items-start justify-between gap-3 text-zinc-300">
+                            <span className="min-w-0 truncate">
+                              Stickers ({itemsLabel})
+                            </span>
+                            <span className="shrink-0 font-semibold text-white">
+                              ₹{stickerSubtotal}
+                            </span>
+                          </div>
+                          {addonPrice > 0 && (
+                            <div className="flex items-center justify-between gap-3 text-zinc-300">
+                              <span>Privacy Shield · {addonName}</span>
+                              <span className="shrink-0 font-semibold text-white">
+                                ₹{addonPrice}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between gap-3 text-zinc-300">
+                            <span className="truncate">
+                              {selectedShippingOption
+                                ? `${selectedShippingOption.label} (${selectedShippingOption.etaDays})`
+                                : shipQuote && !shipQuote.deliverable
+                                  ? "Delivery"
+                                  : "Delivery Charge"}
+                            </span>
+                            <span
+                              className={`shrink-0 font-semibold ${
+                                selectedShippingOption
+                                  ? "text-white"
+                                  : shipQuote && !shipQuote.deliverable
+                                    ? "text-red-400"
+                                    : "text-amber-300"
+                              }`}
+                            >
+                              {selectedShippingOption
+                                ? `₹${selectedShippingOption.shippingFee}`
+                                : shipQuote && !shipQuote.deliverable
+                                  ? "Not serviceable"
+                                  : "Enter pincode"}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="mt-2.5 flex items-baseline justify-between border-t border-zinc-800 pt-2.5">
+                          <div>
+                            <p className="text-xs font-extrabold text-white">
+                              Total Payable
+                            </p>
+                            <p className="text-[10px] text-zinc-400">
+                              Final price &bull; incl. all taxes
+                            </p>
+                          </div>
+                          <p className="text-base font-black text-[#F5DC84]">
+                            {grandTotal !== null
+                              ? `₹${grandTotal}`
+                              : `₹${itemsSubtotal} + delivery`}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="sticky bottom-0 mt-4 flex items-center justify-between gap-2 border-t border-zinc-800 bg-zinc-950/95 pt-3 pb-1 backdrop-blur-sm sm:static sm:mt-5 sm:pt-4 sm:pb-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            goToStickerStep(privacyPlan?.isActive ? 1 : 2)
+                          }
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-700 px-3.5 py-2.5 text-xs font-bold text-zinc-300 hover:text-white"
+                        >
+                          <ArrowLeft className="h-3.5 w-3.5" />
+                          <span>Back</span>
+                        </button>
+                        <div className="text-right">
+                          <p className="text-[10px] text-zinc-400">
+                            {selectedShippingOption
+                              ? `Total (${selectedShippingOption.speed === "express" ? "Fast" : "Standard"})`
+                              : "Subtotal"}
+                          </p>
+                          <p className="text-base font-black text-white">
+                            {grandTotal !== null
+                              ? `₹${grandTotal}`
+                              : `₹${itemsSubtotal}`}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={
+                            checkoutLoadingKind !== null ||
+                            quotingShipping ||
+                            !shipQuote ||
+                            !shipQuote.deliverable ||
+                            !selectedShippingOption
+                          }
+                          onClick={() => handleRazorpayCheckout("sticker_custom")}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+                        >
+                          {checkoutLoadingKind === "sticker_custom" ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <CreditCard className="h-3.5 w-3.5" />
+                          )}
+                          <span>Pay &amp; Order</span>
+                        </button>
+                      </div>
+                    </>
+                  );
+                })()}
               </>
             )}
           </div>
