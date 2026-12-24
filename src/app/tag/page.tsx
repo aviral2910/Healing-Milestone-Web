@@ -765,11 +765,15 @@ export default function MyVehicleTagsPage() {
       const body: Record<string, unknown> = { orderKind };
       if (orderKind.startsWith("sticker_")) {
         const phoneDigits = shipPhone.replace(/\D/g, "");
+        const phoneTail =
+          phoneDigits.length >= 10 ? phoneDigits.slice(-10) : phoneDigits;
         if (!shipName.trim()) {
           throw new Error("Please enter the recipient's full name.");
         }
-        if (phoneDigits.length < 10) {
-          throw new Error("Please enter a valid 10-digit phone number for delivery.");
+        if (!/^[6-9]\d{9}$/.test(phoneTail)) {
+          throw new Error(
+            "Please enter a valid 10-digit Indian WhatsApp / mobile number for delivery updates."
+          );
         }
         if (!shipAddress.trim() || !shipCity.trim() || !shipState.trim()) {
           throw new Error("Please enter your complete delivery address, city, and state.");
@@ -1583,6 +1587,14 @@ export default function MyVehicleTagsPage() {
                       setCheckoutMessage(null);
                       if (!selectedOrderTagCode && tags.length > 0) {
                         setSelectedOrderTagCode(tags[0].tagCode);
+                      }
+                      if (!shipPhone.trim()) {
+                        const existingWa = tags
+                          .find((t) => (t.whatsappNumber || "").trim().length >= 10)
+                          ?.whatsappNumber?.replace(/\D/g, "");
+                        if (existingWa && existingWa.length >= 10) {
+                          setShipPhone(existingWa.slice(-10));
+                        }
                       }
                       setStickerStep(1);
                       setCartPrivacyAddon(
@@ -4297,24 +4309,59 @@ export default function MyVehicleTagsPage() {
                   )}
                 </div>
 
-                <div className="mt-3 space-y-2">
+                <div className="mt-3 space-y-2.5">
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <input
-                      type="text"
-                      value={shipName}
-                      onChange={(e) => setShipName(e.target.value)}
-                      placeholder="Recipient Full Name"
-                      className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white outline-none focus:border-[#D4AF37] sm:py-2 sm:text-xs"
-                    />
-                    <input
-                      type="tel"
-                      inputMode="tel"
-                      value={shipPhone}
-                      onChange={(e) => setShipPhone(e.target.value)}
-                      placeholder="10-digit Mobile"
-                      className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white outline-none focus:border-[#D4AF37] sm:py-2 sm:text-xs"
-                    />
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-bold text-zinc-300">
+                        Recipient Full Name{" "}
+                        <span className="text-red-400">*</span>
+                      </span>
+                      <input
+                        type="text"
+                        required
+                        value={shipName}
+                        onChange={(e) => setShipName(e.target.value)}
+                        placeholder="Full name"
+                        className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white outline-none focus:border-[#D4AF37] sm:py-2 sm:text-xs"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] font-bold text-zinc-300">
+                        WhatsApp / Mobile Number{" "}
+                        <span className="text-red-400">*</span>
+                      </span>
+                      <div className="flex items-center overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 focus-within:border-[#D4AF37]">
+                        <span className="border-r border-zinc-800 bg-zinc-950/80 px-2.5 py-2.5 text-xs font-extrabold text-zinc-300 sm:py-2">
+                          +91
+                        </span>
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          required
+                          maxLength={10}
+                          value={shipPhone}
+                          onChange={(e) =>
+                            setShipPhone(
+                              e.target.value.replace(/\D/g, "").slice(0, 10)
+                            )
+                          }
+                          placeholder="9876543210"
+                          className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm text-white outline-none sm:py-2 sm:text-xs"
+                        />
+                      </div>
+                    </label>
                   </div>
+                  {shipPhone.length > 0 && !/^[6-9]\d{9}$/.test(shipPhone) ? (
+                    <p className="text-[11px] font-semibold text-amber-300">
+                      Enter a valid 10-digit Indian mobile number (starts with
+                      6–9) for WhatsApp order &amp; delivery updates.
+                    </p>
+                  ) : (
+                    <p className="text-[10.5px] text-zinc-400">
+                      Mandatory &mdash; order confirmation &amp; tracking updates
+                      are sent to this WhatsApp number.
+                    </p>
+                  )}
                   <input
                     type="text"
                     value={shipAddress}
@@ -4365,6 +4412,10 @@ export default function MyVehicleTagsPage() {
 
                   const handleReviewOrder = () => {
                     const phoneDigits = shipPhone.replace(/\D/g, "");
+                    const phoneTail =
+                      phoneDigits.length >= 10
+                        ? phoneDigits.slice(-10)
+                        : phoneDigits;
                     if (!/^\d{6}$/.test(shipPincode.trim())) {
                       setCheckoutError(
                         "Please enter a valid 6-digit Indian pincode."
@@ -4387,9 +4438,9 @@ export default function MyVehicleTagsPage() {
                       );
                       return;
                     }
-                    if (phoneDigits.length < 10) {
+                    if (!/^[6-9]\d{9}$/.test(phoneTail)) {
                       setCheckoutError(
-                        "Please enter a valid 10-digit phone number for delivery."
+                        "Please enter a valid 10-digit Indian WhatsApp / mobile number for delivery updates."
                       );
                       return;
                     }
