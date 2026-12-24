@@ -476,8 +476,16 @@ export function OrdersPanel({
                               </p>
                             )}
                           </div>
-                          <span className="shrink-0 font-bold text-white">
-                            {formatInr(o.shippingPaise)}
+                          <span
+                            className={`shrink-0 font-bold ${
+                              o.shippingPaise === 0
+                                ? "text-emerald-400"
+                                : "text-white"
+                            }`}
+                          >
+                            {o.shippingPaise === 0
+                              ? "FREE"
+                              : formatInr(o.shippingPaise)}
                           </span>
                         </div>
                       )}
