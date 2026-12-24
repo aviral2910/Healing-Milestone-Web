@@ -13,6 +13,7 @@ import {
   ListChecks,
   LogOut,
   Menu,
+  Package,
   QrCode,
   ScanLine,
   ShieldCheck,
@@ -23,6 +24,7 @@ import {
 export type AdminSectionId =
   | "awareness"
   | "tags"
+  | "orders"
   | "distribution"
   | "notifications"
   | "expenses"
@@ -89,12 +91,17 @@ export function AdminShell({
       group: "OPERATIONS",
       label: "Vehicle QR Stickers",
       icon: Car,
+      badge: batchCount > 0 ? batchCount : undefined,
+    },
+    {
+      id: "orders",
+      group: "OPERATIONS",
+      label: "Orders",
+      icon: Package,
       badge:
         pendingOrdersCount && pendingOrdersCount > 0
           ? `${pendingOrdersCount} new`
-          : batchCount > 0
-            ? batchCount
-            : undefined,
+          : undefined,
     },
     {
       id: "distribution",

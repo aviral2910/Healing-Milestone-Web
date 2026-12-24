@@ -92,6 +92,20 @@ interface PrivacyPlanState {
     fulfillmentStatus: string;
     tagCode?: string | null;
     stickerTemplate?: string | null;
+    orderItems?: Array<{
+      title: string;
+      badge?: string | null;
+      contents?: string | null;
+      qty?: number;
+      unitNote?: string | null;
+      linePaise: number;
+    }>;
+    recipientName?: string | null;
+    recipientPhone?: string | null;
+    addressLine?: string | null;
+    city?: string | null;
+    state?: string | null;
+    pincode?: string | null;
     courierName?: string | null;
     etaDays?: string | null;
     awbTracking?: string | null;
@@ -782,6 +796,7 @@ export default function MyVehicleTagsPage() {
               ];
         if (orderKind === "sticker_custom") {
           body.stickerItems = expandEntriesToStickerItems(effectiveEntries);
+          body.cartBreakdown = effectiveEntries;
           if (!privacyPlan?.isActive && cartPrivacyAddon) {
             body.privacyAddonKind = cartPrivacyAddon;
           }

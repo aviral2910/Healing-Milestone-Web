@@ -5,14 +5,18 @@ import {
   Bell,
   Car,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   CreditCard,
   ExternalLink,
   History,
+  MapPin,
   MessageCircle,
   Package,
   Phone,
   PhoneCall,
+  Receipt,
   ShieldCheck,
   Truck,
   X,
@@ -33,6 +37,20 @@ export interface HistoryOrderItem {
   fulfillmentStatus: string;
   tagCode?: string | null;
   stickerTemplate?: string | null;
+  orderItems?: Array<{
+    title: string;
+    badge?: string | null;
+    contents?: string | null;
+    qty?: number;
+    unitNote?: string | null;
+    linePaise: number;
+  }>;
+  recipientName?: string | null;
+  recipientPhone?: string | null;
+  addressLine?: string | null;
+  city?: string | null;
+  state?: string | null;
+  pincode?: string | null;
   courierName?: string | null;
   etaDays?: string | null;
   awbTracking?: string | null;
@@ -139,12 +157,19 @@ export function TagHistoryModal({
   const [purchaseFilter, setPurchaseFilter] = useState<PurchaseFilter>("all");
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [expandedOrderIds, setExpandedOrderIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (open) {
       setTab(initialTab);
+      const firstSticker = orders.find((o) => o.category === "sticker");
+      if (firstSticker) {
+        setExpandedOrderIds((prev) =>
+          Object.keys(prev).length === 0 ? { [firstSticker.id]: true } : prev
+        );
+      }
     }
-  }, [open, initialTab]);
+  }, [open, initialTab, orders]);
 
   const allActivities = useMemo(() => {
     const rows: Array<{
@@ -389,6 +414,152 @@ export function TagHistoryModal({
                           </p>
                         </div>
                       </div>
+
+                      {/* Toggleable Itemized Price Breakup / Receipt */}
+                      {(() => {
+                        const isExpanded = Boolean(expandedOrderIds[o.id]);
+                        const items =
+                          o.orderItems && o.orderItems.length > 0
+                            ? o.orderItems
+                            : [];
+                        const hasShipping =
+                          o.category === "sticker" || o.shippingPaise > 0;
+                        const hasAddress = Boolean(
+                          o.recipientName || o.addressLine || o.pincode
+                        );
+                        return (
+                          <div className="mt-2.5 border-t border-zinc-800/70 pt-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedOrderIds((prev) => ({
+                                  ...prev,
+                                  [o.id]: !prev[o.id],
+                                }))
+                              }
+                              className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#D4AF37] hover:text-[#F5DC84]"
+                            >
+                              <Receipt className="h-3.5 w-3.5" />
+                              <span>
+                                {isExpanded
+                                  ? "Hide Price Breakup"
+                                  : "View Price Breakup"}
+                              </span>
+                              {isExpanded ? (
+                                <ChevronUp className="h-3.5 w-3.5" />
+                              ) : (
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+
+                            {isExpanded && (
+                              <div className="mt-2 rounded-xl border border-zinc-800 bg-zinc-900/55 p-3 text-[11px] space-y-2">
+                                {items.length > 0 ? (
+                                  items.map((item, idx) => (
+                                    <div
+                                      key={`${o.id}-line-${idx}`}
+                                      className="flex items-start justify-between gap-3"
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <span className="font-bold text-zinc-100">
+                                            {item.title}
+                                          </span>
+                                          {item.badge && (
+                                            <span className="rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 px-1.5 py-0.5 text-[9px] font-extrabold text-[#F5DC84]">
+                                              {item.badge}
+                                            </span>
+                                          )}
+                                          {item.qty && item.qty > 1 && (
+                                            <span className="text-[10px] text-zinc-400">
+                                              ×{item.qty}
+                                            </span>
+                                          )}
+                                        </div>
+                                        {(item.contents || item.unitNote) && (
+                                          <p className="text-[10px] text-zinc-400">
+                                            {[item.contents, item.unitNote]
+                                              .filter(Boolean)
+                                              .join(" • ")}
+                                          </p>
+                                        )}
+                                      </div>
+                                      <span className="shrink-0 font-bold text-white">
+                                        {formatInr(item.linePaise)}
+                                      </span>
+                                    </div>
+                                  ))
+                                ) : (
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-zinc-300">
+                                      {o.label}
+                                    </span>
+                                    <span className="font-bold text-white">
+                                      {formatInr(
+                                        o.amountPaise ??
+                                          o.totalPaise - o.shippingPaise
+                                      )}
+                                    </span>
+                                  </div>
+                                )}
+
+                                {hasShipping && (
+                                  <div className="flex items-start justify-between gap-3 border-t border-dashed border-zinc-800 pt-1.5">
+                                    <div className="min-w-0">
+                                      <span className="font-semibold text-zinc-300">
+                                        Delivery ({o.courierName || "Courier"})
+                                      </span>
+                                      {o.etaDays && (
+                                        <p className="text-[10px] text-zinc-400">
+                                          ETA: {o.etaDays}
+                                        </p>
+                                      )}
+                                    </div>
+                                    <span className="shrink-0 font-bold text-white">
+                                      {formatInr(o.shippingPaise)}
+                                    </span>
+                                  </div>
+                                )}
+
+                                <div className="flex items-center justify-between border-t border-zinc-800 pt-2">
+                                  <span className="font-extrabold text-white">
+                                    Total Paid
+                                  </span>
+                                  <span className="text-xs font-black text-[#F5DC84]">
+                                    {formatInr(o.totalPaise)}
+                                  </span>
+                                </div>
+
+                                {hasAddress && (
+                                  <div className="border-t border-zinc-800/80 pt-2 text-[10.5px] text-zinc-400">
+                                    <div className="flex items-center gap-1 font-bold text-zinc-300">
+                                      <MapPin className="h-3 w-3 text-[#D4AF37]" />
+                                      <span>
+                                        Shipping To:{" "}
+                                        {o.recipientName || "—"}
+                                        {o.recipientPhone
+                                          ? ` • ${o.recipientPhone}`
+                                          : ""}
+                                      </span>
+                                    </div>
+                                    <p className="mt-0.5 pl-4 text-zinc-400">
+                                      {[
+                                        o.addressLine,
+                                        [o.city, o.state]
+                                          .filter(Boolean)
+                                          .join(", "),
+                                      ]
+                                        .filter(Boolean)
+                                        .join(", ")}
+                                      {o.pincode ? ` - ${o.pincode}` : ""}
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       {/* Extra metadata row: courier/tracking + payment ID + Need Help */}
                       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/70 pt-2.5 text-[11px]">

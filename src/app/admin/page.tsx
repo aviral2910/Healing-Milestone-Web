@@ -54,6 +54,10 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { DistributionPanel } from "@/components/admin/DistributionPanel";
 import { AccessControlPanel } from "@/components/admin/AccessControlPanel";
 import { ExpensesPanel } from "@/components/admin/ExpensesPanel";
+import {
+  OrdersPanel,
+  type AdminOrderRecord,
+} from "@/components/admin/OrdersPanel";
 import { PushNotificationsPanel } from "@/components/admin/PushNotificationsPanel";
 import { RoadmapPanel } from "@/components/admin/RoadmapPanel";
 import { RestoreQrScannerModal } from "@/components/admin/RestoreQrScannerModal";
@@ -93,28 +97,7 @@ const CATEGORIES: EmergencyCategory[] = [
 const ADMIN_API_TAGS = "https://healing-milestones-api.onrender.com/api/tags-qr/admin/batch";
 const ADMIN_API_ORDERS = "https://healing-milestones-api.onrender.com/api/tags-qr/admin/orders";
 
-interface AdminOrderItem {
-  id: string;
-  orderKind: string;
-  label: string;
-  category: string;
-  totalPaise: number;
-  shippingPaise: number;
-  fulfillmentStatus: string;
-  tagCode?: string | null;
-  stickerTemplate?: string | null;
-  recipientName?: string | null;
-  recipientPhone?: string | null;
-  addressLine?: string | null;
-  city?: string | null;
-  state?: string | null;
-  pincode?: string | null;
-  courierName?: string | null;
-  etaDays?: string | null;
-  awbTracking?: string | null;
-  userEmail?: string | null;
-  createdAt?: string | null;
-}
+type AdminOrderItem = AdminOrderRecord;
 
 interface BatchTagItem {
   tagCode: string;
@@ -183,6 +166,7 @@ export default function AwarenessAdminPage() {
   const [adminSection, setAdminSection] = useState<
     | "awareness"
     | "tags"
+    | "orders"
     | "distribution"
     | "notifications"
     | "expenses"
@@ -190,7 +174,7 @@ export default function AwarenessAdminPage() {
     | "access"
   >("distribution");
   const [tagsSubTab, setTagsSubTab] = useState<
-    "batches" | "logos" | "orders" | "privacy" | "danger"
+    "batches" | "logos" | "privacy" | "danger"
   >("batches");
   const [topGlobalScanOpen, setTopGlobalScanOpen] = useState(false);
   const [batchCount, setBatchCount] = useState(50);
@@ -326,6 +310,7 @@ export default function AwarenessAdminPage() {
     (
       | "awareness"
       | "tags"
+      | "orders"
       | "distribution"
       | "notifications"
       | "expenses"
@@ -397,6 +382,7 @@ export default function AwarenessAdminPage() {
             setAllowedSections([
               "awareness",
               "tags",
+              "orders",
               "distribution",
               "notifications",
               "expenses",
@@ -405,15 +391,20 @@ export default function AwarenessAdminPage() {
             ]);
             setAccessLabel("Super Admin");
           } else {
-            const list = Array.isArray(data.allowedSections)
+            const rawList = Array.isArray(data.allowedSections)
               ? (data.allowedSections as (
                   | "awareness"
                   | "tags"
+                  | "orders"
                   | "distribution"
                   | "roadmap"
                   | "access"
                 )[])
               : [];
+            const list =
+              rawList.includes("tags") && !rawList.includes("orders")
+                ? [...rawList, "orders" as const]
+                : rawList;
             setAllowedSections(list);
             setAccessLabel(data.label || (list.length > 0 ? "Team Admin" : null));
           }
@@ -426,6 +417,7 @@ export default function AwarenessAdminPage() {
           setAllowedSections([
             "awareness",
             "tags",
+            "orders",
             "distribution",
             "notifications",
             "expenses",
@@ -449,6 +441,7 @@ export default function AwarenessAdminPage() {
             setAllowedSections([
               "awareness",
               "tags",
+              "orders",
               "distribution",
               "notifications",
               "expenses",
@@ -522,11 +515,16 @@ export default function AwarenessAdminPage() {
   // Ensure active section is always one the signed-in user is allowed to see
   useEffect(() => {
     if (allowedSections.length === 0) return;
+    if (allowedSections.includes("orders") && adminOrders.length === 0) {
+      void loadAdminOrders();
+    }
     if (!allowedSections.includes(adminSection)) {
       const next = allowedSections[0];
       setAdminSection(next);
       if (next === "tags") {
         if (batches.length === 0) loadBatchTags();
+      }
+      if (next === "orders") {
         if (adminOrders.length === 0) loadAdminOrders();
       }
     }
@@ -2121,6 +2119,7 @@ ${artworkEls.join("\n")}
     section:
       | "awareness"
       | "tags"
+      | "orders"
       | "distribution"
       | "notifications"
       | "expenses"
@@ -2132,7 +2131,9 @@ ${artworkEls.join("\n")}
     setAdminSection(section);
     if (section === "tags") {
       if (batches.length === 0) loadBatchTags();
-      if (adminOrders.length === 0) loadAdminOrders();
+    }
+    if (section === "orders") {
+      void loadAdminOrders();
     }
   };
 
@@ -2144,12 +2145,11 @@ ${artworkEls.join("\n")}
   ).length;
 
   const tagsSubTabLabels: Record<
-    "batches" | "logos" | "orders" | "privacy" | "danger",
+    "batches" | "logos" | "privacy" | "danger",
     string
   > = {
     batches: "Print Batches",
     logos: "Logo Stickers",
-    orders: "Orders",
     privacy: "Privacy Users",
     danger: "Restore / Danger",
   };
@@ -2331,6 +2331,28 @@ ${artworkEls.join("\n")}
             </div>
           )}
 
+        {/* DEDICATED ORDERS & FULFILLMENT PANEL */}
+        {!activeGuide &&
+          adminSection === "orders" &&
+          allowedSections.includes("orders") && (
+            <OrdersPanel
+              orders={adminOrders}
+              loading={ordersLoading}
+              awbDrafts={awbDrafts}
+              savingOrderId={savingOrderId}
+              onRefresh={() => void loadAdminOrders()}
+              onChangeAwb={(orderId, value) =>
+                setAwbDrafts((prev) => ({
+                  ...prev,
+                  [orderId]: value,
+                }))
+              }
+              onUpdateStatus={(orderId, status) =>
+                void handleUpdateOrderStatus(orderId, status)
+              }
+            />
+          )}
+
         {/* VEHICLE QR STICKER BATCHES */}
         {!activeGuide &&
           adminSection === "tags" &&
@@ -2346,16 +2368,6 @@ ${artworkEls.join("\n")}
                     badge: batches.length > 0 ? batches.length : undefined,
                   },
                   { id: "logos", label: "Logo Stickers", badge: undefined },
-                  {
-                    id: "orders",
-                    label: "Orders",
-                    badge:
-                      pendingOrdersCount > 0
-                        ? `${pendingOrdersCount} pending`
-                        : adminOrders.length > 0
-                          ? adminOrders.length
-                          : undefined,
-                  },
                   {
                     id: "privacy",
                     label: "Privacy Users",
@@ -2374,9 +2386,6 @@ ${artworkEls.join("\n")}
                     type="button"
                     onClick={() => {
                       setTagsSubTab(t.id);
-                      if (t.id === "orders" && adminOrders.length === 0) {
-                        void loadAdminOrders();
-                      }
                       if (t.id === "privacy" && privacyAccounts.length === 0) {
                         void loadPrivacyAccounts();
                       }
@@ -2899,112 +2908,6 @@ ${art}
                   </button>
                 </div>
               </div>
-            </div>
-            )}
-
-            {/* SUB-TAB: ONLINE ORDERS */}
-            {tagsSubTab === "orders" && (
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/75 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-extrabold text-white">
-                    Online Sticker &amp; Privacy Orders ({adminOrders.length})
-                  </h3>
-                  <p className="text-[11px] text-zinc-400">
-                    Paid Razorpay orders — update print/ship status and AWB tracking.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={loadAdminOrders}
-                  disabled={ordersLoading}
-                  className="rounded-full border border-zinc-700 px-3 py-1.5 text-[11px] font-bold text-zinc-300 hover:border-[#D4AF37] hover:text-white"
-                >
-                  {ordersLoading ? "Refreshing..." : "Refresh Orders"}
-                </button>
-              </div>
-              {adminOrders.length > 0 && (
-                <div className="mt-3 space-y-2.5">
-                  {adminOrders.map((o) => (
-                    <div
-                      key={o.id}
-                      className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-white">{o.label}</span>
-                          {o.tagCode && (
-                            <span className="rounded-full bg-zinc-800 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
-                              QR: {o.tagCode}
-                            </span>
-                          )}
-                          {o.stickerTemplate && (
-                            <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-300 uppercase">
-                              {o.stickerTemplate}
-                            </span>
-                          )}
-                          <span className="rounded-full bg-[#D4AF37]/15 px-2 py-0.5 text-[10px] font-bold text-[#D4AF37]">
-                            ₹{Math.round(o.totalPaise / 100)}
-                          </span>
-                          <span className="text-[10px] text-zinc-400">
-                            {o.userEmail}
-                          </span>
-                        </div>
-                        {o.category === "sticker" && (
-                          <p className="text-[11px] text-zinc-400">
-                            {o.recipientName} ({o.recipientPhone}) &bull;{" "}
-                            {o.addressLine}, {o.city}, {o.state} - {o.pincode}{" "}
-                            {o.courierName ? `• ${o.courierName}` : ""}
-                          </p>
-                        )}
-                      </div>
-                      {o.category === "sticker" ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <input
-                            type="text"
-                            placeholder="AWB Tracking #"
-                            value={awbDrafts[o.id] ?? ""}
-                            onChange={(e) =>
-                              setAwbDrafts((prev) => ({
-                                ...prev,
-                                [o.id]: e.target.value,
-                              }))
-                            }
-                            className="w-36 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#D4AF37]"
-                          />
-                          <select
-                            value={o.fulfillmentStatus}
-                            disabled={savingOrderId === o.id}
-                            onChange={(e) =>
-                              handleUpdateOrderStatus(o.id, e.target.value)
-                            }
-                            className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-[11px] font-bold text-white outline-none focus:border-[#D4AF37]"
-                          >
-                            <option value="pending">pending</option>
-                            <option value="printed">printed</option>
-                            <option value="shipped">shipped</option>
-                            <option value="delivered">delivered</option>
-                          </select>
-                          <button
-                            type="button"
-                            disabled={savingOrderId === o.id}
-                            onClick={() =>
-                              handleUpdateOrderStatus(o.id, o.fulfillmentStatus)
-                            }
-                            className="rounded-lg bg-[#D4AF37] px-3 py-1.5 text-[11px] font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
-                          >
-                            {savingOrderId === o.id ? "..." : "Save"}
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 uppercase">
-                          Activated
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
             )}
 

@@ -13,6 +13,7 @@ import {
   ListChecks,
   Loader2,
   Mail,
+  Package,
   Pencil,
   Plus,
   QrCode,
@@ -27,7 +28,12 @@ const API_BASE = "https://healing-milestones-api.onrender.com/api/tags-qr";
 const STORIES_API_BASE =
   "https://healing-milestones-api.onrender.com/api/stories";
 
-export type AdminSectionKey = "awareness" | "tags" | "distribution" | "roadmap";
+export type AdminSectionKey =
+  | "awareness"
+  | "tags"
+  | "orders"
+  | "distribution"
+  | "roadmap";
 
 interface AccessGrantItem {
   id: string;
@@ -54,8 +60,14 @@ const SECTION_META: {
   {
     key: "tags",
     title: "Vehicle QR Stickers",
-    desc: "Generate print batches, export SVGs/PDFs & orders",
+    desc: "Generate print batches, export SVGs/PDFs & logos",
     icon: Car,
+  },
+  {
+    key: "orders",
+    title: "Orders & Fulfillment",
+    desc: "View paid orders, itemized receipts, addresses & AWB tracking",
+    icon: Package,
   },
   {
     key: "distribution",
