@@ -386,11 +386,42 @@ export function TagHistoryModal({
                               </span>
                               {o.category === "sticker" &&
                                 o.fulfillmentStatus &&
-                                o.fulfillmentStatus !== "n/a" && (
-                                  <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-bold text-zinc-200 uppercase">
-                                    {o.fulfillmentStatus}
-                                  </span>
-                                )}
+                                o.fulfillmentStatus !== "n/a" &&
+                                (() => {
+                                  const st = o.fulfillmentStatus.toLowerCase();
+                                  const badge =
+                                    st === "pending"
+                                      ? {
+                                          label: "Order Confirmed • Preparing",
+                                          cls: "border-emerald-500/35 bg-emerald-500/10 text-emerald-300",
+                                        }
+                                      : st === "printed"
+                                        ? {
+                                            label: "Printed • Packing",
+                                            cls: "border-[#D4AF37]/40 bg-[#D4AF37]/10 text-[#F5DC84]",
+                                          }
+                                        : st === "shipped"
+                                          ? {
+                                              label: "Shipped",
+                                              cls: "border-emerald-500/40 bg-emerald-500/12 text-emerald-300",
+                                            }
+                                          : st === "delivered"
+                                            ? {
+                                                label: "Delivered",
+                                                cls: "border-emerald-500/45 bg-emerald-500/15 text-emerald-300",
+                                              }
+                                            : {
+                                                label: o.fulfillmentStatus,
+                                                cls: "border-zinc-700 bg-zinc-900 text-zinc-200 uppercase",
+                                              };
+                                  return (
+                                    <span
+                                      className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}
+                                    >
+                                      {badge.label}
+                                    </span>
+                                  );
+                                })()}
                             </div>
                             <p className="mt-1 text-xs font-extrabold text-white sm:text-sm">
                               {o.label}
