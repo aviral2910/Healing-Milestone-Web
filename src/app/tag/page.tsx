@@ -312,8 +312,19 @@ export default function MyVehicleTagsPage() {
   const [selectedOrderTemplate, setSelectedOrderTemplate] = useState<"dark" | "shield">("dark");
   const [selectedOrderVehicleSize, setSelectedOrderVehicleSize] = useState<"car" | "bike">("car");
   const [selectedOrderQty, setSelectedOrderQty] = useState(1);
+  const [stickerOrderTab, setStickerOrderTab] = useState<"custom" | "combos">(
+    "custom"
+  );
+  const [comboStyle, setComboStyle] = useState<"mix" | "dark" | "shield">(
+    "mix"
+  );
   type StickerCartEntry =
-    | { kind: "combo"; comboId: "car_bike" | "family_4"; qty: number }
+    | {
+        kind: "combo";
+        comboId: "car_bike" | "family_4";
+        comboStyle: "mix" | "dark" | "shield";
+        qty: number;
+      }
     | {
         kind: "single";
         template: "dark" | "shield";
@@ -321,9 +332,35 @@ export default function MyVehicleTagsPage() {
         qty: number;
       };
   const [stickerCart, setStickerCart] = useState<StickerCartEntry[]>([]);
-  const [addedComboKey, setAddedComboKey] = useState<
-    "car_bike" | "family_4" | null
-  >(null);
+  const [addedComboKey, setAddedComboKey] = useState<string | null>(null);
+
+  const getComboStyleMeta = (style: "mix" | "dark" | "shield") => {
+    if (style === "dark") {
+      return {
+        label: "Classic",
+        carTpl: "dark" as const,
+        bikeTpl: "dark" as const,
+        carName: "Classic",
+        bikeName: "Classic",
+      };
+    }
+    if (style === "shield") {
+      return {
+        label: "Shield",
+        carTpl: "shield" as const,
+        bikeTpl: "shield" as const,
+        carName: "Shield",
+        bikeName: "Shield",
+      };
+    }
+    return {
+      label: "Mix",
+      carTpl: "dark" as const,
+      bikeTpl: "shield" as const,
+      carName: "Classic",
+      bikeName: "Shield",
+    };
+  };
 
   const getEntryStickerCount = (entry: StickerCartEntry): number => {
     if (entry.kind === "combo") {
@@ -358,12 +395,13 @@ export default function MyVehicleTagsPage() {
     };
     for (const e of entries) {
       if (e.kind === "combo") {
+        const meta = getComboStyleMeta(e.comboStyle);
         if (e.comboId === "car_bike") {
-          pushItem("dark", "car", e.qty);
-          pushItem("shield", "bike", e.qty);
+          pushItem(meta.carTpl, "car", e.qty);
+          pushItem(meta.bikeTpl, "bike", e.qty);
         } else {
-          pushItem("dark", "car", e.qty * 2);
-          pushItem("shield", "bike", e.qty * 2);
+          pushItem(meta.carTpl, "car", e.qty * 2);
+          pushItem(meta.bikeTpl, "bike", e.qty * 2);
         }
       } else {
         pushItem(e.template, e.size, e.qty);
@@ -379,16 +417,23 @@ export default function MyVehicleTagsPage() {
     return expanded.every((i) => i.qty <= 20);
   };
 
-  const addComboToCart = (comboId: "car_bike" | "family_4"): boolean => {
+  const addComboToCart = (
+    comboId: "car_bike" | "family_4",
+    style: "mix" | "dark" | "shield"
+  ): boolean => {
     const idx = stickerCart.findIndex(
-      (e) => e.kind === "combo" && e.comboId === comboId
+      (e) =>
+        e.kind === "combo" && e.comboId === comboId && e.comboStyle === style
     );
     const next: StickerCartEntry[] =
       idx >= 0
         ? stickerCart.map((e, i) =>
             i === idx && e.kind === "combo" ? { ...e, qty: e.qty + 1 } : e
           )
-        : [...stickerCart, { kind: "combo", comboId, qty: 1 }];
+        : [
+            ...stickerCart,
+            { kind: "combo", comboId, comboStyle: style, qty: 1 },
+          ];
     if (!canApplyCartEntries(next)) {
       setCheckoutError(
         "Max 50 stickers per order (and 20 per sticker design/size)."
@@ -437,15 +482,16 @@ export default function MyVehicleTagsPage() {
       const lineTotal = isFirst ? 99 + Math.max(0, count - 1) * 50 : count * 50;
 
       if (e.kind === "combo") {
+        const meta = getComboStyleMeta(e.comboStyle);
         if (e.comboId === "car_bike") {
           return {
-            key: `combo-car_bike`,
+            key: `combo-${e.comboId}-${e.comboStyle}`,
             idx,
             entry: e,
-            title: "Car + Bike Combo",
+            title: `Car + Bike Combo (${meta.label})`,
             badge: "COMBO",
-            contents: `${e.qty}× Car (Dark) + ${e.qty}× Bike (Shield)`,
-            invoiceMeta: `×${e.qty} • ${e.qty}× Car (Dark) + ${e.qty}× Bike (Shield)`,
+            contents: `${e.qty}× Car (${meta.carName}) + ${e.qty}× Bike (${meta.bikeName})`,
+            invoiceMeta: `×${e.qty} • ${e.qty}× Car (${meta.carName}) + ${e.qty}× Bike (${meta.bikeName})`,
             unitNote: isFirst
               ? e.qty > 1
                 ? `₹149 + ${e.qty - 1}×₹100`
@@ -457,13 +503,13 @@ export default function MyVehicleTagsPage() {
           };
         }
         return {
-          key: `combo-family_4`,
+          key: `combo-${e.comboId}-${e.comboStyle}`,
           idx,
           entry: e,
-          title: "Family 4-Pack",
+          title: `Family 4-Pack (${meta.label})`,
           badge: "PACK",
-          contents: `${e.qty * 2}× Car (Dark) + ${e.qty * 2}× Bike (Shield)`,
-          invoiceMeta: `×${e.qty} • ${e.qty * 2}× Car (Dark) + ${e.qty * 2}× Bike (Shield)`,
+          contents: `${e.qty * 2}× Car (${meta.carName}) + ${e.qty * 2}× Bike (${meta.bikeName})`,
+          invoiceMeta: `×${e.qty} • ${e.qty * 2}× Car (${meta.carName}) + ${e.qty * 2}× Bike (${meta.bikeName})`,
           unitNote: isFirst
             ? e.qty > 1
               ? `₹249 + ${e.qty - 1}×₹200`
@@ -475,7 +521,8 @@ export default function MyVehicleTagsPage() {
         };
       }
 
-      const tplShort = e.template === "shield" ? "Shield" : "Dark Gold";
+      const tplShort =
+        e.template === "shield" ? "Shield Badge" : "Classic Rectangle";
       const sizeShort =
         e.size === "bike" ? 'Bike (2.0×2.4")' : 'Car (2.7×3.3")';
       const extraQty = Math.max(0, e.qty - 1);
@@ -1592,6 +1639,7 @@ export default function MyVehicleTagsPage() {
                         }
                       }
                       setStickerStep(1);
+                      setStickerOrderTab("custom");
                       setCartPrivacyAddon(
                         privacyPlan?.isActive ? "" : "privacy_starter"
                       );
@@ -3527,10 +3575,10 @@ export default function MyVehicleTagsPage() {
       {/* Physical Sticker Order Modal (3-Step Paid / 4-Step Free Wizard) */}
       {stickerModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-800 bg-zinc-950 p-4 sm:rounded-3xl sm:p-6">
+          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-800 bg-zinc-950 p-4 sm:rounded-3xl sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-[#D4AF37]/15 px-2.5 py-0.5 text-[10px] font-extrabold text-[#D4AF37]">
                     Step{" "}
                     {privacyPlan?.isActive
@@ -3544,7 +3592,7 @@ export default function MyVehicleTagsPage() {
                   </span>
                   <span className="text-[11px] font-semibold text-zinc-400">
                     {stickerStep === 1
-                      ? "Customize Sticker"
+                      ? "Choose Stickers"
                       : stickerStep === 2
                         ? "Privacy Shield Plan"
                         : stickerStep === 3
@@ -3553,13 +3601,19 @@ export default function MyVehicleTagsPage() {
                   </span>
                   {cartTotalStickers > 0 && (
                     <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-300">
-                      In Cart: {cartTotalStickers} &bull; ₹{cartTotalPrice}
+                      {cartTotalStickers} in cart &bull; ₹{cartTotalPrice}
                     </span>
                   )}
                 </div>
                 <h3 className="mt-1.5 text-base font-extrabold text-white sm:text-lg">
                   Order QR Tag Sticker
                 </h3>
+                {stickerStep === 1 && (
+                  <p className="mt-0.5 text-xs text-zinc-400">
+                    Ships ready to stick &mdash; scan on arrival to link to any
+                    vehicle.
+                  </p>
+                )}
               </div>
               <button
                 type="button"
@@ -3578,320 +3632,359 @@ export default function MyVehicleTagsPage() {
 
             {stickerStep === 1 && (
               <>
-                {/* Step 1: Select Vehicle QR & Sticker Template + Live Preview */}
-                <div className="mt-3.5 flex flex-col-reverse gap-3.5 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3.5 sm:grid sm:grid-cols-[1fr_176px] sm:items-center sm:p-4">
-                  <div className="min-w-0 space-y-3">
-                    <div className="rounded-xl border border-[#D4AF37]/25 bg-[#D4AF37]/5 px-3 py-2 text-[11px] text-zinc-300">
-                      <strong className="text-[#D4AF37]">Scan-to-Link Sticker:</strong>{" "}
-                      Ships ready to stick. Scan on arrival to link to an existing or new vehicle (up to 2 QRs/vehicle).
-                    </div>
-
-                    {/* Quick Family Combos (1-tap add / merge presets) */}
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="text-[11px] font-bold text-zinc-300">
-                          Quick Family Combos
-                        </label>
-                        <span className="text-[10px] font-semibold text-zinc-400">
-                          Adds to cart
-                        </span>
-                      </div>
-                      {(() => {
-                        const cartHasItems = stickerCart.length > 0;
-                        const carBikeQty =
-                          stickerCart.find(
-                            (e) =>
-                              e.kind === "combo" && e.comboId === "car_bike"
-                          )?.qty ?? 0;
-                        const family4Qty =
-                          stickerCart.find(
-                            (e) =>
-                              e.kind === "combo" && e.comboId === "family_4"
-                          )?.qty ?? 0;
-                        const handleAddCombo = (
-                          key: "car_bike" | "family_4"
-                        ) => {
-                          const ok = addComboToCart(key);
-                          if (!ok) return;
-                          setAddedComboKey(key);
-                          setTimeout(() => {
-                            setAddedComboKey((cur) =>
-                              cur === key ? null : cur
-                            );
-                          }, 1200);
-                        };
-                        const carBikeAdded = addedComboKey === "car_bike";
-                        const family4Added = addedComboKey === "family_4";
-                        return (
-                          <div className="mt-1 grid grid-cols-2 gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleAddCombo("car_bike")}
-                              className={`rounded-xl border px-2.5 py-2 text-left transition ${
-                                carBikeAdded
-                                  ? "border-emerald-500/60 bg-emerald-500/12 text-white"
-                                  : carBikeQty > 0
-                                    ? "border-[#D4AF37]/60 bg-[#D4AF37]/10 text-white"
-                                    : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-[#D4AF37]/60 hover:text-white"
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-1">
-                                <p className="text-[11px] font-extrabold">
-                                  Car + Bike
-                                </p>
-                                {carBikeAdded ? (
-                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                                ) : (
-                                  <Plus className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
-                                )}
-                              </div>
-                              <p
-                                className={`text-[10px] font-bold ${
-                                  carBikeAdded
-                                    ? "text-emerald-300"
-                                    : "text-zinc-400"
-                                }`}
-                              >
-                                {carBikeAdded
-                                  ? "Added to cart"
-                                  : cartHasItems
-                                    ? "+2 Stickers • +₹100"
-                                    : "2 Stickers • ₹149"}
-                              </p>
-                              {carBikeQty > 0 && (
-                                <p className="mt-0.5 text-[9.5px] font-bold text-[#F5DC84]">
-                                  {carBikeQty}&times; in cart
-                                </p>
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleAddCombo("family_4")}
-                              className={`rounded-xl border px-2.5 py-2 text-left transition ${
-                                family4Added
-                                  ? "border-emerald-500/60 bg-emerald-500/12 text-white"
-                                  : family4Qty > 0
-                                    ? "border-[#D4AF37]/60 bg-[#D4AF37]/10 text-white"
-                                    : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-[#D4AF37]/60 hover:text-white"
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-1">
-                                <p className="text-[11px] font-extrabold">
-                                  Family 4-Pack
-                                </p>
-                                {family4Added ? (
-                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                                ) : (
-                                  <Plus className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
-                                )}
-                              </div>
-                              <p
-                                className={`text-[10px] font-bold ${
-                                  family4Added
-                                    ? "text-emerald-300"
-                                    : "text-zinc-400"
-                                }`}
-                              >
-                                {family4Added
-                                  ? "Added to cart"
-                                  : cartHasItems
-                                    ? "+4 Stickers • +₹200"
-                                    : "2 Car + 2 Bike • ₹249"}
-                              </p>
-                              {family4Qty > 0 && (
-                                <p className="mt-0.5 text-[9.5px] font-bold text-[#F5DC84]">
-                                  {family4Qty}&times; in cart
-                                </p>
-                              )}
-                            </button>
-                          </div>
-                        );
-                      })()}
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="text-[11px] font-bold text-zinc-300">
-                          1. Vehicle Size
-                        </label>
-                        <span className="text-[10px] font-semibold text-[#D4AF37]">
-                          ₹99 first &bull; ₹50 each extra
-                        </span>
-                      </div>
-                      <div className="mt-1 grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedOrderVehicleSize("car")}
-                          className={`rounded-xl border px-2.5 py-2 text-[11px] font-bold transition ${
-                            selectedOrderVehicleSize === "car"
-                              ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white"
-                              : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white"
-                          }`}
-                        >
-                          Car (2.7&times;3.3&quot;)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedOrderVehicleSize("bike")}
-                          className={`rounded-xl border px-2.5 py-2 text-[11px] font-bold transition ${
-                            selectedOrderVehicleSize === "bike"
-                              ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white"
-                              : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white"
-                          }`}
-                        >
-                          Bike (2.0&times;2.4&quot;)
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] font-bold text-zinc-300">
-                        2. Sticker Template
-                      </label>
-                      <div className="mt-1 grid grid-cols-2 gap-1.5">
-                        {[
-                          {
-                            id: "dark" as const,
-                            name: "Dark",
-                            swatch:
-                              "bg-zinc-950 border-[#D4AF37]/60 text-[#D4AF37]",
-                          },
-                          {
-                            id: "shield" as const,
-                            name: "Shield",
-                            swatch:
-                              "bg-zinc-900 border-[#D4AF37] text-[#D4AF37]",
-                          },
-                        ].map((tpl) => (
-                          <button
-                            key={tpl.id}
-                            type="button"
-                            onClick={() => setSelectedOrderTemplate(tpl.id)}
-                            className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11px] font-bold transition ${
-                              selectedOrderTemplate === tpl.id
-                                ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white"
-                                : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white"
-                            }`}
-                          >
-                            <span
-                              className={`h-2.5 w-2.5 shrink-0 rounded-full border ${tpl.swatch}`}
-                            />
-                            <span className="truncate">{tpl.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Live Sticker Showcase (exact canvas render matching Car/Bike & Template) */}
-                  <div className="flex flex-col items-center justify-center rounded-2xl border border-zinc-800/80 bg-[radial-gradient(circle_at_center,rgba(212,175,55,0.12),transparent_72%)] bg-zinc-950/90 p-3">
-                    {orderPreviewUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={orderPreviewUrl}
-                        alt={`Sticker preview (${selectedOrderTemplate}, ${selectedOrderVehicleSize})`}
-                        className={`h-auto drop-shadow-[0_10px_24px_rgba(0,0,0,0.6)] transition-all ${
-                          selectedOrderVehicleSize === "bike"
-                            ? "w-[116px] sm:w-[132px]"
-                            : "w-[138px] sm:w-[152px]"
-                        }`}
-                      />
-                    ) : (
-                      <div className="flex h-[160px] w-[132px] items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950">
-                        <Loader2 className="h-5 w-5 animate-spin text-[#D4AF37]" />
-                      </div>
-                    )}
-                    <span className="mt-2 rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#D4AF37]">
-                      {selectedOrderVehicleSize === "bike"
-                        ? "2.0 × 2.4 in • Bike"
-                        : "2.7 × 3.3 in • Car"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Quantity + Add to Multi-Sticker Order */}
-                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold text-zinc-300">
-                      Qty:
-                    </span>
-                    <div className="inline-flex items-center rounded-full border border-zinc-700 bg-zinc-950">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedOrderQty((q) => Math.max(1, q - 1))
-                        }
-                        className="px-2.5 py-1 text-xs font-extrabold text-zinc-300 hover:text-white"
-                      >
-                        -
-                      </button>
-                      <span className="min-w-[24px] text-center text-xs font-extrabold text-[#D4AF37]">
-                        {selectedOrderQty}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedOrderQty((q) => Math.min(20, q + 1))
-                        }
-                        className="px-2.5 py-1 text-xs font-extrabold text-zinc-300 hover:text-white"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-
+                {/* 2-Tab Segmented Switcher */}
+                <div className="mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-zinc-900/90 p-1">
                   <button
                     type="button"
-                    onClick={() => {
-                      const ok = addSingleToCart(
-                        selectedOrderTemplate,
-                        selectedOrderVehicleSize,
-                        selectedOrderQty
-                      );
-                      if (ok) setSelectedOrderQty(1);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/50 bg-[#D4AF37]/15 px-3.5 py-1.5 text-[11px] font-extrabold text-[#D4AF37] hover:bg-[#D4AF37]/25"
+                    onClick={() => setStickerOrderTab("custom")}
+                    className={`rounded-xl py-2.5 text-xs font-extrabold transition ${
+                      stickerOrderTab === "custom"
+                        ? "bg-zinc-800 text-white shadow-sm ring-1 ring-white/10"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>
-                      Add {selectedOrderQty}&times;{" "}
-                      {selectedOrderTemplate === "shield" ? "Shield" : "Dark"}{" "}
-                      ({selectedOrderVehicleSize === "bike" ? "Bike" : "Car"})
-                      {" • "}
-                      {stickerCart.length === 0
-                        ? `₹${99 + Math.max(0, selectedOrderQty - 1) * 50}`
-                        : `+₹${selectedOrderQty * 50}`}
+                    Custom Sticker
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStickerOrderTab("combos")}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition ${
+                      stickerOrderTab === "combos"
+                        ? "bg-zinc-800 text-white shadow-sm ring-1 ring-white/10"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    <span>Combo Packs</span>
+                    <span className="rounded-full bg-[#D4AF37]/20 px-1.5 py-0.5 text-[9px] font-black text-[#F5DC84]">
+                      Save
                     </span>
                   </button>
                 </div>
 
-                {/* Order Cart Items (Always visible so user sees added count & total) */}
-                <div className="mt-3 rounded-2xl border border-[#D4AF37]/30 bg-zinc-900/50 p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-extrabold text-white">
-                      Your Cart ({cartTotalStickers}{" "}
-                      {cartTotalStickers === 1 ? "sticker" : "stickers"}
-                      {cartTotalStickers > 0 ? ` • ₹${cartTotalPrice}` : ""})
-                    </span>
-                    {stickerCart.length > 0 && (
+                {/* Tab 1: Custom Sticker (Clean borderless 2-column showcase) */}
+                {stickerOrderTab === "custom" && (
+                  <div className="mt-5 flex flex-col gap-5 sm:grid sm:grid-cols-[175px_1fr] sm:items-center">
+                    <div className="flex flex-col items-center justify-center">
+                      <div className="flex h-[186px] w-[170px] items-center justify-center rounded-2xl bg-[radial-gradient(circle_at_center,rgba(212,175,55,0.14),transparent_72%)]">
+                        {orderPreviewUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={orderPreviewUrl}
+                            alt={`Sticker preview (${selectedOrderTemplate}, ${selectedOrderVehicleSize})`}
+                            className={`h-auto drop-shadow-[0_12px_28px_rgba(0,0,0,0.65)] transition-all ${
+                              selectedOrderVehicleSize === "bike"
+                                ? "w-[122px]"
+                                : "w-[144px]"
+                            }`}
+                          />
+                        ) : (
+                          <Loader2 className="h-5 w-5 animate-spin text-[#D4AF37]" />
+                        )}
+                      </div>
+                      <span className="mt-1.5 rounded-full bg-zinc-900 px-3 py-1 text-[10px] font-bold text-[#F5DC84] ring-1 ring-[#D4AF37]/25">
+                        {selectedOrderVehicleSize === "bike"
+                          ? '2.0 × 2.4 in • Bike'
+                          : '2.7 × 3.3 in • Car'}
+                      </span>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div>
+                        <label className="text-[11px] font-bold tracking-wide text-zinc-400 uppercase">
+                          Shape / Design
+                        </label>
+                        <div className="mt-1.5 grid grid-cols-2 gap-2">
+                          {[
+                            {
+                              id: "dark" as const,
+                              name: "Classic Rectangle",
+                              swatch: "rounded-[3px] border-[#D4AF37]/70 bg-zinc-950",
+                            },
+                            {
+                              id: "shield" as const,
+                              name: "Shield Badge",
+                              swatch: "rounded-full border-[#D4AF37] bg-zinc-900",
+                            },
+                          ].map((tpl) => (
+                            <button
+                              key={tpl.id}
+                              type="button"
+                              onClick={() => setSelectedOrderTemplate(tpl.id)}
+                              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-[11px] font-bold transition ${
+                                selectedOrderTemplate === tpl.id
+                                  ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white"
+                                  : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-white"
+                              }`}
+                            >
+                              <span
+                                className={`h-2.5 w-2.5 shrink-0 border ${tpl.swatch}`}
+                              />
+                              <span className="truncate">{tpl.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-bold tracking-wide text-zinc-400 uppercase">
+                          Vehicle Size
+                        </label>
+                        <div className="mt-1.5 grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrderVehicleSize("car")}
+                            className={`rounded-xl border px-3 py-2.5 text-[11px] font-bold transition ${
+                              selectedOrderVehicleSize === "car"
+                                ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white"
+                                : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-white"
+                            }`}
+                          >
+                            Car (2.7&times;3.3&quot;)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrderVehicleSize("bike")}
+                            className={`rounded-xl border px-3 py-2.5 text-[11px] font-bold transition ${
+                              selectedOrderVehicleSize === "bike"
+                                ? "border-[#D4AF37] bg-[#D4AF37]/15 text-white"
+                                : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-white"
+                            }`}
+                          >
+                            Bike (2.0&times;2.4&quot;)
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 pt-1">
+                        <div className="inline-flex h-10 shrink-0 items-center rounded-full border border-zinc-800 bg-zinc-900">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedOrderQty((q) => Math.max(1, q - 1))
+                            }
+                            className="h-full px-3 text-sm font-extrabold text-zinc-300 hover:text-white"
+                          >
+                            -
+                          </button>
+                          <span className="min-w-[24px] text-center text-xs font-extrabold text-[#F5DC84]">
+                            {selectedOrderQty}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedOrderQty((q) => Math.min(20, q + 1))
+                            }
+                            className="h-full px-3 text-sm font-extrabold text-zinc-300 hover:text-white"
+                          >
+                            +
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const ok = addSingleToCart(
+                              selectedOrderTemplate,
+                              selectedOrderVehicleSize,
+                              selectedOrderQty
+                            );
+                            if (ok) setSelectedOrderQty(1);
+                          }}
+                          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#D4AF37]/18 px-4 text-xs font-extrabold text-[#F5DC84] ring-1 ring-[#D4AF37]/50 transition hover:bg-[#D4AF37]/28"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>
+                            Add &middot;{" "}
+                            {stickerCart.length === 0
+                              ? `₹${99 + Math.max(0, selectedOrderQty - 1) * 50}`
+                              : `+₹${selectedOrderQty * 50}`}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Tab 2: Combo Packs (Style selector + 2 spacious pack cards) */}
+                {stickerOrderTab === "combos" && (
+                  <div className="mt-5 space-y-4">
+                    <div>
+                      <label className="text-[11px] font-bold tracking-wide text-zinc-400 uppercase">
+                        Pack Design
+                      </label>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {(
+                          [
+                            {
+                              id: "mix",
+                              label: "Mix (Car Classic + Bike Shield)",
+                            },
+                            { id: "dark", label: "All Classic (Rectangle)" },
+                            { id: "shield", label: "All Shield" },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setComboStyle(opt.id)}
+                            className={`rounded-full border px-3.5 py-2 text-[11px] font-bold transition ${
+                              comboStyle === opt.id
+                                ? "border-[#D4AF37] bg-[#D4AF37]/18 text-[#F5DC84]"
+                                : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {(() => {
+                      const cartHasItems = stickerCart.length > 0;
+                      const meta = getComboStyleMeta(comboStyle);
+                      const handleAddCombo = (
+                        comboId: "car_bike" | "family_4"
+                      ) => {
+                        const ok = addComboToCart(comboId, comboStyle);
+                        if (!ok) return;
+                        const flashKey = `${comboId}_${comboStyle}`;
+                        setAddedComboKey(flashKey);
+                        setTimeout(() => {
+                          setAddedComboKey((cur) =>
+                            cur === flashKey ? null : cur
+                          );
+                        }, 1200);
+                      };
+                      const packs: {
+                        id: "car_bike" | "family_4";
+                        name: string;
+                        tag?: string;
+                        contents: string;
+                        countLabel: string;
+                        priceLabel: string;
+                      }[] = [
+                        {
+                          id: "car_bike",
+                          name: "Car + Bike Combo",
+                          contents: `1× Car (${meta.carName}) + 1× Bike (${meta.bikeName})`,
+                          countLabel: "2 stickers",
+                          priceLabel: cartHasItems ? "+₹100" : "₹149",
+                        },
+                        {
+                          id: "family_4",
+                          name: "Family 4-Pack",
+                          tag: "Best Value",
+                          contents: `2× Car (${meta.carName}) + 2× Bike (${meta.bikeName})`,
+                          countLabel: "4 stickers",
+                          priceLabel: cartHasItems ? "+₹200" : "₹249",
+                        },
+                      ];
+                      return (
+                        <div className="space-y-3">
+                          {packs.map((pack) => {
+                            const inCartQty =
+                              stickerCart.find(
+                                (e) =>
+                                  e.kind === "combo" &&
+                                  e.comboId === pack.id &&
+                                  e.comboStyle === comboStyle
+                              )?.qty ?? 0;
+                            const isAdded =
+                              addedComboKey === `${pack.id}_${comboStyle}`;
+                            return (
+                              <div
+                                key={pack.id}
+                                className={`flex items-center justify-between gap-3 rounded-2xl border p-4 transition ${
+                                  isAdded
+                                    ? "border-emerald-500/60 bg-emerald-500/10"
+                                    : inCartQty > 0
+                                      ? "border-[#D4AF37]/50 bg-[#D4AF37]/8"
+                                      : "border-zinc-800 bg-zinc-900/55"
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <p className="text-sm font-extrabold text-white">
+                                      {pack.name}
+                                    </p>
+                                    {pack.tag && (
+                                      <span className="rounded-full bg-[#D4AF37]/20 px-2 py-0.5 text-[9.5px] font-black text-[#F5DC84]">
+                                        {pack.tag}
+                                      </span>
+                                    )}
+                                    {inCartQty > 0 && (
+                                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[9.5px] font-extrabold text-emerald-300">
+                                        {inCartQty} in cart
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="mt-1 text-xs text-zinc-300">
+                                    {pack.contents}
+                                  </p>
+                                  <p className="mt-1 text-xs font-extrabold text-[#F5DC84]">
+                                    {pack.priceLabel}
+                                    <span className="ml-1.5 font-semibold text-zinc-400">
+                                      &bull; {pack.countLabel}
+                                    </span>
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAddCombo(pack.id)}
+                                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-extrabold transition ${
+                                    isAdded
+                                      ? "bg-emerald-500 text-zinc-950"
+                                      : "bg-[#D4AF37]/18 text-[#F5DC84] ring-1 ring-[#D4AF37]/50 hover:bg-[#D4AF37]/28"
+                                  }`}
+                                >
+                                  {isAdded ? (
+                                    <>
+                                      <CheckCircle2 className="h-3.5 w-3.5" />
+                                      <span>Added</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Plus className="h-3.5 w-3.5" />
+                                      <span>Add Pack</span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+
+                {/* Compact Cart Section (hidden when empty) */}
+                {stickerCart.length > 0 ? (
+                  <div className="mt-5 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3">
+                    <div className="flex items-center justify-between px-0.5">
+                      <span className="text-[11px] font-extrabold text-white">
+                        Your Cart ({cartTotalStickers}{" "}
+                        {cartTotalStickers === 1 ? "sticker" : "stickers"} &bull;{" "}
+                        <span className="text-[#F5DC84]">
+                          ₹{cartTotalPrice}
+                        </span>
+                        )
+                      </span>
                       <button
                         type="button"
                         onClick={() => {
                           setCheckoutError(null);
                           setStickerCart([]);
                         }}
-                        className="text-[10px] font-bold text-red-400 hover:text-red-300"
+                        className="text-[10.5px] font-bold text-red-400 hover:text-red-300"
                       >
                         Clear
                       </button>
-                    )}
-                  </div>
-                  {stickerCart.length > 0 ? (
+                    </div>
                     <div className="mt-2 space-y-1.5">
                       {priceStickerCartEntries(stickerCart).map((row) => (
                         <div
                           key={row.key}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-2 text-[11px]"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800/90 bg-zinc-950 px-3 py-2 text-[11px]"
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
@@ -3899,7 +3992,7 @@ export default function MyVehicleTagsPage() {
                                 {row.title}
                               </p>
                               {row.badge && (
-                                <span className="shrink-0 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 px-1.5 py-0.5 text-[9px] font-extrabold text-[#F5DC84]">
+                                <span className="shrink-0 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/15 px-1.5 py-0.5 text-[8.5px] font-extrabold text-[#F5DC84]">
                                   {row.badge}
                                 </span>
                               )}
@@ -3931,7 +4024,7 @@ export default function MyVehicleTagsPage() {
                                     .filter((x) => x.qty > 0)
                                 );
                               }}
-                              className="rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] font-bold text-zinc-300"
+                              className="rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] font-bold text-zinc-300 hover:text-white"
                             >
                               -
                             </button>
@@ -3955,7 +4048,7 @@ export default function MyVehicleTagsPage() {
                                 setCheckoutError(null);
                                 setStickerCart(next);
                               }}
-                              className="rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] font-bold text-zinc-300"
+                              className="rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] font-bold text-zinc-300 hover:text-white"
                             >
                               +
                             </button>
@@ -3975,22 +4068,13 @@ export default function MyVehicleTagsPage() {
                         </div>
                       ))}
                     </div>
-                  ) : (
-                    <p className="mt-1.5 text-[11px] text-zinc-400">
-                      Cart is empty &mdash; tap{" "}
-                      <strong className="text-[#D4AF37]">+ Add</strong> above to
-                      mix Car &amp; Bike stickers, or click Next to order{" "}
-                      {selectedOrderQty}&times;{" "}
-                      {selectedOrderTemplate === "shield" ? "Shield" : "Dark"}{" "}
-                      ({selectedOrderVehicleSize === "bike" ? "Bike" : "Car"}).
-                    </p>
-                  )}
-                </div>
-
-                <p className="mt-3 text-center text-[11px] text-zinc-400">
-                  ₹99 for 1st sticker + ₹50 each extra sticker &bull; Shipping
-                  calculated at delivery
-                </p>
+                  </div>
+                ) : (
+                  <p className="mt-5 text-center text-[11px] text-zinc-400">
+                    ₹99 for 1st sticker &bull; ₹50 each extra sticker &bull;
+                    Live delivery rate next
+                  </p>
+                )}
 
                 <button
                   type="button"
@@ -4007,7 +4091,7 @@ export default function MyVehicleTagsPage() {
                     }
                     goToStickerStep(privacyPlan?.isActive ? 3 : 2);
                   }}
-                  className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] py-3 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+                  className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] py-3.5 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755]"
                 >
                   <span>
                     {privacyPlan?.isActive
@@ -4163,13 +4247,17 @@ export default function MyVehicleTagsPage() {
                   <span className="truncate font-bold text-zinc-200">
                     {stickerCart.length > 0
                       ? stickerCart
-                          .map((c) =>
-                            c.kind === "combo"
-                              ? `${c.qty}× ${c.comboId === "car_bike" ? "Car + Bike" : "Family 4-Pack"}`
-                              : `${c.qty}× ${c.template.toUpperCase()} (${c.size.toUpperCase()})`
-                          )
+                          .map((c) => {
+                            if (c.kind === "combo") {
+                              const styleLabel = getComboStyleMeta(
+                                c.comboStyle
+                              ).label;
+                              return `${c.qty}× ${c.comboId === "car_bike" ? "Car + Bike" : "Family 4-Pack"} (${styleLabel})`;
+                            }
+                            return `${c.qty}× ${c.template === "shield" ? "Shield" : "Classic"} (${c.size === "bike" ? "Bike" : "Car"})`;
+                          })
                           .join(", ")
-                      : `${selectedOrderQty}× ${selectedOrderTemplate.toUpperCase()} (${selectedOrderVehicleSize.toUpperCase()})`}
+                      : `${selectedOrderQty}× ${selectedOrderTemplate === "shield" ? "Shield" : "Classic"} (${selectedOrderVehicleSize === "bike" ? "Bike" : "Car"})`}
                     {!privacyPlan?.isActive && cartPrivacyAddon && (
                       <span className="ml-1.5 text-[#D4AF37]">
                         +{" "}
