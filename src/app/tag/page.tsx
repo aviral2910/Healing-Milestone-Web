@@ -2191,7 +2191,7 @@ export default function MyVehicleTagsPage() {
                                 >
                                   {/* Shaded Vehicle Header Band */}
                                   <div
-                                    className={`flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800/90 bg-gradient-to-r ${accent.headerBg} px-4 py-3.5 sm:px-5 sm:py-4`}
+                                    className={`flex flex-col gap-3 border-b border-zinc-800/90 bg-gradient-to-r ${accent.headerBg} px-4 py-3.5 sm:px-5 sm:py-4`}
                                   >
                                     <div className="flex items-start gap-3">
                                       <div
@@ -2241,7 +2241,7 @@ export default function MyVehicleTagsPage() {
                                       </div>
                                     </div>
 
-                                    <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-start sm:gap-2.5">
+                                    <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:gap-2.5">
                                       <div className="flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950/70 px-3 py-1">
                                         <span
                                           className={`text-[11px] font-bold ${
