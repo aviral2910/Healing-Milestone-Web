@@ -309,14 +309,14 @@ export default function MyVehicleTagsPage() {
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [stickerPack, setStickerPack] = useState<"sticker_1" | "sticker_2">("sticker_1");
   const [selectedOrderTagCode, setSelectedOrderTagCode] = useState("");
-  const [selectedOrderTemplate, setSelectedOrderTemplate] = useState<"dark" | "light" | "shield">("dark");
+  const [selectedOrderTemplate, setSelectedOrderTemplate] = useState<"dark" | "shield">("dark");
   const [selectedOrderVehicleSize, setSelectedOrderVehicleSize] = useState<"car" | "bike">("car");
   const [selectedOrderQty, setSelectedOrderQty] = useState(1);
   type StickerCartEntry =
     | { kind: "combo"; comboId: "car_bike" | "family_4"; qty: number }
     | {
         kind: "single";
-        template: "dark" | "light" | "shield";
+        template: "dark" | "shield";
         size: "car" | "bike";
         qty: number;
       };
@@ -335,16 +335,16 @@ export default function MyVehicleTagsPage() {
   const expandEntriesToStickerItems = (
     entries: StickerCartEntry[]
   ): {
-    template: "dark" | "light" | "shield";
+    template: "dark" | "shield";
     size: "car" | "bike";
     qty: number;
   }[] => {
     const map = new Map<
       string,
-      { template: "dark" | "light" | "shield"; size: "car" | "bike"; qty: number }
+      { template: "dark" | "shield"; size: "car" | "bike"; qty: number }
     >();
     const pushItem = (
-      template: "dark" | "light" | "shield",
+      template: "dark" | "shield",
       size: "car" | "bike",
       qty: number
     ) => {
@@ -401,7 +401,7 @@ export default function MyVehicleTagsPage() {
   };
 
   const addSingleToCart = (
-    template: "dark" | "light" | "shield",
+    template: "dark" | "shield",
     size: "car" | "bike",
     qty: number
   ): boolean => {
@@ -475,12 +475,7 @@ export default function MyVehicleTagsPage() {
         };
       }
 
-      const tplShort =
-        e.template === "shield"
-          ? "Shield"
-          : e.template === "light"
-            ? "Light Pearl"
-            : "Dark Gold";
+      const tplShort = e.template === "shield" ? "Shield" : "Dark Gold";
       const sizeShort =
         e.size === "bike" ? 'Bike (2.0×2.4")' : 'Car (2.7×3.3")';
       const extraQty = Math.max(0, e.qty - 1);
@@ -3753,19 +3748,13 @@ export default function MyVehicleTagsPage() {
                       <label className="text-[11px] font-bold text-zinc-300">
                         2. Sticker Template
                       </label>
-                      <div className="mt-1 grid grid-cols-3 gap-1.5">
+                      <div className="mt-1 grid grid-cols-2 gap-1.5">
                         {[
                           {
                             id: "dark" as const,
                             name: "Dark",
                             swatch:
                               "bg-zinc-950 border-[#D4AF37]/60 text-[#D4AF37]",
-                          },
-                          {
-                            id: "light" as const,
-                            name: "Light",
-                            swatch:
-                              "bg-stone-100 border-stone-400 text-zinc-900",
                           },
                           {
                             id: "shield" as const,
@@ -3866,11 +3855,7 @@ export default function MyVehicleTagsPage() {
                     <Plus className="h-3.5 w-3.5" />
                     <span>
                       Add {selectedOrderQty}&times;{" "}
-                      {selectedOrderTemplate === "shield"
-                        ? "Shield"
-                        : selectedOrderTemplate === "light"
-                          ? "Light"
-                          : "Dark"}{" "}
+                      {selectedOrderTemplate === "shield" ? "Shield" : "Dark"}{" "}
                       ({selectedOrderVehicleSize === "bike" ? "Bike" : "Car"})
                       {" • "}
                       {stickerCart.length === 0
@@ -3996,11 +3981,7 @@ export default function MyVehicleTagsPage() {
                       <strong className="text-[#D4AF37]">+ Add</strong> above to
                       mix Car &amp; Bike stickers, or click Next to order{" "}
                       {selectedOrderQty}&times;{" "}
-                      {selectedOrderTemplate === "shield"
-                        ? "Shield"
-                        : selectedOrderTemplate === "light"
-                          ? "Light"
-                          : "Dark"}{" "}
+                      {selectedOrderTemplate === "shield" ? "Shield" : "Dark"}{" "}
                       ({selectedOrderVehicleSize === "bike" ? "Bike" : "Car"}).
                     </p>
                   )}
