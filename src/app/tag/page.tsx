@@ -59,6 +59,39 @@ function normalizeVehicleNumber(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
+function formatIndianPlate(raw?: string | null): string {
+  if (!raw) return "";
+  const clean = normalizeVehicleNumber(raw);
+  const std = clean.match(/^([A-Z]{2})(\d{1,2})([A-Z]{0,3})(\d{4})$/);
+  if (std) return [std[1], std[2], std[3], std[4]].filter(Boolean).join(" ");
+  const bh = clean.match(/^(\d{2})(BH)(\d{4})([A-Z]{1,2})$/);
+  if (bh) return `${bh[1]} ${bh[2]} ${bh[3]} ${bh[4]}`;
+  return raw.trim();
+}
+
+const VEHICLE_CARD_ACCENTS = [
+  {
+    leftBorder: "border-l-[#D4AF37]",
+    headerBg: "from-[#D4AF37]/[0.11] via-[#D4AF37]/[0.04] to-zinc-950/80",
+    iconWrap: "bg-[#D4AF37]/15 text-[#F5DC84] ring-[#D4AF37]/35",
+  },
+  {
+    leftBorder: "border-l-emerald-400/90",
+    headerBg: "from-emerald-500/[0.11] via-emerald-500/[0.03] to-zinc-950/80",
+    iconWrap: "bg-emerald-500/15 text-emerald-300 ring-emerald-400/35",
+  },
+  {
+    leftBorder: "border-l-sky-400/90",
+    headerBg: "from-sky-500/[0.11] via-sky-500/[0.03] to-zinc-950/80",
+    iconWrap: "bg-sky-500/15 text-sky-300 ring-sky-400/35",
+  },
+  {
+    leftBorder: "border-l-amber-400/90",
+    headerBg: "from-amber-500/[0.11] via-amber-500/[0.03] to-zinc-950/80",
+    iconWrap: "bg-amber-500/15 text-amber-300 ring-amber-400/35",
+  },
+] as const;
+
 interface TagAlertItem {
   id: string;
   reason: string;
@@ -2118,7 +2151,7 @@ export default function MyVehicleTagsPage() {
 
                       {activeTab === "vehicles" && (
                         assignedTags.length > 0 ? (
-                        <div className="space-y-4">
+                        <div className="space-y-6">
                           {assignedTags
                             .reduce<
                               {
@@ -2138,8 +2171,12 @@ export default function MyVehicleTagsPage() {
                               }
                               return groups;
                             }, [])
-                            .map((group) => {
+                            .map((group, groupIdx) => {
                               const tag = group.primary;
+                              const accent =
+                                VEHICLE_CARD_ACCENTS[
+                                  groupIdx % VEHICLE_CARD_ACCENTS.length
+                                ];
                               const allAlerts = group.qrs
                                 .flatMap((q) => q.alerts || [])
                                 .sort(
@@ -2150,39 +2187,58 @@ export default function MyVehicleTagsPage() {
                               return (
                                 <div
                                   key={group.key}
-                                  className="rounded-2xl border border-zinc-800 bg-zinc-900/80 p-4 sm:p-5"
+                                  className={`overflow-hidden rounded-2xl border border-zinc-700/80 border-l-[3px] ${accent.leftBorder} bg-zinc-900/85 shadow-[0_10px_28px_rgba(0,0,0,0.45)]`}
                                 >
-                                  {/* Vehicle Header */}
-                                  <div className="flex flex-wrap items-start justify-between gap-3">
-                                    <div>
-                                      <div className="flex flex-wrap items-center gap-2">
-                                        <Car className="h-4 w-4 text-[#D4AF37]" />
-                                        <h3 className="text-base font-extrabold text-white sm:text-lg">
-                                          {tag.vehicleNumber ||
-                                            tag.vehicleLabel}
-                                        </h3>
-                                        {tag.vehicleNumber &&
-                                          tag.vehicleLabel && (
-                                            <span className="rounded-full border border-[#D4AF37]/40 bg-gradient-to-r from-[#D4AF37]/20 via-[#F3D878]/15 to-[#D4AF37]/20 px-2.5 py-0.5 text-[11px] font-bold text-[#F5DC84] shadow-[0_0_10px_rgba(212,175,55,0.12)]">
-                                              {tag.vehicleLabel}
+                                  {/* Shaded Vehicle Header Band */}
+                                  <div
+                                    className={`flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800/90 bg-gradient-to-r ${accent.headerBg} px-4 py-3.5 sm:px-5 sm:py-4`}
+                                  >
+                                    <div className="flex items-start gap-3">
+                                      <div
+                                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ${accent.iconWrap}`}
+                                      >
+                                        <Car className="h-4 w-4" />
+                                      </div>
+                                      <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <h3 className="text-base font-extrabold text-white sm:text-lg">
+                                            {tag.vehicleLabel ||
+                                              formatIndianPlate(
+                                                tag.vehicleNumber
+                                              ) ||
+                                              tag.tagCode}
+                                          </h3>
+                                          <span
+                                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                                              group.qrs.length >= 2
+                                                ? "bg-[#D4AF37]/15 text-[#D4AF37]"
+                                                : "bg-zinc-800/90 text-zinc-300"
+                                            }`}
+                                          >
+                                            {group.qrs.length}/2 QRs
+                                          </span>
+                                        </div>
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                                          {tag.vehicleNumber && (
+                                            <span className="inline-flex items-center overflow-hidden rounded-md border border-zinc-700/90 bg-zinc-950 shadow-inner">
+                                              <span className="border-r border-zinc-700/80 bg-sky-500/20 px-1.5 py-0.5 text-[8px] font-black tracking-tight text-sky-300">
+                                                IND
+                                              </span>
+                                              <span className="px-2 py-0.5 font-mono text-[11px] font-black tracking-wider text-white">
+                                                {formatIndianPlate(
+                                                  tag.vehicleNumber
+                                                )}
+                                              </span>
                                             </span>
                                           )}
-                                        <span
-                                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                                            group.qrs.length >= 2
-                                              ? "bg-[#D4AF37]/15 text-[#D4AF37]"
-                                              : "bg-zinc-800 text-zinc-300"
-                                          }`}
-                                        >
-                                          {group.qrs.length}/2 QRs
-                                        </span>
+                                          {tag.whatsappNumber && (
+                                            <p className="flex items-center gap-1.5 text-xs text-zinc-400">
+                                              <Phone className="h-3 w-3 text-zinc-500" />
+                                              <span>{tag.whatsappNumber}</span>
+                                            </p>
+                                          )}
+                                        </div>
                                       </div>
-                                      {tag.whatsappNumber && (
-                                        <p className="mt-1 flex items-center gap-1.5 text-xs text-zinc-400">
-                                          <Phone className="h-3 w-3 text-zinc-500" />
-                                          <span>{tag.whatsappNumber}</span>
-                                        </p>
-                                      )}
                                     </div>
 
                                     <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-start sm:gap-2.5">
@@ -2337,8 +2393,10 @@ export default function MyVehicleTagsPage() {
                                     </div>
                                   </div>
 
+                                  {/* Card Body: Linked QR Stickers + Collapsible Alerts */}
+                                  <div className="p-4 sm:p-5">
                                   {/* Linked QR Stickers (up to 2 per vehicle) */}
-                                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     {group.qrs.map((qrItem, idx) => {
                                       const scanUrl = `https://healingmilestones.in/tag/${qrItem.tagCode}`;
                                       return (
@@ -2458,6 +2516,7 @@ export default function MyVehicleTagsPage() {
                                         </>
                                       );
                                     })()}
+                                  </div>
                                   </div>
                                 </div>
                               );
