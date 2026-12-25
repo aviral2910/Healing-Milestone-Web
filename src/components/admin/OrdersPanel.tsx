@@ -97,6 +97,34 @@ function statusBadgeStyle(status: string): string {
   }
 }
 
+function orderCardAccent(statusKey: string): {
+  leftBorder: string;
+  headerBg: string;
+} {
+  switch ((statusKey || "").toLowerCase()) {
+    case "pending":
+      return {
+        leftBorder: "border-l-[#D4AF37]",
+        headerBg: "from-[#D4AF37]/[0.12] via-[#D4AF37]/[0.04] to-zinc-950/90",
+      };
+    case "printed":
+      return {
+        leftBorder: "border-l-sky-400",
+        headerBg: "from-sky-500/[0.11] via-sky-500/[0.03] to-zinc-950/90",
+      };
+    case "shipped":
+      return {
+        leftBorder: "border-l-indigo-400",
+        headerBg: "from-indigo-500/[0.11] via-indigo-500/[0.03] to-zinc-950/90",
+      };
+    default:
+      return {
+        leftBorder: "border-l-emerald-400",
+        headerBg: "from-emerald-500/[0.11] via-emerald-500/[0.03] to-zinc-950/90",
+      };
+  }
+}
+
 function categoryBadgeMeta(category: string): { label: string; style: string } {
   switch (category) {
     case "sticker":
@@ -326,9 +354,12 @@ export function OrdersPanel({
           </p>
         </div>
       ) : (
-        <div className="space-y-3.5">
-          {filtered.map((o) => {
+        <div className="space-y-6">
+          {filtered.map((o, orderIdx) => {
             const cat = categoryBadgeMeta(o.category);
+            const statusKey =
+              o.category === "sticker" ? o.fulfillmentStatus : "activated";
+            const cardAccent = orderCardAccent(statusKey);
             const paymentRef = o.razorpayPaymentId || o.razorpayOrderId || "";
             const fullAddress = [
               o.recipientName ? `Name: ${o.recipientName}` : null,
@@ -345,12 +376,17 @@ export function OrdersPanel({
             return (
               <div
                 key={o.id}
-                className="rounded-2xl border border-zinc-800 bg-zinc-900/75 p-4 space-y-3.5"
+                className={`overflow-hidden rounded-2xl border border-zinc-700/80 border-l-[4px] ${cardAccent.leftBorder} bg-zinc-900/85 shadow-[0_12px_30px_rgba(0,0,0,0.45)]`}
               >
-                {/* Header */}
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                {/* Top Shaded Header Band */}
+                <div
+                  className={`flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800/90 bg-gradient-to-r ${cardAccent.headerBg} px-4 py-3.5 sm:px-5`}
+                >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md border border-zinc-700/80 bg-zinc-950/90 px-2 py-0.5 font-mono text-[10px] font-black text-zinc-200">
+                        #{filtered.length - orderIdx}
+                      </span>
                       <span
                         className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${cat.style}`}
                       >
@@ -358,9 +394,7 @@ export function OrdersPanel({
                       </span>
                       <span
                         className={`rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${statusBadgeStyle(
-                          o.category === "sticker"
-                            ? o.fulfillmentStatus
-                            : "activated"
+                          statusKey
                         )}`}
                       >
                         {o.category === "sticker"
@@ -408,7 +442,8 @@ export function OrdersPanel({
                   </div>
                 </div>
 
-                {/* Itemized Breakup + Address */}
+                {/* Middle Body: Itemized Breakup + Address */}
+                <div className="p-4 sm:p-5">
                 <div
                   className={`grid gap-3 ${
                     o.category === "sticker" ? "lg:grid-cols-2" : ""
@@ -554,9 +589,11 @@ export function OrdersPanel({
                   )}
                 </div>
 
-                {/* Fulfillment Controls */}
+                </div>
+
+                {/* Bottom Shaded Footer Bar: Fulfillment Controls */}
                 {o.category === "sticker" ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-zinc-800/80 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-zinc-800/90 bg-zinc-950/75 px-4 py-3 sm:px-5">
                     <div className="flex flex-wrap items-center gap-2">
                       <input
                         type="text"
@@ -600,7 +637,7 @@ export function OrdersPanel({
                     )}
                   </div>
                 ) : (
-                  <div className="flex items-center gap-1.5 border-t border-zinc-800/80 pt-2.5 text-[11px] font-semibold text-emerald-300">
+                  <div className="flex items-center gap-1.5 border-t border-zinc-800/90 bg-zinc-950/75 px-4 py-3 text-[11px] font-semibold text-emerald-300 sm:px-5">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     <span>Automatically activated on customer account</span>
                   </div>
