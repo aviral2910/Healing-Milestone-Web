@@ -340,6 +340,14 @@ export function DistributorsSubPanel({
       });
       return;
     }
+    const phoneDigits = phoneInput.replace(/\D/g, "");
+    if (phoneDigits.length < 10) {
+      onStatusMsg({
+        type: "err",
+        text: "Please enter a valid 10-digit phone number for the distributor.",
+      });
+      return;
+    }
     setSavingForm(true);
     onStatusMsg(null);
     try {
@@ -347,7 +355,7 @@ export function DistributorsSubPanel({
       const bodyPayload = {
         ...(editingDist ? {} : { email: emailInput.trim().toLowerCase() }),
         name: nameInput.trim(),
-        phone: phoneInput.trim() || null,
+        phone: phoneInput.trim(),
         upiId: upiInput.trim() || null,
         commissionMode: modeInput,
         flatPercent: Number(flatPctInput) || 0,
@@ -1323,11 +1331,12 @@ export function DistributorsSubPanel({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-[11px] font-bold text-zinc-400">
-                    Phone (Optional)
+                  <label className="mb-1 block text-[11px] font-bold text-zinc-300">
+                    Phone Number *
                   </label>
                   <input
                     type="tel"
+                    required
                     value={phoneInput}
                     onChange={(e) => setPhoneInput(e.target.value)}
                     placeholder="10-digit mobile"
