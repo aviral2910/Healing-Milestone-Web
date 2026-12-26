@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import QRCode from "react-qr-code";
 import { renderStickerCardDataUrl } from "@/lib/stickerRenderer";
 import { SafeCallerContactCard } from "@/components/tag/SafeCallerContactCard";
+import { DigitalPackInvoice } from "@/components/tag/DigitalPackInvoice";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -333,6 +334,7 @@ export default function MyVehicleTagsPage() {
   const [privacyPlan, setPrivacyPlan] = useState<PrivacyPlanState | null>(null);
   const [plansModalOpen, setPlansModalOpen] = useState(false);
   const [plansModalTab, setPlansModalTab] = useState<"plans" | "topups">("plans");
+  const [reviewingPackKind, setReviewingPackKind] = useState<string | null>(null);
   const [activationSuccess, setActivationSuccess] = useState<{
     title: string;
     subtitle: string;
@@ -841,11 +843,19 @@ export default function MyVehicleTagsPage() {
       if (activationSuccess) {
         setActivationSuccess(null);
       } else if (plansModalOpen) {
-        setPlansModalOpen(false);
+        if (reviewingPackKind) {
+          setReviewingPackKind(null);
+        } else {
+          setPlansModalOpen(false);
+        }
       } else if (stickerModalOpen) {
         setStickerModalOpen(false);
       } else if (qrModalOpen) {
-        setQrModalOpen(false);
+        if (reviewingPackKind) {
+          setReviewingPackKind(null);
+        } else {
+          setQrModalOpen(false);
+        }
       } else if (cardTag) {
         setCardTag(null);
       } else if (editingTag) {
@@ -869,6 +879,7 @@ export default function MyVehicleTagsPage() {
     };
   }, [
     plansModalOpen,
+    reviewingPackKind,
     stickerModalOpen,
     qrModalOpen,
     cardTag,
@@ -1133,6 +1144,8 @@ export default function MyVehicleTagsPage() {
               });
             } else if (orderKind.startsWith("qr_topup_")) {
               setQrModalOpen(false);
+              setPlansModalOpen(false);
+              setReviewingPackKind(null);
               const updatedSlots =
                 verifyData?.privacyPlan?.maxQrSlots ??
                 privacyPlan?.maxQrSlots ??
@@ -1143,12 +1156,16 @@ export default function MyVehicleTagsPage() {
                 showSaveCallerCard: false,
               });
             } else if (orderKind.startsWith("topup_")) {
+              setPlansModalOpen(false);
+              setReviewingPackKind(null);
               setActivationSuccess({
                 title: `${createData.label} Added!`,
                 subtitle: `Your Call Wallet now has ${updatedCalls} masked calls remaining (never expires).`,
                 showSaveCallerCard: false,
               });
             } else {
+              setPlansModalOpen(false);
+              setReviewingPackKind(null);
               setActivationSuccess({
                 title: `${createData.label} Activated!`,
                 subtitle: `Privacy Shield is now active forever with ${updatedCalls} masked calls in your Call Wallet.`,
@@ -3411,7 +3428,10 @@ export default function MyVehicleTagsPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setPlansModalOpen(false)}
+                onClick={() => {
+                  setReviewingPackKind(null);
+                  setPlansModalOpen(false);
+                }}
                 className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
               >
                 <X className="h-4 w-4" />
@@ -3424,6 +3444,19 @@ export default function MyVehicleTagsPage() {
               </p>
             )}
 
+            {reviewingPackKind ? (
+              <DigitalPackInvoice
+                packKind={reviewingPackKind}
+                isUpgrade={Boolean(privacyPlan?.isActive)}
+                loading={checkoutLoadingKind === reviewingPackKind}
+                onBack={() => {
+                  setCheckoutError(null);
+                  setReviewingPackKind(null);
+                }}
+                onConfirmPay={() => handleRazorpayCheckout(reviewingPackKind)}
+              />
+            ) : (
+              <>
             {/* 2-Tab Switcher: Segmented control on mobile */}
             <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1 sm:inline-flex sm:gap-2 sm:rounded-full">
               <button
@@ -3616,7 +3649,10 @@ export default function MyVehicleTagsPage() {
                           disabled={
                             checkoutLoadingKind !== null || isCurrent || isLower
                           }
-                          onClick={() => handleRazorpayCheckout(plan.kind)}
+                          onClick={() => {
+                            setCheckoutError(null);
+                            setReviewingPackKind(plan.kind);
+                          }}
                           className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold disabled:opacity-50 ${
                             isCurrent || isLower
                               ? "border border-zinc-700 bg-zinc-900 text-zinc-300"
@@ -3684,7 +3720,10 @@ export default function MyVehicleTagsPage() {
                       disabled={
                         checkoutLoadingKind !== null || isCurrent || isLower
                       }
-                      onClick={() => handleRazorpayCheckout(plan.kind)}
+                      onClick={() => {
+                        setCheckoutError(null);
+                        setReviewingPackKind(plan.kind);
+                      }}
                       className={`mt-4 hidden items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold disabled:opacity-50 sm:inline-flex ${
                         isCurrent || isLower
                           ? "border border-zinc-700 bg-zinc-900 text-zinc-300"
@@ -3781,7 +3820,10 @@ export default function MyVehicleTagsPage() {
                             !privacyPlan?.isActive ||
                             checkoutLoadingKind !== null
                           }
-                          onClick={() => handleRazorpayCheckout(t.kind)}
+                          onClick={() => {
+                            setCheckoutError(null);
+                            setReviewingPackKind(t.kind);
+                          }}
                           className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0 ${
                             isGold
                               ? "border-[#D4AF37]/60 bg-gradient-to-b from-[#D4AF37]/15 via-zinc-900/90 to-zinc-950 shadow-[0_0_24px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
@@ -3913,7 +3955,10 @@ export default function MyVehicleTagsPage() {
                         key={slot.kind}
                         type="button"
                         disabled={checkoutLoadingKind !== null}
-                        onClick={() => handleRazorpayCheckout(slot.kind)}
+                        onClick={() => {
+                          setCheckoutError(null);
+                          setReviewingPackKind(slot.kind);
+                        }}
                         className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 disabled:opacity-50 ${
                           slot.featured
                             ? "border-[#D4AF37]/60 bg-gradient-to-br from-[#D4AF37]/15 via-zinc-900/90 to-zinc-950 shadow-[0_0_24px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
@@ -3985,6 +4030,8 @@ export default function MyVehicleTagsPage() {
                   </div>
                 </div>
               </div>
+            )}
+              </>
             )}
           </div>
         </div>
@@ -5610,14 +5657,17 @@ export default function MyVehicleTagsPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setQrModalOpen(false)}
+                onClick={() => {
+                  setReviewingPackKind(null);
+                  setQrModalOpen(false);
+                }}
                 className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {(privacyPlan?.usedQrSlots ??
+            {!reviewingPackKind && (privacyPlan?.usedQrSlots ??
               new Set(tags.map((t) => t.vehicleNumber || t.tagCode)).size) >=
               (privacyPlan?.maxQrSlots ?? 2) && (
               <div className="mt-3 rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-xs text-zinc-200">
@@ -5629,6 +5679,7 @@ export default function MyVehicleTagsPage() {
                   <button
                     type="button"
                     onClick={() => {
+                      setReviewingPackKind(null);
                       setQrModalOpen(false);
                       setPlansModalTab("plans");
                       setPlansModalOpen(true);
@@ -5648,6 +5699,17 @@ export default function MyVehicleTagsPage() {
               </p>
             )}
 
+            {reviewingPackKind ? (
+              <DigitalPackInvoice
+                packKind={reviewingPackKind}
+                loading={checkoutLoadingKind === reviewingPackKind}
+                onBack={() => {
+                  setCheckoutError(null);
+                  setReviewingPackKind(null);
+                }}
+                onConfirmPay={() => handleRazorpayCheckout(reviewingPackKind)}
+              />
+            ) : (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {[
                 {
@@ -5675,7 +5737,10 @@ export default function MyVehicleTagsPage() {
                   key={slotPack.kind}
                   type="button"
                   disabled={checkoutLoadingKind !== null}
-                  onClick={() => handleRazorpayCheckout(slotPack.kind)}
+                  onClick={() => {
+                    setCheckoutError(null);
+                    setReviewingPackKind(slotPack.kind);
+                  }}
                   className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 disabled:opacity-50 ${
                     slotPack.featured
                       ? "border-[#D4AF37]/60 bg-gradient-to-br from-[#D4AF37]/15 via-zinc-900/90 to-zinc-950 shadow-[0_0_24px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
@@ -5748,6 +5813,7 @@ export default function MyVehicleTagsPage() {
                 </button>
               ))}
             </div>
+            )}
           </div>
         </div>
       )}

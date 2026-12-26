@@ -29,6 +29,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import { IceContactEditor } from "@/components/tag/IceContactEditor";
 import { SafeCallerContactCard } from "@/components/tag/SafeCallerContactCard";
+import { DigitalPackInvoice } from "@/components/tag/DigitalPackInvoice";
 import {
   arePhoneNumbersSame,
   collectIceSuggestions,
@@ -174,6 +175,9 @@ export default function PublicVehicleTagPage() {
     null
   );
   const [purchasingPackKind, setPurchasingPackKind] = useState<string | null>(
+    null
+  );
+  const [reviewingPackKind, setReviewingPackKind] = useState<string | null>(
     null
   );
   const [dndModalOpen, setDndModalOpen] = useState(false);
@@ -437,6 +441,7 @@ export default function PublicVehicleTagPage() {
                   : prev
               );
             }
+            setReviewingPackKind(null);
             setPrivacyModalOpen(false);
           } catch {
             setPrivacyModalError(
@@ -2109,7 +2114,10 @@ export default function PublicVehicleTagPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setPrivacyModalOpen(false)}
+                onClick={() => {
+                  setReviewingPackKind(null);
+                  setPrivacyModalOpen(false);
+                }}
                 className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
               >
                 <X className="h-4 w-4" />
@@ -2122,6 +2130,19 @@ export default function PublicVehicleTagPage() {
               </p>
             )}
 
+            {reviewingPackKind ? (
+              <DigitalPackInvoice
+                packKind={reviewingPackKind}
+                isUpgrade={hasPrivacyShield}
+                loading={purchasingPackKind === reviewingPackKind}
+                onBack={() => {
+                  setPrivacyModalError(null);
+                  setReviewingPackKind(null);
+                }}
+                onConfirmPay={() => handleBuyPrivacyPack(reviewingPackKind)}
+              />
+            ) : (
+              <>
             <p className="mt-3 text-[11px] font-semibold text-emerald-300/90">
               Only answered calls use a credit &bull; Unanswered calls are ₹0 &bull; Credits never expire
             </p>
@@ -2184,19 +2205,20 @@ export default function PublicVehicleTagPage() {
                   <button
                     type="button"
                     disabled={purchasingPackKind !== null}
-                    onClick={() => handleBuyPrivacyPack(pack.kind)}
+                    onClick={() => {
+                      setPrivacyModalError(null);
+                      setReviewingPackKind(pack.kind);
+                    }}
                     className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
                   >
-                    {purchasingPackKind === pack.kind ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <CreditCard className="h-3.5 w-3.5" />
-                    )}
+                    <CreditCard className="h-3.5 w-3.5" />
                     <span>{pack.price}</span>
                   </button>
                 </div>
               ))}
             </div>
+              </>
+            )}
           </div>
         </div>
       )}
