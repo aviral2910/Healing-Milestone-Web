@@ -30,7 +30,7 @@ export default function PrivacyPolicy() {
               <li><strong>Verification Data:</strong> For professionals and organizations applying for a verification badge, proof of identity, professional credentials, licenses, or organizational affiliation documents.</li>
               <li><strong>Community &amp; Journal Content:</strong> Stories, milestones, journeys, time capsules, comments, chats, and moderation reports you submit.</li>
               <li><strong>Personal Wellness &amp; Records Data (Optional):</strong> Documents, lab reports, clinical notes, and biomarker values you choose to store in your private Medical Vault; personal cycle &amp; symptom logs in the Period Cycle Tracker; and Health Snapshots or HM Connect views you explicitly choose to share.</li>
-              <li><strong>Vehicle Safety QR &amp; ICE Details:</strong> Vehicle registration number, optional vehicle label, contact phone number, optional blood group, and optional In Case of Emergency (ICE) family contact number.</li>
+              <li><strong>Vehicle Safety QR &amp; ICE Details:</strong> Vehicle registration number, optional vehicle label, contact phone number, and optional In Case of Emergency (ICE) family contact details.</li>
               <li><strong>Orders &amp; Shipping Information:</strong> Recipient name, phone number, delivery address, pincode, and payment transaction references for physical QR sticker orders and Privacy Shield plans.</li>
               <li><strong>Usage &amp; Device Diagnostics:</strong> Push notification tokens (FCM), crash diagnostics (Firebase Crashlytics), device platform, and app version to keep alerts and app performance reliable.</li>
             </ul>

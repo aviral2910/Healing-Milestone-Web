@@ -105,7 +105,7 @@ const FAQS: FaqItem[] = [
     category: "privacy",
     question: "What happens if I turn on DND Mode during an emergency?",
     answer:
-      "Per-vehicle DND Mode pauses routine parking alerts and masked calls for the duration you choose (10 mins to 6 hours). However, if you have enabled Emergency (ICE) details, your family emergency contact and blood group remain accessible during DND so first responders can still reach your family.",
+      "Per-vehicle DND Mode pauses routine parking alerts and masked calls for the duration you choose (10 mins to 6 hours). However, if you have enabled Emergency (ICE) details, your family emergency contact remains accessible during DND so first responders can still reach your family.",
   },
   {
     id: "privacy-free-vs-shield",

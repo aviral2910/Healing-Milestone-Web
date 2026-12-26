@@ -55,7 +55,6 @@ export default function NewVehicleTagPage() {
     Record<string, number>
   >({});
   const [showIce, setShowIce] = useState(true);
-  const [iceBloodGroup, setIceBloodGroup] = useState("");
   const [iceContactName, setIceContactName] = useState("");
   const [iceContactPhone, setIceContactPhone] = useState("");
   const [allMineTags, setAllMineTags] = useState<
@@ -64,7 +63,6 @@ export default function NewVehicleTagPage() {
       vehicleNumber?: string | null;
       vehicleLabel?: string | null;
       whatsappNumber?: string | null;
-      iceBloodGroup?: string | null;
       iceContactName?: string | null;
       iceContactPhone?: string | null;
     }>
@@ -161,7 +159,6 @@ export default function NewVehicleTagPage() {
           whatsappNumber: whatsappNumber.trim() || undefined,
           showPhone: !privacyMode,
           showIce,
-          iceBloodGroup: iceBloodGroup.trim() || undefined,
           iceContactName: iceContactName.trim() || undefined,
           iceContactPhone: iceContactPhone.trim() || undefined,
         }),
@@ -478,8 +475,6 @@ export default function NewVehicleTagPage() {
                 <IceContactEditor
                   showIce={showIce}
                   onToggleShowIce={setShowIce}
-                  bloodGroup={iceBloodGroup}
-                  onChangeBloodGroup={setIceBloodGroup}
                   contactName={iceContactName}
                   onChangeContactName={setIceContactName}
                   contactPhone={iceContactPhone}

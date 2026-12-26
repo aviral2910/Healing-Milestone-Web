@@ -51,7 +51,6 @@ interface PublicTagData {
   contactPhone?: string | null;
   maskedCallAvailable?: boolean;
   ice?: {
-    bloodGroup?: string | null;
     hasContact?: boolean;
     maskedCallAvailable?: boolean;
     contactPhone?: string | null;
@@ -135,7 +134,6 @@ export default function PublicVehicleTagPage() {
   const [firstTimePrivacyActivated, setFirstTimePrivacyActivated] =
     useState(false);
   const [showIce, setShowIce] = useState(true);
-  const [iceBloodGroup, setIceBloodGroup] = useState("");
   const [iceContactName, setIceContactName] = useState("");
   const [iceContactPhone, setIceContactPhone] = useState("");
   const [allMineTags, setAllMineTags] = useState<
@@ -144,7 +142,6 @@ export default function PublicVehicleTagPage() {
       vehicleNumber?: string | null;
       vehicleLabel?: string | null;
       whatsappNumber?: string | null;
-      iceBloodGroup?: string | null;
       iceContactName?: string | null;
       iceContactPhone?: string | null;
     }>
@@ -160,7 +157,6 @@ export default function PublicVehicleTagPage() {
       isActive?: boolean;
       dndActive?: boolean;
       dndUntil?: string | null;
-      iceBloodGroup?: string | null;
       iceContactName?: string | null;
       iceContactPhone?: string | null;
     }[]
@@ -1140,7 +1136,6 @@ export default function PublicVehicleTagPage() {
             whatsappNumber: whatsappNumber.trim(),
             showPhone: !privacyMode,
             showIce,
-            iceBloodGroup: iceBloodGroup.trim() || undefined,
             iceContactName: iceContactName.trim() || undefined,
             iceContactPhone: iceContactPhone.trim() || undefined,
           }),
@@ -1535,8 +1530,6 @@ export default function PublicVehicleTagPage() {
                 <IceContactEditor
                   showIce={showIce}
                   onToggleShowIce={setShowIce}
-                  bloodGroup={iceBloodGroup}
-                  onChangeBloodGroup={setIceBloodGroup}
                   contactName={iceContactName}
                   onChangeContactName={setIceContactName}
                   contactPhone={iceContactPhone}
@@ -1956,17 +1949,7 @@ export default function PublicVehicleTagPage() {
                   medical emergency — use the parking alerts above for routine
                   issues.
                 </p>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                  <div className="space-y-1 text-sm text-zinc-200">
-                    {tagData.ice.bloodGroup && (
-                      <p>
-                        Blood Group:{" "}
-                        <strong className="text-white">
-                          {tagData.ice.bloodGroup}
-                        </strong>
-                      </p>
-                    )}
-                  </div>
+                <div className="mt-3 flex flex-wrap items-center gap-3">
                   {tagData.ice.maskedCallAvailable ? (
                     <button
                       type="button"

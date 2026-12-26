@@ -161,7 +161,6 @@ interface OwnerTag {
   dndUntil?: string | null;
   showPhone: boolean;
   showIce: boolean;
-  iceBloodGroup?: string | null;
   iceContactName?: string | null;
   iceContactPhone?: string | null;
   whatsappNumber?: string | null;
@@ -261,7 +260,6 @@ export default function MyVehicleTagsPage() {
   const [newWhatsapp, setNewWhatsapp] = useState("");
   const [newPrivacyMode, setNewPrivacyMode] = useState(false);
   const [newShowIce, setNewShowIce] = useState(false);
-  const [newIceBlood, setNewIceBlood] = useState("");
   const [newIceName, setNewIceName] = useState("");
   const [newIcePhone, setNewIcePhone] = useState("");
 
@@ -274,7 +272,6 @@ export default function MyVehicleTagsPage() {
   const [editWhatsapp, setEditWhatsapp] = useState("");
   const [editPrivacyMode, setEditPrivacyMode] = useState(true);
   const [editShowIce, setEditShowIce] = useState(false);
-  const [editIceBlood, setEditIceBlood] = useState("");
   const [editIceName, setEditIceName] = useState("");
   const [editIcePhone, setEditIcePhone] = useState("");
 
@@ -1302,7 +1299,6 @@ export default function MyVehicleTagsPage() {
     setNewWhatsapp("");
     setNewPrivacyMode(true);
     setNewShowIce(false);
-    setNewIceBlood("");
     setNewIceName("");
     setNewIcePhone("");
     setWizardStep(1);
@@ -1330,7 +1326,6 @@ export default function MyVehicleTagsPage() {
           whatsappNumber: newWhatsapp.trim(),
           showPhone: !newPrivacyMode,
           showIce: newShowIce,
-          iceBloodGroup: newIceBlood.trim() || undefined,
           iceContactName: newIceName.trim() || undefined,
           iceContactPhone: newIcePhone.trim() || undefined,
         }),
@@ -1353,7 +1348,6 @@ export default function MyVehicleTagsPage() {
     setEditWhatsapp(tag.whatsappNumber || "");
     setEditPrivacyMode(!tag.showPhone);
     setEditShowIce(focusIce ? true : Boolean(tag.showIce));
-    setEditIceBlood(tag.iceBloodGroup || "");
     setEditIceName(tag.iceContactName || "");
     setEditIcePhone(tag.iceContactPhone || "");
   };
@@ -1410,7 +1404,6 @@ export default function MyVehicleTagsPage() {
             whatsappNumber: editWhatsapp.trim(),
             showPhone: !editPrivacyMode,
             showIce: editShowIce,
-            iceBloodGroup: editIceBlood.trim(),
             iceContactName: editIceName.trim(),
             iceContactPhone: editIcePhone.trim(),
             ...(isReassign ? { isActive: true } : {}),
@@ -3009,14 +3002,7 @@ export default function MyVehicleTagsPage() {
                 </label>
 
                 {newShowIce && (
-                  <div className="grid grid-cols-1 gap-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 sm:grid-cols-3">
-                    <input
-                      type="text"
-                      value={newIceBlood}
-                      onChange={(e) => setNewIceBlood(e.target.value)}
-                      placeholder="Blood (O+)"
-                      className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white"
-                    />
+                  <div className="grid grid-cols-1 gap-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 sm:grid-cols-2">
                     <input
                       type="text"
                       value={newIceName}
@@ -3179,8 +3165,6 @@ export default function MyVehicleTagsPage() {
             <IceContactEditor
               showIce={editShowIce}
               onToggleShowIce={setEditShowIce}
-              bloodGroup={editIceBlood}
-              onChangeBloodGroup={setEditIceBlood}
               contactName={editIceName}
               onChangeContactName={setEditIceName}
               contactPhone={editIcePhone}

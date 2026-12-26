@@ -3,7 +3,6 @@
 import { Car, Check, HeartPulse, Phone, User, UserPlus } from "lucide-react";
 import {
   arePhoneNumbersSame,
-  BLOOD_GROUPS,
   type IceSuggestion,
   normalizePhoneTail,
 } from "@/lib/vehicleIceHelper";
@@ -11,8 +10,6 @@ import {
 export function IceContactEditor({
   showIce,
   onToggleShowIce,
-  bloodGroup,
-  onChangeBloodGroup,
   contactName,
   onChangeContactName,
   contactPhone,
@@ -22,8 +19,6 @@ export function IceContactEditor({
 }: {
   showIce: boolean;
   onToggleShowIce: (next: boolean) => void;
-  bloodGroup: string;
-  onChangeBloodGroup: (v: string) => void;
   contactName: string;
   onChangeContactName: (v: string) => void;
   contactPhone: string;
@@ -93,7 +88,6 @@ export function IceContactEditor({
                       onClick={() => {
                         onChangeContactName(s.contactName);
                         onChangeContactPhone(s.contactPhone);
-                        if (s.bloodGroup) onChangeBloodGroup(s.bloodGroup);
                       }}
                       className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${
                         isSelected
@@ -185,32 +179,6 @@ export function IceContactEditor({
               emergencies.
             </div>
           )}
-
-          {/* Blood Group Quick-Select Pills */}
-          <div>
-            <label className="mb-1.5 block text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
-              Driver Blood Group (Optional)
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {BLOOD_GROUPS.map((bg) => {
-                const active = bloodGroup.trim().toUpperCase() === bg;
-                return (
-                  <button
-                    key={bg}
-                    type="button"
-                    onClick={() => onChangeBloodGroup(active ? "" : bg)}
-                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-extrabold transition ${
-                      active
-                        ? "border-red-400 bg-red-500/25 text-red-100"
-                        : "border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200"
-                    }`}
-                  >
-                    {bg}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
       )}
     </div>

@@ -4,19 +4,7 @@ export interface IceSuggestion {
   badgeLabel: string;
   contactName: string;
   contactPhone: string;
-  bloodGroup: string;
 }
-
-export const BLOOD_GROUPS = [
-  "A+",
-  "A-",
-  "B+",
-  "B-",
-  "O+",
-  "O-",
-  "AB+",
-  "AB-",
-] as const;
 
 export function normalizePhoneTail(raw?: string | null): string {
   const digits = (raw || "").replace(/\D+/g, "");
@@ -45,7 +33,6 @@ export function collectIceSuggestions(
     vehicleNumber?: string | null;
     vehicleLabel?: string | null;
     whatsappNumber?: string | null;
-    iceBloodGroup?: string | null;
     iceContactName?: string | null;
     iceContactPhone?: string | null;
   }>,
@@ -73,7 +60,6 @@ export function collectIceSuggestions(
       badgeLabel: source ? `Saved ICE (${source})` : "Saved ICE",
       contactName: name || "Family Contact",
       contactPhone: phone,
-      bloodGroup: (t.iceBloodGroup || "").trim(),
     });
   }
 
@@ -94,7 +80,6 @@ export function collectIceSuggestions(
       badgeLabel: label,
       contactName: label,
       contactPhone: phone,
-      bloodGroup: "",
     });
   }
 
