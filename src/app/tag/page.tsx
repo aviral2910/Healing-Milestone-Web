@@ -3415,16 +3415,22 @@ export default function MyVehicleTagsPage() {
       {/* Privacy Plans & Top-Up Modal */}
       {plansModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-800 bg-zinc-950 p-4 sm:rounded-3xl sm:p-6">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-base font-extrabold text-white sm:text-lg">
-                  Privacy Shield &amp; Call Wallet
-                </h3>
-                <p className="mt-0.5 text-[11px] text-zinc-400 sm:text-xs">
-                  One Privacy Shield protects up to 8 family vehicles — separate
-                  driver numbers &amp; ICE contacts.
-                </p>
+          <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-[#D4AF37]/25 bg-zinc-950 shadow-[0_24px_80px_-20px_rgba(212,175,55,0.22)] sm:rounded-3xl">
+            {/* Golden Gradient Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-[#D4AF37]/20 bg-gradient-to-r from-[#D4AF37]/22 via-[#D4AF37]/10 to-zinc-950 px-4 py-4 sm:px-6 sm:py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#D4AF37]/20 text-[#D4AF37] ring-1 ring-[#D4AF37]/40">
+                  <ShieldCheck className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black tracking-tight text-white sm:text-lg">
+                    Privacy Shield &amp; Call Wallet
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-zinc-300/85 sm:text-xs">
+                    One Privacy Shield protects up to 8 family vehicles —
+                    separate driver numbers &amp; ICE contacts.
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
@@ -3432,14 +3438,15 @@ export default function MyVehicleTagsPage() {
                   setReviewingPackKind(null);
                   setPlansModalOpen(false);
                 }}
-                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                className="rounded-full bg-zinc-900/70 p-1.5 text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
+            <div className="overflow-y-auto overscroll-contain p-4 sm:p-5">
             {checkoutError && (
-              <p className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+              <p className="mb-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
                 {checkoutError}
               </p>
             )}
@@ -3458,7 +3465,7 @@ export default function MyVehicleTagsPage() {
             ) : (
               <>
             {/* 2-Tab Switcher: Segmented control on mobile */}
-            <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1 sm:inline-flex sm:gap-2 sm:rounded-full">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1 sm:inline-flex sm:gap-2 sm:rounded-full">
               <button
                 type="button"
                 onClick={() => setPlansModalTab("topups")}
@@ -3760,28 +3767,28 @@ export default function MyVehicleTagsPage() {
             )}
 
             {plansModalTab === "topups" && (
-              <div className="mt-4 space-y-6">
+              <div className="mt-4 space-y-4">
                 {/* Section A: Masked Call Top-Ups */}
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h4 className="flex items-center gap-2 text-sm font-extrabold text-white">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#D4AF37]/15 text-[#D4AF37]">
-                          <Phone className="h-3.5 w-3.5" />
+                      <h4 className="flex items-center gap-2 text-xs font-extrabold tracking-wide text-white uppercase">
+                        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#D4AF37]/15 text-[#D4AF37]">
+                          <Phone className="h-3 w-3" />
                         </span>
                         <span>Masked Call Top-Ups</span>
-                        <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[10px] font-bold text-zinc-300">
+                        <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[9.5px] font-bold tracking-normal text-zinc-300 normal-case">
                           No Expiry
                         </span>
                       </h4>
-                      <p className="mt-1 text-[11px] text-zinc-400">
+                      <p className="mt-0.5 text-[11px] text-zinc-400">
                         Only answered calls use a credit &mdash; unanswered
                         calls are ₹0, and App Push stays free forever.
                       </p>
                     </div>
                   </div>
                   {!privacyPlan?.isActive && (
-                    <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-3.5 py-2.5 text-xs text-zinc-200">
+                    <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-3.5 py-2 text-xs text-zinc-200">
                       <span className="text-[11px]">
                         Unlock any Privacy Shield pack first to add Call
                         Top-Ups.
@@ -3795,12 +3802,12 @@ export default function MyVehicleTagsPage() {
                       </button>
                     </div>
                   )}
-                  <div className="mt-3.5 grid gap-3 sm:grid-cols-3">
+                  <div className="mt-2.5 grid gap-2.5 sm:grid-cols-3">
                     {[
                       {
                         kind: "topup_49",
                         count: "+12",
-                        subtitle: "Masked Calls",
+                        subtitle: "Calls",
                         mrp: "₹69",
                         price: "₹49",
                         tag: "Starter",
@@ -3809,7 +3816,7 @@ export default function MyVehicleTagsPage() {
                       {
                         kind: "topup_99",
                         count: "+40",
-                        subtitle: "Masked Calls",
+                        subtitle: "Calls",
                         mrp: "₹149",
                         price: "₹99",
                         tag: "Popular",
@@ -3818,7 +3825,7 @@ export default function MyVehicleTagsPage() {
                       {
                         kind: "topup_199",
                         count: "+100",
-                        subtitle: "Masked Calls",
+                        subtitle: "Calls",
                         mrp: "₹299",
                         price: "₹199",
                         tag: "Best Value",
@@ -3839,29 +3846,34 @@ export default function MyVehicleTagsPage() {
                             setCheckoutError(null);
                             setReviewingPackKind(t.kind);
                           }}
-                          className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0 ${
+                          className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-3.5 text-left transition duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0 ${
                             isGold
-                              ? "border-[#D4AF37]/60 bg-gradient-to-b from-[#D4AF37]/15 via-zinc-900/90 to-zinc-950 shadow-[0_0_24px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
+                              ? "border-[#D4AF37]/60 bg-gradient-to-b from-[#D4AF37]/14 via-zinc-900/90 to-zinc-950 shadow-[0_0_20px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
                               : isEmerald
-                                ? "border-emerald-500/50 bg-gradient-to-b from-emerald-500/12 via-zinc-900/90 to-zinc-950 shadow-[0_0_24px_-10px_rgba(16,185,129,0.35)] hover:border-emerald-400"
+                                ? "border-emerald-500/50 bg-gradient-to-b from-emerald-500/12 via-zinc-900/90 to-zinc-950 shadow-[0_0_20px_-10px_rgba(16,185,129,0.35)] hover:border-emerald-400"
                                 : "border-zinc-800 bg-zinc-900/60 hover:border-[#D4AF37]/50"
                           }`}
                         >
                           <div>
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-baseline gap-1.5">
+                                <span
+                                  className={`text-2xl font-black leading-none tracking-tight ${
+                                    isGold
+                                      ? "text-[#D4AF37]"
+                                      : isEmerald
+                                        ? "text-emerald-300"
+                                        : "text-white"
+                                  }`}
+                                >
+                                  {t.count}
+                                </span>
+                                <span className="text-xs font-bold text-zinc-200">
+                                  {t.subtitle}
+                                </span>
+                              </div>
                               <span
-                                className={`flex h-7 w-7 items-center justify-center rounded-xl ${
-                                  isGold
-                                    ? "bg-[#D4AF37]/20 text-[#D4AF37]"
-                                    : isEmerald
-                                      ? "bg-emerald-500/20 text-emerald-300"
-                                      : "bg-zinc-800 text-zinc-300"
-                                }`}
-                              >
-                                <Phone className="h-3.5 w-3.5" />
-                              </span>
-                              <span
-                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
                                   isGold
                                     ? "bg-[#D4AF37] text-zinc-950"
                                     : isEmerald
@@ -3873,38 +3885,29 @@ export default function MyVehicleTagsPage() {
                               </span>
                             </div>
 
-                            <div className="mt-3.5 flex items-baseline gap-1.5">
-                              <span className="text-3xl font-black tracking-tight text-white">
-                                {t.count}
-                              </span>
-                              <span className="text-xs font-extrabold text-zinc-200">
-                                {t.subtitle}
-                              </span>
-                            </div>
-
-                            <p className="mt-2 text-[11px] text-zinc-400">
-                              Unanswered = ₹0 &bull; Never expires
+                            <p className="mt-1.5 text-[10.5px] text-zinc-400">
+                              Unanswered = ₹0 &bull; No expiry
                             </p>
                           </div>
 
-                          <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
+                          <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-2.5">
                             <div className="flex items-baseline gap-1.5">
-                              <span className="text-xs text-zinc-500 line-through">
+                              <span className="text-[11px] text-zinc-500 line-through">
                                 {t.mrp}
                               </span>
-                              <span className="text-lg font-black text-white">
+                              <span className="text-base font-black text-white">
                                 {t.price}
                               </span>
                             </div>
                             <span
-                              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-extrabold transition ${
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold transition ${
                                 isGold || isEmerald
                                   ? "bg-[#D4AF37] text-zinc-950 group-hover:bg-[#e8c755]"
                                   : "border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-zinc-950"
                               }`}
                             >
                               {checkoutLoadingKind === t.kind ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                <Loader2 className="h-3 w-3 animate-spin" />
                               ) : (
                                 <>
                                   <Plus className="h-3 w-3" />
@@ -3920,30 +3923,30 @@ export default function MyVehicleTagsPage() {
                 </div>
 
                 {/* Section B: Extra Vehicle Slots */}
-                <div className="border-t border-zinc-800/80 pt-5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="border-t border-zinc-800/80 pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h4 className="flex items-center gap-2 text-sm font-extrabold text-white">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#D4AF37]/15 text-[#D4AF37]">
-                          <Car className="h-3.5 w-3.5" />
+                      <h4 className="flex items-center gap-2 text-xs font-extrabold tracking-wide text-white uppercase">
+                        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#D4AF37]/15 text-[#D4AF37]">
+                          <Car className="h-3 w-3" />
                         </span>
                         <span>Extra Vehicle Slots</span>
-                        <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[10px] font-bold text-zinc-300">
+                        <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[9.5px] font-bold tracking-normal text-zinc-300 normal-case">
                           No Expiry
                         </span>
                       </h4>
-                      <p className="mt-1 text-[11px] text-zinc-400">
-                        Works on both Free Direct &amp; Privacy Shield modes
-                        (up to 2 QRs per vehicle).
+                      <p className="mt-0.5 text-[11px] text-zinc-400">
+                        Works on Free Direct &amp; Privacy Shield modes (up to 2
+                        QRs per vehicle).
                       </p>
                     </div>
-                    <span className="rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-1 text-[10px] font-bold text-[#D4AF37]">
+                    <span className="rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#D4AF37]">
                       Using {privacyPlan?.usedQrSlots ?? tags.length} of{" "}
                       {privacyPlan?.maxQrSlots ?? 2} slots
                     </span>
                   </div>
 
-                  <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
+                  <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
                     {[
                       {
                         kind: "qr_topup_49",
@@ -3974,25 +3977,26 @@ export default function MyVehicleTagsPage() {
                           setCheckoutError(null);
                           setReviewingPackKind(slot.kind);
                         }}
-                        className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 disabled:opacity-50 ${
+                        className={`group flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition duration-200 hover:-translate-y-0.5 disabled:opacity-50 ${
                           slot.featured
-                            ? "border-[#D4AF37]/60 bg-gradient-to-br from-[#D4AF37]/15 via-zinc-900/90 to-zinc-950 shadow-[0_0_24px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
+                            ? "border-[#D4AF37]/60 bg-gradient-to-r from-[#D4AF37]/14 via-zinc-900/90 to-zinc-950 shadow-[0_0_20px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
                             : "border-zinc-800 bg-zinc-900/60 hover:border-[#D4AF37]/50"
                         }`}
                       >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span
-                              className={`flex h-7 w-7 items-center justify-center rounded-xl ${
-                                slot.featured
-                                  ? "bg-[#D4AF37]/20 text-[#D4AF37]"
-                                  : "bg-zinc-800 text-zinc-300"
+                              className={`text-lg font-black leading-none ${
+                                slot.featured ? "text-[#D4AF37]" : "text-white"
                               }`}
                             >
-                              <Car className="h-3.5 w-3.5" />
+                              {slot.count}
+                            </span>
+                            <span className="text-xs font-extrabold text-white">
+                              {slot.title}
                             </span>
                             <span
-                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                              className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
                                 slot.featured
                                   ? "bg-[#D4AF37] text-zinc-950"
                                   : "bg-emerald-500/15 text-emerald-300"
@@ -4001,41 +4005,33 @@ export default function MyVehicleTagsPage() {
                               {slot.tag}
                             </span>
                           </div>
-                          <div className="mt-3 flex items-baseline gap-1.5">
-                            <span className="text-2xl font-black tracking-tight text-white">
-                              {slot.count}
-                            </span>
-                            <span className="text-xs font-bold text-zinc-200">
-                              {slot.title}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 text-[11px] text-zinc-400">
+                          <p className="mt-1 text-[10.5px] text-zinc-400">
                             {slot.detail}
                           </p>
                         </div>
 
-                        <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-xs text-zinc-500 line-through">
+                        <div className="flex shrink-0 items-center gap-2.5">
+                          <div className="text-right">
+                            <span className="block text-[10px] leading-none text-zinc-500 line-through">
                               {slot.mrp}
                             </span>
-                            <span className="text-lg font-black text-white">
+                            <span className="text-base font-black text-white">
                               {slot.price}
                             </span>
                           </div>
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition ${
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold transition ${
                               slot.featured
                                 ? "bg-[#D4AF37] text-zinc-950 group-hover:bg-[#e8c755]"
                                 : "border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-zinc-950"
                             }`}
                           >
                             {checkoutLoadingKind === slot.kind ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <Loader2 className="h-3 w-3 animate-spin" />
                             ) : (
                               <>
                                 <Plus className="h-3 w-3" />
-                                <span>Add Slots</span>
+                                <span>Add</span>
                               </>
                             )}
                           </span>
@@ -4048,6 +4044,7 @@ export default function MyVehicleTagsPage() {
             )}
               </>
             )}
+            </div>
           </div>
         </div>
       )}
@@ -5655,20 +5652,26 @@ export default function MyVehicleTagsPage() {
       {/* QR Slot Top-Ups Modal (Available to Free & Paid users) */}
       {qrModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-800 bg-zinc-950 p-5 sm:rounded-3xl sm:p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-extrabold text-white">
-                  Add Extra Vehicle Slots
-                </h3>
-                <p className="text-xs text-zinc-400">
-                  Using{" "}
-                  {privacyPlan?.usedQrSlots ??
-                    new Set(tags.map((t) => t.vehicleNumber || t.tagCode))
-                      .size}{" "}
-                  of {privacyPlan?.maxQrSlots ?? 2} Vehicle Slots (up to 2 QRs
-                  per vehicle). Extra slots never expire.
-                </p>
+          <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-[#D4AF37]/25 bg-zinc-950 shadow-[0_24px_80px_-20px_rgba(212,175,55,0.22)] sm:rounded-3xl">
+            {/* Golden Gradient Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-[#D4AF37]/20 bg-gradient-to-r from-[#D4AF37]/22 via-[#D4AF37]/10 to-zinc-950 px-5 py-4 sm:px-6">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#D4AF37]/20 text-[#D4AF37] ring-1 ring-[#D4AF37]/40">
+                  <Car className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black tracking-tight text-white sm:text-lg">
+                    Add Extra Vehicle Slots
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-zinc-300/85">
+                    Using{" "}
+                    {privacyPlan?.usedQrSlots ??
+                      new Set(tags.map((t) => t.vehicleNumber || t.tagCode))
+                        .size}{" "}
+                    of {privacyPlan?.maxQrSlots ?? 2} Vehicle Slots &bull; Up to
+                    2 QRs/vehicle &bull; Never expire
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
@@ -5676,16 +5679,17 @@ export default function MyVehicleTagsPage() {
                   setReviewingPackKind(null);
                   setQrModalOpen(false);
                 }}
-                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+                className="rounded-full bg-zinc-900/70 p-1.5 text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
+            <div className="overflow-y-auto overscroll-contain p-5 sm:p-6">
             {!reviewingPackKind && (privacyPlan?.usedQrSlots ??
               new Set(tags.map((t) => t.vehicleNumber || t.tagCode)).size) >=
               (privacyPlan?.maxQrSlots ?? 2) && (
-              <div className="mt-3 rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-xs text-zinc-200">
+              <div className="mb-3 rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-xs text-zinc-200">
                 <p className="font-bold text-[#D4AF37]">
                   All {privacyPlan?.maxQrSlots ?? 2} Vehicle Slots are in use
                 </p>
@@ -5709,7 +5713,7 @@ export default function MyVehicleTagsPage() {
             )}
 
             {checkoutError && (
-              <p className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+              <p className="mb-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
                 {checkoutError}
               </p>
             )}
@@ -5725,13 +5729,13 @@ export default function MyVehicleTagsPage() {
                 onConfirmPay={() => handleRazorpayCheckout(reviewingPackKind)}
               />
             ) : (
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2.5">
               {[
                 {
                   kind: "qr_topup_49",
                   count: "+2",
                   title: "Vehicle Slots",
-                  detail: "Up to 4 extra QR tags",
+                  detail: "Up to 4 extra QR tags • Free & Privacy modes",
                   mrp: "₹69",
                   price: "₹49",
                   tag: "Save ₹20",
@@ -5741,7 +5745,7 @@ export default function MyVehicleTagsPage() {
                   kind: "qr_topup_99",
                   count: "+5",
                   title: "Vehicle Slots",
-                  detail: "Up to 10 extra QR tags",
+                  detail: "Up to 10 extra QR tags • Free & Privacy modes",
                   mrp: "₹149",
                   price: "₹99",
                   tag: "Best Value",
@@ -5756,25 +5760,26 @@ export default function MyVehicleTagsPage() {
                     setCheckoutError(null);
                     setReviewingPackKind(slotPack.kind);
                   }}
-                  className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 disabled:opacity-50 ${
+                  className={`group flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 text-left transition duration-200 hover:-translate-y-0.5 disabled:opacity-50 ${
                     slotPack.featured
-                      ? "border-[#D4AF37]/60 bg-gradient-to-br from-[#D4AF37]/15 via-zinc-900/90 to-zinc-950 shadow-[0_0_24px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
+                      ? "border-[#D4AF37]/60 bg-gradient-to-r from-[#D4AF37]/14 via-zinc-900/90 to-zinc-950 shadow-[0_0_20px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
                       : "border-zinc-800 bg-zinc-900/60 hover:border-[#D4AF37]/50"
                   }`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`flex h-7 w-7 items-center justify-center rounded-xl ${
-                          slotPack.featured
-                            ? "bg-[#D4AF37]/20 text-[#D4AF37]"
-                            : "bg-zinc-800 text-zinc-300"
+                        className={`text-xl font-black leading-none ${
+                          slotPack.featured ? "text-[#D4AF37]" : "text-white"
                         }`}
                       >
-                        <Car className="h-3.5 w-3.5" />
+                        {slotPack.count}
+                      </span>
+                      <span className="text-sm font-extrabold text-white">
+                        {slotPack.title}
                       </span>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
                           slotPack.featured
                             ? "bg-[#D4AF37] text-zinc-950"
                             : "bg-emerald-500/15 text-emerald-300"
@@ -5783,25 +5788,14 @@ export default function MyVehicleTagsPage() {
                         {slotPack.tag}
                       </span>
                     </div>
-                    <div className="mt-3 flex items-baseline gap-1.5">
-                      <span className="text-2xl font-black tracking-tight text-white">
-                        {slotPack.count}
-                      </span>
-                      <span className="text-xs font-bold text-zinc-200">
-                        {slotPack.title}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-[11px] text-zinc-400">
+                    <p className="mt-1 text-[11px] text-zinc-400">
                       {slotPack.detail}
-                    </p>
-                    <p className="mt-1 text-[10px] text-zinc-500">
-                      Works on Free Direct &amp; Privacy Shield
                     </p>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-xs text-zinc-500 line-through">
+                  <div className="flex shrink-0 items-center gap-3">
+                    <div className="text-right">
+                      <span className="block text-[11px] leading-none text-zinc-500 line-through">
                         {slotPack.mrp}
                       </span>
                       <span className="text-lg font-black text-white">
@@ -5809,7 +5803,7 @@ export default function MyVehicleTagsPage() {
                       </span>
                     </div>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition ${
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-extrabold transition ${
                         slotPack.featured
                           ? "bg-[#D4AF37] text-zinc-950 group-hover:bg-[#e8c755]"
                           : "border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-zinc-950"
@@ -5820,7 +5814,7 @@ export default function MyVehicleTagsPage() {
                       ) : (
                         <>
                           <Plus className="h-3 w-3" />
-                          <span>Add Slots</span>
+                          <span>Add</span>
                         </>
                       )}
                     </span>
@@ -5829,6 +5823,7 @@ export default function MyVehicleTagsPage() {
               ))}
             </div>
             )}
+            </div>
           </div>
         </div>
       )}
