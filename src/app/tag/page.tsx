@@ -3478,15 +3478,15 @@ export default function MyVehicleTagsPage() {
                     price: "₹99",
                     sub: "one-time",
                     slotsLabel: "3 Vehicle Slots",
+                    callsCount: "20",
                     callsLabel: "20 Masked Calls",
-                    rateLabel: "₹4.95 / call",
-                    badge: "2× Calls • Save ₹50",
+                    badge: "Save ₹50",
                     badgeTone: "emerald",
                     points: [
-                      "3 Family Vehicle Slots (2 QRs/vehicle)",
-                      "Lifetime Number Privacy (Push & WhatsApp forever)",
-                      "20 Masked Calls (unanswered calls free • never expire)",
-                      "Separate driver numbers & ICE per vehicle",
+                      { strong: "3 Family Vehicle Slots", rest: " (2 QRs/vehicle)" },
+                      { strong: "Lifetime Number Privacy", rest: " (Push & WhatsApp forever)" },
+                      { strong: "20 Masked Calls", rest: " (unanswered calls free • never expire)" },
+                      { strong: "", rest: "Separate driver numbers & ICE per vehicle" },
                     ],
                   },
                   {
@@ -3497,15 +3497,15 @@ export default function MyVehicleTagsPage() {
                     price: "₹199",
                     sub: "one-time",
                     slotsLabel: "5 Vehicle Slots",
+                    callsCount: "75",
                     callsLabel: "75 Masked Calls",
-                    rateLabel: "₹2.65 / call • 3.75× Calls",
                     badge: "Most Popular",
                     badgeTone: "gold",
                     points: [
-                      "5 Family Vehicle Slots (2 QRs/vehicle)",
-                      "Lifetime Number Privacy (Push & WhatsApp forever)",
-                      "75 Masked Calls (unanswered calls free • never expire)",
-                      "Separate driver numbers & ICE per vehicle",
+                      { strong: "5 Family Vehicle Slots", rest: " (2 QRs/vehicle)" },
+                      { strong: "Lifetime Number Privacy", rest: " (Push & WhatsApp forever)" },
+                      { strong: "75 Masked Calls", rest: " (unanswered calls free • never expire)" },
+                      { strong: "", rest: "Separate driver numbers & ICE per vehicle" },
                     ],
                   },
                   {
@@ -3516,15 +3516,15 @@ export default function MyVehicleTagsPage() {
                     price: "₹449",
                     sub: "one-time",
                     slotsLabel: "8 Vehicle Slots",
+                    callsCount: "200",
                     callsLabel: "200 Masked Calls",
-                    rateLabel: "₹2.25 / call • 10× Calls",
-                    badge: "Best Rate • 44% OFF",
+                    badge: "Best Value • 44% OFF",
                     badgeTone: "emerald",
                     points: [
-                      "8 Family Vehicle Slots (2 QRs/vehicle)",
-                      "Lifetime Number Privacy (Push & WhatsApp forever)",
-                      "200 Masked Calls (unanswered calls free • never expire)",
-                      "Separate driver numbers & ICE per vehicle",
+                      { strong: "8 Family Vehicle Slots", rest: " (2 QRs/vehicle)" },
+                      { strong: "Lifetime Number Privacy", rest: " (Push & WhatsApp forever)" },
+                      { strong: "200 Masked Calls", rest: " (unanswered calls free • never expire)" },
+                      { strong: "", rest: "Separate driver numbers & ICE per vehicle" },
                     ],
                   },
                 ].map((plan) => {
@@ -3590,8 +3590,14 @@ export default function MyVehicleTagsPage() {
                       {/* Mobile compact row: Key perks + price + button */}
                       <div className="mt-2 flex items-center justify-between gap-3 sm:hidden">
                         <div className="space-y-0.5">
-                          <p className="text-xs font-bold text-[#D4AF37]">
-                            {plan.slotsLabel} &bull; {plan.callsLabel}
+                          <p className="text-xs text-zinc-300">
+                            <span className="font-bold text-[#D4AF37]">
+                              {plan.slotsLabel}
+                            </span>{" "}
+                            &bull;{" "}
+                            <span className="font-black text-white">
+                              {plan.callsLabel}
+                            </span>
                           </p>
                           <div className="flex items-baseline gap-1.5">
                             <span className="text-xs text-zinc-500 line-through">
@@ -3604,9 +3610,6 @@ export default function MyVehicleTagsPage() {
                               {plan.sub}
                             </span>
                           </div>
-                          <p className="text-[10px] font-semibold text-emerald-300/90">
-                            {plan.rateLabel}
-                          </p>
                         </div>
                         <button
                           type="button"
@@ -3642,25 +3645,29 @@ export default function MyVehicleTagsPage() {
                             {plan.sub}
                           </span>
                         </div>
-                        <span
-                          className={`mt-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                            plan.kind === "privacy_plus"
-                              ? "bg-[#D4AF37]/15 text-[#D4AF37]"
-                              : plan.kind === "privacy_pro"
-                                ? "bg-emerald-500/15 text-emerald-300"
-                                : "bg-zinc-800/90 text-zinc-300"
-                          }`}
-                        >
-                          {plan.rateLabel}
-                        </span>
-                        <ul className="mt-3 space-y-1.5">
-                          {plan.points.map((pt) => (
+                        <p className="mt-2 flex items-baseline gap-1.5 text-xs">
+                          <span className="text-base font-black text-[#D4AF37]">
+                            {plan.callsCount}
+                          </span>
+                          <span className="font-extrabold text-white">
+                            Masked Calls
+                          </span>
+                        </p>
+                        <ul className="mt-2.5 space-y-1.5">
+                          {plan.points.map((pt, idx) => (
                             <li
-                              key={pt}
+                              key={idx}
                               className="flex items-start gap-1.5 text-[11px] text-zinc-300"
                             >
                               <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-[#D4AF37]" />
-                              <span>{pt}</span>
+                              <span>
+                                {pt.strong && (
+                                  <strong className="font-extrabold text-white">
+                                    {pt.strong}
+                                  </strong>
+                                )}
+                                {pt.rest}
+                              </span>
                             </li>
                           ))}
                         </ul>
@@ -3742,7 +3749,6 @@ export default function MyVehicleTagsPage() {
                         subtitle: "Masked Calls",
                         mrp: "₹69",
                         price: "₹49",
-                        rate: "₹4.08 / call",
                         tag: "Starter",
                         tone: "default" as const,
                       },
@@ -3752,7 +3758,6 @@ export default function MyVehicleTagsPage() {
                         subtitle: "Masked Calls",
                         mrp: "₹149",
                         price: "₹99",
-                        rate: "₹2.48 / call • 3.3× Calls",
                         tag: "Popular",
                         tone: "gold" as const,
                       },
@@ -3762,7 +3767,6 @@ export default function MyVehicleTagsPage() {
                         subtitle: "Masked Calls",
                         mrp: "₹299",
                         price: "₹199",
-                        rate: "₹1.99 / call • Under ₹2",
                         tag: "Best Value",
                         tone: "emerald" as const,
                       },
@@ -3812,28 +3816,16 @@ export default function MyVehicleTagsPage() {
                               </span>
                             </div>
 
-                            <div className="mt-3 flex items-baseline gap-1.5">
-                              <span className="text-2xl font-black tracking-tight text-white">
+                            <div className="mt-3.5 flex items-baseline gap-1.5">
+                              <span className="text-3xl font-black tracking-tight text-white">
                                 {t.count}
                               </span>
-                              <span className="text-xs font-bold text-zinc-300">
+                              <span className="text-xs font-extrabold text-zinc-200">
                                 {t.subtitle}
                               </span>
                             </div>
 
-                            <span
-                              className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                isGold
-                                  ? "bg-[#D4AF37]/15 text-[#D4AF37]"
-                                  : isEmerald
-                                    ? "bg-emerald-500/15 text-emerald-300"
-                                    : "bg-zinc-800/80 text-zinc-400"
-                              }`}
-                            >
-                              {t.rate}
-                            </span>
-
-                            <p className="mt-2 text-[10px] text-zinc-400">
+                            <p className="mt-2 text-[11px] text-zinc-400">
                               Unanswered = ₹0 &bull; Never expires
                             </p>
                           </div>
@@ -3900,7 +3892,7 @@ export default function MyVehicleTagsPage() {
                         kind: "qr_topup_49",
                         count: "+2",
                         title: "Vehicle Slots",
-                        detail: "Up to 4 extra QR tags • ₹24.50 / vehicle",
+                        detail: "Up to 4 extra QR tags",
                         mrp: "₹69",
                         price: "₹49",
                         tag: "Save ₹20",
@@ -3910,7 +3902,7 @@ export default function MyVehicleTagsPage() {
                         kind: "qr_topup_99",
                         count: "+5",
                         title: "Vehicle Slots",
-                        detail: "Up to 10 extra QR tags • ₹19.80 / vehicle",
+                        detail: "Up to 10 extra QR tags",
                         mrp: "₹149",
                         price: "₹99",
                         tag: "Best Value",
@@ -4803,28 +4795,36 @@ export default function MyVehicleTagsPage() {
                           name: "Skip — Free Direct Mode",
                           price: "₹0",
                           badge: "",
+                          vehicles: "",
+                          calls: "",
                           meta: "Your phone & WhatsApp number are visible to scanners",
                         },
                         {
                           id: "privacy_starter",
                           name: "Shield Plus",
                           price: "+₹99",
-                          badge: "2× Calls",
-                          meta: "3 Family Vehicles • 20 Masked Calls • Unanswered calls free",
+                          badge: "Recommended",
+                          vehicles: "3 Family Vehicles",
+                          calls: "20 Masked Calls",
+                          meta: "Unanswered calls free",
                         },
                         {
                           id: "privacy_plus",
                           name: "Shield Pro",
                           price: "+₹199",
-                          badge: "Most Popular • 3.75× Calls",
-                          meta: "5 Family Vehicles • 75 Masked Calls • Unanswered calls free",
+                          badge: "Most Popular",
+                          vehicles: "5 Family Vehicles",
+                          calls: "75 Masked Calls",
+                          meta: "Unanswered calls free",
                         },
                         {
                           id: "privacy_pro",
                           name: "Shield Ultra",
                           price: "+₹449",
-                          badge: "Best Rate • 10× Calls",
-                          meta: "8 Family Vehicles • 200 Masked Calls • Unanswered calls free",
+                          badge: "Best Value",
+                          vehicles: "8 Family Vehicles",
+                          calls: "200 Masked Calls",
+                          meta: "Unanswered calls free",
                         },
                       ] as const
                     ).map((opt) => {
@@ -4877,7 +4877,17 @@ export default function MyVehicleTagsPage() {
                               )}
                             </div>
                             <p className="mt-0.5 text-[11px] text-zinc-400">
-                              {opt.meta}
+                              {opt.calls ? (
+                                <>
+                                  {opt.vehicles} &bull;{" "}
+                                  <strong className="font-extrabold text-white">
+                                    {opt.calls}
+                                  </strong>{" "}
+                                  &bull; {opt.meta}
+                                </>
+                              ) : (
+                                opt.meta
+                              )}
                             </p>
                           </div>
                           <span className="shrink-0 text-sm font-black text-[#D4AF37]">
@@ -5644,7 +5654,7 @@ export default function MyVehicleTagsPage() {
                   kind: "qr_topup_49",
                   count: "+2",
                   title: "Vehicle Slots",
-                  detail: "Up to 4 extra QR tags • ₹24.50 / vehicle",
+                  detail: "Up to 4 extra QR tags",
                   mrp: "₹69",
                   price: "₹49",
                   tag: "Save ₹20",
@@ -5654,7 +5664,7 @@ export default function MyVehicleTagsPage() {
                   kind: "qr_topup_99",
                   count: "+5",
                   title: "Vehicle Slots",
-                  detail: "Up to 10 extra QR tags • ₹19.80 / vehicle",
+                  detail: "Up to 10 extra QR tags",
                   mrp: "₹149",
                   price: "₹99",
                   tag: "Best Value",

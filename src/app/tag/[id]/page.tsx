@@ -2133,24 +2133,27 @@ export default function PublicVehicleTagPage() {
                   name: "Shield Plus",
                   mrp: "₹149",
                   price: "₹99",
-                  badge: "2× Calls",
-                  meta: "3 Family Vehicles • 20 Masked Calls • Lifetime Push/WA Privacy",
+                  badge: "Save ₹50",
+                  vehicles: "3 Family Vehicles",
+                  calls: "20 Masked Calls",
                 },
                 {
                   kind: "privacy_plus",
                   name: "Shield Pro",
                   mrp: "₹349",
                   price: "₹199",
-                  badge: "Most Popular • 3.75× Calls",
-                  meta: "5 Family Vehicles • 75 Masked Calls • Lifetime Push/WA Privacy",
+                  badge: "Most Popular",
+                  vehicles: "5 Family Vehicles",
+                  calls: "75 Masked Calls",
                 },
                 {
                   kind: "privacy_pro",
                   name: "Shield Ultra",
                   mrp: "₹799",
                   price: "₹449",
-                  badge: "Best Rate • 10× Calls",
-                  meta: "8 Family Vehicles • 200 Masked Calls • Lifetime Push/WA Privacy",
+                  badge: "Best Value",
+                  vehicles: "8 Family Vehicles",
+                  calls: "200 Masked Calls",
                 },
               ].map((pack) => (
                 <div
@@ -2171,7 +2174,11 @@ export default function PublicVehicleTagPage() {
                       </span>
                     </div>
                     <p className="mt-1 text-[11px] text-zinc-400">
-                      {pack.meta}
+                      {pack.vehicles} &bull;{" "}
+                      <strong className="font-extrabold text-white">
+                        {pack.calls}
+                      </strong>{" "}
+                      &bull; Lifetime Push/WA Privacy
                     </p>
                   </div>
                   <button
