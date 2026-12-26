@@ -2383,24 +2383,54 @@ export default function MyVehicleTagsPage() {
                                         </button>
                                       </div>
 
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          const nextActive = !tag.isActive;
-                                          group.qrs.forEach((q) =>
-                                            handleToggle(q.tagCode, {
-                                              isActive: nextActive,
-                                            })
-                                          );
-                                        }}
-                                        className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                                      <div
+                                        className={`flex items-center gap-2 rounded-full border px-3 py-1 ${
                                           tag.isActive
-                                            ? "bg-emerald-500/15 text-emerald-300"
-                                            : "bg-zinc-800 text-zinc-400"
+                                            ? "border-emerald-500/40 bg-emerald-500/12"
+                                            : "border-amber-500/35 bg-amber-500/10"
                                         }`}
                                       >
-                                        {tag.isActive ? "Active" : "Paused"}
-                                      </button>
+                                        <span
+                                          className={`text-[11px] font-bold ${
+                                            tag.isActive
+                                              ? "text-emerald-300"
+                                              : "text-amber-300"
+                                          }`}
+                                        >
+                                          {tag.isActive ? "Active" : "Paused"}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          role="switch"
+                                          aria-checked={Boolean(tag.isActive)}
+                                          title={
+                                            tag.isActive
+                                              ? "Tag is active — click to pause all scans"
+                                              : "Tag is paused — click to resume"
+                                          }
+                                          onClick={() => {
+                                            const nextActive = !tag.isActive;
+                                            group.qrs.forEach((q) =>
+                                              handleToggle(q.tagCode, {
+                                                isActive: nextActive,
+                                              })
+                                            );
+                                          }}
+                                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out ${
+                                            tag.isActive
+                                              ? "bg-emerald-500"
+                                              : "bg-zinc-700"
+                                          }`}
+                                        >
+                                          <span
+                                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform duration-200 ease-in-out ${
+                                              tag.isActive
+                                                ? "translate-x-4"
+                                                : "translate-x-1"
+                                            }`}
+                                          />
+                                        </button>
+                                      </div>
 
                                       {(!tag.showIce || !tag.iceContactPhone) && (
                                         <button

@@ -22,13 +22,9 @@ import {
   ShieldCheck,
   Trash2,
   User as UserIcon,
-  Users,
   X,
 } from "lucide-react";
-import {
-  DistributorsSubPanel,
-  type DistributorSummary,
-} from "./DistributorsSubPanel";
+import type { DistributorSummary } from "./DistributorsSubPanel";
 
 const API_BASE = "https://healing-milestones-api.onrender.com/api/tags-qr";
 
@@ -298,18 +294,13 @@ function TagDetailSummaryCard({ tag }: { tag: RichTagDetail }) {
 
 export function DistributionPanel({
   user,
-  isSuperAdmin = false,
   onStatusMsg,
 }: {
   user: User | null;
   isSuperAdmin?: boolean;
   onStatusMsg: (msg: { type: "ok" | "err"; text: string } | null) => void;
 }) {
-  const [activeSubTab, setActiveSubTab] = useState<"batches" | "distributors">(
-    "batches"
-  );
   const [distributors, setDistributors] = useState<DistributorSummary[]>([]);
-  const [loadingDistributors, setLoadingDistributors] = useState(false);
 
   const [batches, setBatches] = useState<DistributionBatchSummary[]>([]);
   const [loading, setLoading] = useState(false);
@@ -405,7 +396,6 @@ export function DistributionPanel({
 
   const loadDistributors = useCallback(async () => {
     if (!user) return;
-    setLoadingDistributors(true);
     try {
       const token = await user.getIdToken();
       const res = await fetch(`${API_BASE}/admin/distributors`, {
@@ -419,8 +409,6 @@ export function DistributionPanel({
       }
     } catch {
       // ignore
-    } finally {
-      setLoadingDistributors(false);
     }
   }, [user]);
 
@@ -888,47 +876,6 @@ export function DistributionPanel({
 
   return (
     <div className="space-y-6">
-      {/* Sub-Tab Switcher: Distribution Batches vs Distributors & Payouts */}
-      <div className="inline-flex rounded-full border border-zinc-800 bg-zinc-950 p-1">
-        <button
-          type="button"
-          onClick={() => setActiveSubTab("batches")}
-          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
-            activeSubTab === "batches"
-              ? "bg-[#D4AF37] text-zinc-950 shadow-sm"
-              : "text-zinc-400 hover:text-white"
-          }`}
-        >
-          <Package className="h-3.5 w-3.5" />
-          <span>Distribution Batches ({batches.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSubTab("distributors")}
-          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
-            activeSubTab === "distributors"
-              ? "bg-[#D4AF37] text-zinc-950 shadow-sm"
-              : "text-zinc-400 hover:text-white"
-          }`}
-        >
-          <Users className="h-3.5 w-3.5" />
-          <span>Distributors &amp; Payouts ({distributors.length})</span>
-        </button>
-      </div>
-
-      {activeSubTab === "distributors" ? (
-        <DistributorsSubPanel
-          user={user}
-          isSuperAdmin={isSuperAdmin}
-          distributors={distributors}
-          loading={loadingDistributors}
-          onReload={async () => {
-            await Promise.all([loadDistributors(), loadBatches()]);
-          }}
-          onStatusMsg={onStatusMsg}
-        />
-      ) : (
-        <>
       {/* Top Action Bar: Global QR Lookup + Refresh */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D4AF37]/30 bg-gradient-to-br from-zinc-900 to-zinc-950 p-4">
         <div>
@@ -2127,8 +2074,6 @@ export function DistributionPanel({
             </div>
           </div>
         </div>
-      )}
-        </>
       )}
     </div>
   );

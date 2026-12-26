@@ -156,18 +156,59 @@ function formatShortDate(iso?: string | null): string {
 export function DistributorsSubPanel({
   user,
   isSuperAdmin,
-  distributors,
-  loading,
-  onReload,
+  distributors: externalDistributors,
+  loading: externalLoading,
+  onReload: externalOnReload,
   onStatusMsg,
 }: {
   user: User | null;
   isSuperAdmin: boolean;
-  distributors: DistributorSummary[];
-  loading: boolean;
-  onReload: () => Promise<void>;
+  distributors?: DistributorSummary[];
+  loading?: boolean;
+  onReload?: () => Promise<void>;
   onStatusMsg: (msg: { type: "ok" | "err"; text: string } | null) => void;
 }) {
+  const [internalDistributors, setInternalDistributors] = useState<
+    DistributorSummary[]
+  >([]);
+  const [internalLoading, setInternalLoading] = useState(false);
+
+  const loadInternalDistributors = useCallback(async () => {
+    if (!user) return;
+    setInternalLoading(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_BASE}/admin/distributors`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        throw new Error(`Failed to load distributors (${res.status}).`);
+      }
+      const data = await res.json();
+      setInternalDistributors(
+        Array.isArray(data.distributors) ? data.distributors : []
+      );
+    } catch (err) {
+      onStatusMsg({
+        type: "err",
+        text:
+          err instanceof Error ? err.message : "Could not load distributors.",
+      });
+    } finally {
+      setInternalLoading(false);
+    }
+  }, [user, onStatusMsg]);
+
+  useEffect(() => {
+    if (externalDistributors === undefined) {
+      void loadInternalDistributors();
+    }
+  }, [externalDistributors, loadInternalDistributors]);
+
+  const distributors = externalDistributors ?? internalDistributors;
+  const loading = externalLoading ?? internalLoading;
+  const onReload = externalOnReload ?? loadInternalDistributors;
+
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   // Add / Edit Distributor Modal

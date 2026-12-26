@@ -52,6 +52,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { DistributionPanel } from "@/components/admin/DistributionPanel";
+import { DistributorsSubPanel } from "@/components/admin/DistributorsSubPanel";
 import { AccessControlPanel } from "@/components/admin/AccessControlPanel";
 import { ExpensesPanel } from "@/components/admin/ExpensesPanel";
 import {
@@ -168,6 +169,7 @@ export default function AwarenessAdminPage() {
     | "tags"
     | "orders"
     | "distribution"
+    | "distributors"
     | "notifications"
     | "expenses"
     | "roadmap"
@@ -313,6 +315,7 @@ export default function AwarenessAdminPage() {
       | "tags"
       | "orders"
       | "distribution"
+      | "distributors"
       | "notifications"
       | "expenses"
       | "roadmap"
@@ -385,6 +388,7 @@ export default function AwarenessAdminPage() {
               "tags",
               "orders",
               "distribution",
+              "distributors",
               "notifications",
               "expenses",
               "roadmap",
@@ -398,14 +402,18 @@ export default function AwarenessAdminPage() {
                   | "tags"
                   | "orders"
                   | "distribution"
+                  | "distributors"
                   | "roadmap"
                   | "access"
                 )[])
               : [];
-            const list =
+            let list =
               rawList.includes("tags") && !rawList.includes("orders")
                 ? [...rawList, "orders" as const]
                 : rawList;
+            if (list.includes("distribution") && !list.includes("distributors")) {
+              list = [...list, "distributors" as const];
+            }
             setAllowedSections(list);
             setAccessLabel(data.label || (list.length > 0 ? "Team Admin" : null));
             setIsDistributorOnly(
@@ -423,6 +431,7 @@ export default function AwarenessAdminPage() {
             "tags",
             "orders",
             "distribution",
+            "distributors",
             "notifications",
             "expenses",
             "roadmap",
@@ -447,6 +456,7 @@ export default function AwarenessAdminPage() {
               "tags",
               "orders",
               "distribution",
+              "distributors",
               "notifications",
               "expenses",
               "roadmap",
@@ -2159,6 +2169,7 @@ ${artworkEls.join("\n")}
       | "tags"
       | "orders"
       | "distribution"
+      | "distributors"
       | "notifications"
       | "expenses"
       | "roadmap"
@@ -2366,6 +2377,19 @@ ${artworkEls.join("\n")}
           allowedSections.includes("distribution") && (
             <div>
               <DistributionPanel
+                user={user}
+                isSuperAdmin={isSuperAdmin}
+                onStatusMsg={setStatusMsg}
+              />
+            </div>
+          )}
+
+        {/* DISTRIBUTORS & PAYOUTS PANEL */}
+        {!activeGuide &&
+          adminSection === "distributors" &&
+          allowedSections.includes("distributors") && (
+            <div>
+              <DistributorsSubPanel
                 user={user}
                 isSuperAdmin={isSuperAdmin}
                 onStatusMsg={setStatusMsg}

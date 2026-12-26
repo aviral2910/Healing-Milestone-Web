@@ -17,6 +17,7 @@ import {
   QrCode,
   ScanLine,
   ShieldCheck,
+  Users,
   Wallet,
   X,
 } from "lucide-react";
@@ -26,6 +27,7 @@ export type AdminSectionId =
   | "tags"
   | "orders"
   | "distribution"
+  | "distributors"
   | "notifications"
   | "expenses"
   | "roadmap"
@@ -108,6 +110,12 @@ export function AdminShell({
       group: "OPERATIONS",
       label: "Distribution Tracker",
       icon: QrCode,
+    },
+    {
+      id: "distributors",
+      group: "OPERATIONS",
+      label: "Distributors & Payouts",
+      icon: Users,
     },
     {
       id: "awareness",
