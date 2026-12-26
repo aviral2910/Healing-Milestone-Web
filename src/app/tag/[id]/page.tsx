@@ -19,6 +19,7 @@ import {
   MessageCircle,
   Moon,
   PhoneCall,
+  PhoneOff,
   ShieldAlert,
   ShieldCheck,
   Siren,
@@ -98,6 +99,10 @@ export default function PublicVehicleTagPage() {
   const [alertSent, setAlertSent] = useState<
     "notification" | "whatsapp" | "call" | null
   >(null);
+  const [callEndNotice, setCallEndNotice] = useState<{
+    title: string;
+    subtitle: string;
+  } | null>(null);
   const [callStatus, setCallStatus] = useState<
     "idle" | "connecting" | "ringing" | "connected"
   >("idle");
@@ -112,6 +117,7 @@ export default function PublicVehicleTagPage() {
   const callSessionIdRef = useRef(0);
   const callLoginTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeCallRef = useRef<{ disconnect: () => void } | null>(null);
+  const callRingingRef = useRef(false);
   const callConnectedRef = useRef(false);
   const callManualHangupRef = useRef(false);
   const callFallbackSentRef = useRef(false);
@@ -603,11 +609,17 @@ export default function PublicVehicleTagPage() {
     setCallTarget("driver");
   };
 
-  const triggerFailedCallFallback = async (reasonMsg?: string) => {
+  const triggerFailedCallFallback = async (
+    reasonMsg?: string,
+    notice?: { title: string; subtitle: string }
+  ) => {
     if (callFallbackSentRef.current) return;
     callFallbackSentRef.current = true;
-    console.error("[MaskedCall] Fallback triggered:", reasonMsg);
+    console.error("[MaskedCall] Fallback triggered:", reasonMsg || notice?.title);
     handleEndMaskedCall(false);
+    if (notice) {
+      setCallEndNotice(notice);
+    }
     setError(
       reasonMsg ||
         "Voice carrier couldn't connect right now — sending an instant private alert to the owner instead."
@@ -635,7 +647,10 @@ export default function PublicVehicleTagPage() {
     activeCallRef.current = call;
 
     call.on("ringing", () => {
-      if (sessionId === callSessionIdRef.current) setCallStatus("ringing");
+      if (sessionId === callSessionIdRef.current) {
+        callRingingRef.current = true;
+        setCallStatus("ringing");
+      }
     });
     call.on("accept", () => {
       if (sessionId !== callSessionIdRef.current) return;
@@ -645,7 +660,16 @@ export default function PublicVehicleTagPage() {
     call.on("disconnect", () => {
       if (sessionId !== callSessionIdRef.current) return;
       if (!callConnectedRef.current && !callManualHangupRef.current) {
-        void triggerFailedCallFallback();
+        void triggerFailedCallFallback(
+          undefined,
+          callRingingRef.current
+            ? {
+                title: "Call Declined or Unanswered",
+                subtitle:
+                  "The vehicle owner couldn't take your call right now — we've sent them an instant private alert instead.",
+              }
+            : undefined
+        );
       } else {
         handleEndMaskedCall(false);
       }
@@ -653,7 +677,16 @@ export default function PublicVehicleTagPage() {
     call.on("cancel", () => {
       if (sessionId !== callSessionIdRef.current) return;
       if (!callConnectedRef.current && !callManualHangupRef.current) {
-        void triggerFailedCallFallback();
+        void triggerFailedCallFallback(
+          undefined,
+          callRingingRef.current
+            ? {
+                title: "Call Declined or Unanswered",
+                subtitle:
+                  "The vehicle owner couldn't take your call right now — we've sent them an instant private alert instead.",
+              }
+            : undefined
+        );
       } else {
         handleEndMaskedCall(false);
       }
@@ -670,9 +703,11 @@ export default function PublicVehicleTagPage() {
     if (callStatus !== "idle") return;
     const sessionId = callSessionIdRef.current + 1;
     callSessionIdRef.current = sessionId;
+    callRingingRef.current = false;
     callConnectedRef.current = false;
     callManualHangupRef.current = false;
     callFallbackSentRef.current = false;
+    setCallEndNotice(null);
     setCallTarget(target);
     setCallStatus("connecting");
     setError(null);
@@ -714,6 +749,15 @@ export default function PublicVehicleTagPage() {
           if (sessionId !== callSessionIdRef.current) return;
           clearLoginTimer();
           console.error("[MaskedCall][Plivo] pre-connect failure:", reason, cause);
+          // Once the owner's phone has already rung, never re-ring via Twilio.
+          if (callRingingRef.current) {
+            await triggerFailedCallFallback(undefined, {
+              title: "Call Declined or Unanswered",
+              subtitle:
+                "The vehicle owner couldn't take your call right now — we've sent them an instant private alert instead.",
+            });
+            return;
+          }
           if (
             !plivoRetriedTwilio &&
             !callManualHangupRef.current &&
@@ -838,6 +882,7 @@ export default function PublicVehicleTagPage() {
 
           const onCallRemoteRinging = () => {
             if (sessionId !== callSessionIdRef.current) return;
+            callRingingRef.current = true;
             setCallStatus("ringing");
           };
 
@@ -1661,22 +1706,32 @@ export default function PublicVehicleTagPage() {
                 </div>
               ) : alertSent ? (
                 <div className="mt-6 text-center">
-                  <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
+                  {alertSent === "call" && callEndNotice ? (
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-amber-500/40 bg-amber-500/15">
+                      <PhoneOff className="h-6 w-6 text-amber-400" />
+                    </div>
+                  ) : (
+                    <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
+                  )}
                   <h1 className="mt-3 text-xl font-extrabold text-white">
-                    {alertSent === "call"
-                      ? "Private Callback Request Sent!"
-                      : alertSent === "whatsapp"
-                        ? "Private WhatsApp Alert Sent!"
-                        : "Driver Alerted Privately!"}
+                    {alertSent === "call" && callEndNotice
+                      ? callEndNotice.title
+                      : alertSent === "call"
+                        ? "Private Callback Request Sent!"
+                        : alertSent === "whatsapp"
+                          ? "Private WhatsApp Alert Sent!"
+                          : "Driver Alerted Privately!"}
                   </h1>
                   <p className="mt-1 text-sm text-zinc-400">
-                    The vehicle owner has been notified via Healing Milestones
-                    without exposing anyone&apos;s phone number.
+                    {alertSent === "call" && callEndNotice
+                      ? callEndNotice.subtitle
+                      : "The vehicle owner has been notified via Healing Milestones without exposing anyone's phone number."}
                   </p>
                   <button
                     type="button"
                     onClick={() => {
                       setAlertSent(null);
+                      setCallEndNotice(null);
                       setNote("");
                     }}
                     className="mt-5 rounded-full border border-zinc-700 px-4 py-2 text-xs font-bold text-zinc-300 hover:text-white"
