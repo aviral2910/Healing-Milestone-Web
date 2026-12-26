@@ -16,8 +16,11 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Search,
   ShieldCheck,
   Trash2,
+  UserCheck,
+  UserPlus,
   Users,
   Wallet,
   X,
@@ -66,6 +69,7 @@ export interface DistributorSummary {
   flatPercent: number;
   slabs: CommissionSlab[];
   isActive: boolean;
+  hasSignedInAccount?: boolean;
   notes?: string | null;
   createdAt?: string | null;
   batchesCount: number;
@@ -108,6 +112,18 @@ interface PayoutEntry {
   paidByEmail?: string | null;
   paidAt?: string | null;
 }
+
+interface UserSearchMatch {
+  id: string;
+  email: string;
+  displayName?: string | null;
+  username?: string | null;
+  phone?: string | null;
+  profilePicture?: string | null;
+  alreadyDistributor: boolean;
+}
+
+const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const DEFAULT_SLABS: CommissionSlab[] = [
   { max: 10, pct: 10 },
@@ -172,6 +188,15 @@ export function DistributorsSubPanel({
   const [notesInput, setNotesInput] = useState("");
   const [savingForm, setSavingForm] = useState(false);
 
+  // Live DB User Search inside Add Distributor modal
+  const [userSearchQuery, setUserSearchQuery] = useState("");
+  const [userSearchResults, setUserSearchResults] = useState<UserSearchMatch[]>(
+    []
+  );
+  const [userSearching, setUserSearching] = useState(false);
+  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [matchedUser, setMatchedUser] = useState<UserSearchMatch | null>(null);
+
   // Expanded detail ledger per distributor
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -220,10 +245,59 @@ export function DistributorsSubPanel({
     }
   }, [expandedId, loadDetails]);
 
+  // Debounced search of existing signed-in users from DB when adding a distributor
+  useEffect(() => {
+    if (!formOpen || editingDist || !user) {
+      setUserSearchResults([]);
+      setUserSearching(false);
+      return;
+    }
+    const q = userSearchQuery.trim();
+    if (q.length < 2) {
+      setUserSearchResults([]);
+      setUserSearching(false);
+      return;
+    }
+    // Skip re-querying if input already matches the selected user's email
+    if (matchedUser && q.toLowerCase() === matchedUser.email.toLowerCase()) {
+      setUserSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setUserSearching(true);
+      try {
+        const token = await user.getIdToken();
+        const res = await fetch(
+          `${API_BASE}/admin/distributors/user-search?q=${encodeURIComponent(q)}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!cancelled && res.ok) {
+          const data = await res.json();
+          setUserSearchResults(Array.isArray(data.users) ? data.users : []);
+        }
+      } catch {
+        if (!cancelled) setUserSearchResults([]);
+      } finally {
+        if (!cancelled) setUserSearching(false);
+      }
+    }, 240);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [formOpen, editingDist, user, userSearchQuery, matchedUser]);
+
   const openCreateModal = () => {
     setEditingDist(null);
     setNameInput("");
     setEmailInput("");
+    setUserSearchQuery("");
+    setUserSearchResults([]);
+    setUserDropdownOpen(false);
+    setMatchedUser(null);
     setPhoneInput("");
     setUpiInput("");
     setModeInput("tiered");
@@ -238,6 +312,10 @@ export function DistributorsSubPanel({
     setEditingDist(d);
     setNameInput(d.name);
     setEmailInput(d.email);
+    setUserSearchQuery(d.email);
+    setUserSearchResults([]);
+    setUserDropdownOpen(false);
+    setMatchedUser(null);
     setPhoneInput(d.phone || "");
     setUpiInput(d.upiId || "");
     setModeInput(d.commissionMode);
@@ -255,6 +333,13 @@ export function DistributorsSubPanel({
   const handleSaveDistributor = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+    if (!editingDist && !SIMPLE_EMAIL_RE.test(emailInput.trim())) {
+      onStatusMsg({
+        type: "err",
+        text: "Select a signed-in user from the search list or enter a valid Gmail address to pre-add.",
+      });
+      return;
+    }
     setSavingForm(true);
     onStatusMsg(null);
     try {
@@ -636,6 +721,11 @@ export function DistributorsSubPanel({
                             Inactive
                           </span>
                         )}
+                        {d.isActive && d.hasSignedInAccount === false && (
+                          <span className="rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                            Awaiting Sign-In
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-400">
@@ -1012,34 +1102,223 @@ export function DistributorsSubPanel({
             </div>
 
             <div className="space-y-3.5 p-5">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-[11px] font-bold text-zinc-300">
-                    Partner / Shop Name *
+              {/* Smart User Search + Pre-Add Gmail Field */}
+              {!editingDist ? (
+                <div className="relative">
+                  <label className="mb-1 flex items-center justify-between text-[11px] font-bold text-zinc-300">
+                    <span>Search Signed-In User or Enter Gmail *</span>
+                    {matchedUser ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300">
+                        <UserCheck className="h-3 w-3" />
+                        <span>Signed-Up Account</span>
+                      </span>
+                    ) : SIMPLE_EMAIL_RE.test(emailInput.trim()) ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-300">
+                        <UserPlus className="h-3 w-3" />
+                        <span>Pre-Add (Will Sign In Later)</span>
+                      </span>
+                    ) : null}
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={nameInput}
-                    onChange={(e) => setNameInput(e.target.value)}
-                    placeholder="e.g. Apex Car Wash - Rahul"
-                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-[#D4AF37] focus:outline-none"
-                  />
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+                    <input
+                      type="text"
+                      required
+                      value={userSearchQuery}
+                      onFocus={() => setUserDropdownOpen(true)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setUserSearchQuery(val);
+                        setEmailInput(val.trim().toLowerCase());
+                        setMatchedUser(null);
+                        setUserDropdownOpen(true);
+                      }}
+                      placeholder="Search by name, Gmail, or phone — or type a new Gmail..."
+                      className={`w-full rounded-xl border bg-zinc-950 py-2.5 pr-9 pl-9 text-xs text-white placeholder-zinc-500 focus:outline-none ${
+                        matchedUser
+                          ? "border-emerald-500/60 focus:border-emerald-400"
+                          : "border-zinc-700 focus:border-[#D4AF37]"
+                      }`}
+                    />
+                    {userSearching ? (
+                      <Loader2 className="absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-[#D4AF37]" />
+                    ) : userSearchQuery ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserSearchQuery("");
+                          setEmailInput("");
+                          setMatchedUser(null);
+                          setUserSearchResults([]);
+                        }}
+                        className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-zinc-500 hover:text-white"
+                        aria-label="Clear search"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                  </div>
+
+                  {/* Live DB Results + Pre-add Fallback Dropdown */}
+                  {userDropdownOpen &&
+                    userSearchQuery.trim().length >= 2 &&
+                    !matchedUser && (
+                      <div className="mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-zinc-700/90 bg-zinc-950 p-1.5 shadow-2xl">
+                        {userSearching && userSearchResults.length === 0 ? (
+                          <div className="flex items-center justify-center gap-2 py-4 text-xs text-zinc-400">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D4AF37]" />
+                            <span>Searching registered accounts...</span>
+                          </div>
+                        ) : (
+                          <>
+                            {userSearchResults.map((u) => (
+                              <button
+                                key={u.id}
+                                type="button"
+                                disabled={u.alreadyDistributor}
+                                onClick={() => {
+                                  setMatchedUser(u);
+                                  setEmailInput(u.email);
+                                  setUserSearchQuery(u.email);
+                                  if (!nameInput.trim() && u.displayName) {
+                                    setNameInput(u.displayName);
+                                  }
+                                  if (!phoneInput.trim() && u.phone) {
+                                    setPhoneInput(u.phone);
+                                  }
+                                  setUserDropdownOpen(false);
+                                }}
+                                className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left transition ${
+                                  u.alreadyDistributor
+                                    ? "cursor-not-allowed opacity-50"
+                                    : "hover:bg-zinc-900"
+                                }`}
+                              >
+                                <div className="flex min-w-0 items-center gap-2.5">
+                                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/12 text-[11px] font-extrabold text-[#F5DC84]">
+                                    {(
+                                      u.displayName ||
+                                      u.email ||
+                                      "?"
+                                    )[0].toUpperCase()}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="truncate text-xs font-bold text-white">
+                                      {u.displayName || "Signed-In User"}
+                                    </div>
+                                    <div className="truncate font-mono text-[10px] text-zinc-400">
+                                      {u.email}
+                                      {u.phone ? ` · ${u.phone}` : ""}
+                                    </div>
+                                  </div>
+                                </div>
+                                {u.alreadyDistributor ? (
+                                  <span className="shrink-0 rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-bold text-zinc-400">
+                                    Already Partner
+                                  </span>
+                                ) : (
+                                  <span className="shrink-0 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                                    Signed Up
+                                  </span>
+                                )}
+                              </button>
+                            ))}
+
+                            {/* Pre-add option when email is valid & not in matched results */}
+                            {(() => {
+                              const typed = userSearchQuery.trim().toLowerCase();
+                              const exactMatch = userSearchResults.find(
+                                (u) => u.email.toLowerCase() === typed
+                              );
+                              if (exactMatch) return null;
+                              if (SIMPLE_EMAIL_RE.test(typed)) {
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEmailInput(typed);
+                                      setUserSearchQuery(typed);
+                                      setMatchedUser(null);
+                                      setUserDropdownOpen(false);
+                                    }}
+                                    className="mt-1 flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-2 text-left transition hover:bg-[#D4AF37]/18"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="truncate text-xs font-extrabold text-[#F5DC84]">
+                                        + Pre-add &ldquo;{typed}&rdquo;
+                                      </div>
+                                      <div className="text-[10px] text-zinc-300">
+                                        Not signed in yet — activates
+                                        automatically when they sign in at
+                                        /partner.
+                                      </div>
+                                    </div>
+                                    <UserPlus className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                                  </button>
+                                );
+                              }
+                              if (
+                                !userSearching &&
+                                userSearchResults.length === 0
+                              ) {
+                                return (
+                                  <div className="px-3 py-2.5 text-[11px] text-zinc-400">
+                                    No signed-in user matches &ldquo;
+                                    {userSearchQuery.trim()}&rdquo;. Type their
+                                    full Gmail address (e.g.{" "}
+                                    <span className="font-mono text-zinc-200">
+                                      name@gmail.com
+                                    </span>
+                                    ) to pre-add them before they sign in.
+                                  </div>
+                                );
+                              }
+                              return null;
+                            })()}
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                  {!matchedUser &&
+                    SIMPLE_EMAIL_RE.test(emailInput.trim()) &&
+                    !userDropdownOpen && (
+                      <p className="mt-1 text-[10px] text-amber-300/90">
+                        Not signed in yet — pre-registering{" "}
+                        <span className="font-mono font-bold">
+                          {emailInput.trim()}
+                        </span>{" "}
+                        so they automatically get /partner access on their first
+                        Google sign-in.
+                      </p>
+                    )}
                 </div>
+              ) : (
                 <div>
-                  <label className="mb-1 block text-[11px] font-bold text-zinc-300">
-                    Google Email (Sign-In) *
+                  <label className="mb-1 block text-[11px] font-bold text-zinc-400">
+                    Google Email (Sign-In)
                   </label>
                   <input
                     type="email"
-                    required
-                    disabled={Boolean(editingDist)}
+                    disabled
                     value={emailInput}
-                    onChange={(e) => setEmailInput(e.target.value)}
-                    placeholder="rahul@gmail.com"
-                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-[#D4AF37] focus:outline-none disabled:opacity-60"
+                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-400 opacity-70"
                   />
                 </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-zinc-300">
+                  Partner / Shop Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  placeholder="e.g. Apex Car Wash - Rahul"
+                  className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-[#D4AF37] focus:outline-none"
+                />
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
