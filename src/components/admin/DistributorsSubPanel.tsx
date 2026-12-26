@@ -858,6 +858,86 @@ export function DistributorsSubPanel({
                       </div>
                     </div>
                   </div>
+
+                  {/* Tier-to-Next-Tier Progress Bar (Incremental Mode Only — hidden for Flat / 0%) */}
+                  {d.commissionMode === "tiered" &&
+                    d.slabProgress?.mode === "tiered" &&
+                    (() => {
+                      const sp = d.slabProgress;
+                      const activeSlab = sp.slabs?.[sp.tierIndex];
+                      const isTopTier = sp.nextPercent === null;
+                      const tierFloor = Math.max(
+                        0,
+                        (activeSlab?.min ?? 1) - 1
+                      );
+                      const tierCeiling = activeSlab?.max ?? sp.paidAccounts;
+                      const span = Math.max(1, tierCeiling - tierFloor);
+                      const inTier = Math.max(
+                        0,
+                        Math.min(span, sp.paidAccounts - tierFloor)
+                      );
+                      const fillPct = isTopTier
+                        ? 100
+                        : Math.round((inTier / span) * 100);
+
+                      return (
+                        <div className="rounded-xl border border-[#D4AF37]/20 bg-zinc-950/70 px-3.5 py-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="font-bold text-zinc-200">
+                              {isTopTier ? (
+                                <>
+                                  Top Tier Unlocked (
+                                  <strong className="text-emerald-300">
+                                    {sp.currentPercent}%
+                                  </strong>
+                                  )
+                                </>
+                              ) : (
+                                <>
+                                  Tier {sp.tierIndex + 1} (
+                                  <strong className="text-[#F5DC84]">
+                                    {sp.currentPercent}%
+                                  </strong>
+                                  ) &rarr; Tier {sp.tierIndex + 2} (
+                                  <strong className="text-emerald-300">
+                                    {sp.nextPercent}%
+                                  </strong>
+                                  )
+                                </>
+                              )}
+                            </span>
+                            <span className="text-[11px] font-semibold text-zinc-400">
+                              {isTopTier ? (
+                                <span className="text-emerald-300">
+                                  {sp.paidAccounts} paid accounts
+                                </span>
+                              ) : (
+                                <>
+                                  <strong className="text-white">
+                                    {sp.paidAccounts} / {tierCeiling}
+                                  </strong>{" "}
+                                  &bull;{" "}
+                                  <span className="text-[#F5DC84]">
+                                    {sp.accountsToNextTier} more to unlock{" "}
+                                    {sp.nextPercent}%
+                                  </span>
+                                </>
+                              )}
+                            </span>
+                          </div>
+                          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${
+                                isTopTier
+                                  ? "bg-gradient-to-r from-emerald-500 to-emerald-300"
+                                  : "bg-gradient-to-r from-[#D4AF37] via-[#F3D878] to-emerald-400"
+                              }`}
+                              style={{ width: `${fillPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })()}
                 </div>
 
                 {/* Expanded Ledger & Payout Details */}

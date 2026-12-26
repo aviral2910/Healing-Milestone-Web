@@ -443,6 +443,54 @@ export default function PartnerPortalPage() {
               </span>
             </div>
 
+            {/* Visual Tier-to-Next-Tier Progress Bar */}
+            {(() => {
+              const activeSlab = slabProgress.slabs?.[slabProgress.tierIndex];
+              const isTopTier = slabProgress.nextPercent === null;
+              const tierFloor = Math.max(0, (activeSlab?.min ?? 1) - 1);
+              const tierCeiling =
+                activeSlab?.max ?? slabProgress.paidAccounts;
+              const span = Math.max(1, tierCeiling - tierFloor);
+              const inTier = Math.max(
+                0,
+                Math.min(span, slabProgress.paidAccounts - tierFloor)
+              );
+              const fillPct = isTopTier
+                ? 100
+                : Math.round((inTier / span) * 100);
+
+              return (
+                <div className="mt-4 rounded-2xl border border-white/[0.06] bg-zinc-950/75 px-4 py-3">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                    <span className="text-[#F5DC84]">
+                      Tier {slabProgress.tierIndex + 1} (
+                      {slabProgress.currentPercent}%)
+                    </span>
+                    <span className="text-zinc-400">
+                      {isTopTier
+                        ? "100% · Max Tier Reached"
+                        : `${slabProgress.paidAccounts} / ${tierCeiling} accounts (${fillPct}%)`}
+                    </span>
+                    <span className="text-emerald-300">
+                      {isTopTier
+                        ? `${slabProgress.currentPercent}% Active`
+                        : `Tier ${slabProgress.tierIndex + 2} (${slabProgress.nextPercent}%)`}
+                    </span>
+                  </div>
+                  <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        isTopTier
+                          ? "bg-gradient-to-r from-emerald-500 to-emerald-300"
+                          : "bg-gradient-to-r from-[#D4AF37] via-[#F3D878] to-emerald-400"
+                      }`}
+                      style={{ width: `${fillPct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
+
             <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {slabProgress.slabs.map((s, idx) => {
                 const isActive = idx === slabProgress.tierIndex;
