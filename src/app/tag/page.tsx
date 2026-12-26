@@ -333,7 +333,9 @@ export default function MyVehicleTagsPage() {
 
   const [privacyPlan, setPrivacyPlan] = useState<PrivacyPlanState | null>(null);
   const [plansModalOpen, setPlansModalOpen] = useState(false);
-  const [plansModalTab, setPlansModalTab] = useState<"plans" | "topups">("plans");
+  const [plansModalTab, setPlansModalTab] = useState<
+    "plans" | "topups" | "slots"
+  >("plans");
   const [reviewingPackKind, setReviewingPackKind] = useState<string | null>(null);
   const [activationSuccess, setActivationSuccess] = useState<{
     title: string;
@@ -3464,29 +3466,40 @@ export default function MyVehicleTagsPage() {
               />
             ) : (
               <>
-            {/* 2-Tab Switcher: Segmented control on mobile */}
-            <div className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1 sm:inline-flex sm:gap-2 sm:rounded-full">
-              <button
-                type="button"
-                onClick={() => setPlansModalTab("topups")}
-                className={`rounded-lg px-3 py-2 text-xs font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 ${
-                  plansModalTab === "topups"
-                    ? "bg-[#D4AF37] text-zinc-950"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                Top-Ups &amp; Slots
-              </button>
+            {/* 3-Tab Switcher: Segmented control on mobile */}
+            <div className="grid grid-cols-3 gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1 sm:inline-flex sm:gap-1.5 sm:rounded-full">
               <button
                 type="button"
                 onClick={() => setPlansModalTab("plans")}
-                className={`rounded-lg px-3 py-2 text-xs font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 ${
+                className={`rounded-lg px-2.5 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
                   plansModalTab === "plans"
                     ? "bg-[#D4AF37] text-zinc-950"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
-                Privacy Shield Packs
+                Privacy Shield
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlansModalTab("topups")}
+                className={`rounded-lg px-2.5 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
+                  plansModalTab === "topups"
+                    ? "bg-[#D4AF37] text-zinc-950"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Call Top-Ups
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlansModalTab("slots")}
+                className={`rounded-lg px-2.5 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
+                  plansModalTab === "slots"
+                    ? "bg-[#D4AF37] text-zinc-950"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Vehicle Slots
               </button>
             </div>
 
@@ -3767,8 +3780,7 @@ export default function MyVehicleTagsPage() {
             )}
 
             {plansModalTab === "topups" && (
-              <div className="mt-4 space-y-4">
-                {/* Section A: Masked Call Top-Ups */}
+              <div className="mt-4">
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -3802,7 +3814,7 @@ export default function MyVehicleTagsPage() {
                       </button>
                     </div>
                   )}
-                  <div className="mt-2.5 grid gap-2.5 sm:grid-cols-3">
+                  <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
                     {[
                       {
                         kind: "topup_49",
@@ -3900,7 +3912,7 @@ export default function MyVehicleTagsPage() {
                               </span>
                             </div>
                             <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold transition ${
+                              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
                                 isGold || isEmerald
                                   ? "bg-[#D4AF37] text-zinc-950 group-hover:bg-[#e8c755]"
                                   : "border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-zinc-950"
@@ -3910,8 +3922,8 @@ export default function MyVehicleTagsPage() {
                                 <Loader2 className="h-3 w-3 animate-spin" />
                               ) : (
                                 <>
-                                  <Plus className="h-3 w-3" />
-                                  <span>Add</span>
+                                  <CreditCard className="h-3 w-3" />
+                                  <span>Buy</span>
                                 </>
                               )}
                             </span>
@@ -3921,124 +3933,125 @@ export default function MyVehicleTagsPage() {
                     })}
                   </div>
                 </div>
+              </div>
+            )}
 
-                {/* Section B: Extra Vehicle Slots */}
-                <div className="border-t border-zinc-800/80 pt-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h4 className="flex items-center gap-2 text-xs font-extrabold tracking-wide text-white uppercase">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#D4AF37]/15 text-[#D4AF37]">
-                          <Car className="h-3 w-3" />
-                        </span>
-                        <span>Extra Vehicle Slots</span>
-                        <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[9.5px] font-bold tracking-normal text-zinc-300 normal-case">
-                          No Expiry
-                        </span>
-                      </h4>
-                      <p className="mt-0.5 text-[11px] text-zinc-400">
-                        Works on Free Direct &amp; Privacy Shield modes (up to 2
-                        QRs per vehicle).
-                      </p>
-                    </div>
-                    <span className="rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#D4AF37]">
-                      Using {privacyPlan?.usedQrSlots ?? tags.length} of{" "}
-                      {privacyPlan?.maxQrSlots ?? 2} slots
-                    </span>
+            {plansModalTab === "slots" && (
+              <div className="mt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="flex items-center gap-2 text-xs font-extrabold tracking-wide text-white uppercase">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#D4AF37]/15 text-[#D4AF37]">
+                        <Car className="h-3 w-3" />
+                      </span>
+                      <span>Extra Vehicle Slots</span>
+                      <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[9.5px] font-bold tracking-normal text-zinc-300 normal-case">
+                        No Expiry
+                      </span>
+                    </h4>
+                    <p className="mt-0.5 text-[11px] text-zinc-400">
+                      Works on Free Direct &amp; Privacy Shield modes (up to 2
+                      QRs per vehicle).
+                    </p>
                   </div>
+                  <span className="rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#D4AF37]">
+                    Using {privacyPlan?.usedQrSlots ?? tags.length} of{" "}
+                    {privacyPlan?.maxQrSlots ?? 2} slots
+                  </span>
+                </div>
 
-                  <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
-                    {[
-                      {
-                        kind: "qr_topup_49",
-                        count: "+2",
-                        title: "Vehicle Slots",
-                        detail: "Up to 4 extra QR tags",
-                        mrp: "₹69",
-                        price: "₹49",
-                        tag: "Save ₹20",
-                        featured: false,
-                      },
-                      {
-                        kind: "qr_topup_99",
-                        count: "+5",
-                        title: "Vehicle Slots",
-                        detail: "Up to 10 extra QR tags",
-                        mrp: "₹149",
-                        price: "₹99",
-                        tag: "Best Value",
-                        featured: true,
-                      },
-                    ].map((slot) => (
-                      <button
-                        key={slot.kind}
-                        type="button"
-                        disabled={checkoutLoadingKind !== null}
-                        onClick={() => {
-                          setCheckoutError(null);
-                          setReviewingPackKind(slot.kind);
-                        }}
-                        className={`group flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition duration-200 hover:-translate-y-0.5 disabled:opacity-50 ${
-                          slot.featured
-                            ? "border-[#D4AF37]/60 bg-gradient-to-r from-[#D4AF37]/14 via-zinc-900/90 to-zinc-950 shadow-[0_0_20px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
-                            : "border-zinc-800 bg-zinc-900/60 hover:border-[#D4AF37]/50"
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`text-lg font-black leading-none ${
-                                slot.featured ? "text-[#D4AF37]" : "text-white"
-                              }`}
-                            >
-                              {slot.count}
-                            </span>
-                            <span className="text-xs font-extrabold text-white">
-                              {slot.title}
-                            </span>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
-                                slot.featured
-                                  ? "bg-[#D4AF37] text-zinc-950"
-                                  : "bg-emerald-500/15 text-emerald-300"
-                              }`}
-                            >
-                              {slot.tag}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-[10.5px] text-zinc-400">
-                            {slot.detail}
-                          </p>
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-2.5">
-                          <div className="text-right">
-                            <span className="block text-[10px] leading-none text-zinc-500 line-through">
-                              {slot.mrp}
-                            </span>
-                            <span className="text-base font-black text-white">
-                              {slot.price}
-                            </span>
-                          </div>
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                  {[
+                    {
+                      kind: "qr_topup_49",
+                      count: "+2",
+                      title: "Vehicle Slots",
+                      detail: "Up to 4 extra QR tags",
+                      mrp: "₹69",
+                      price: "₹49",
+                      tag: "Save ₹20",
+                      featured: false,
+                    },
+                    {
+                      kind: "qr_topup_99",
+                      count: "+5",
+                      title: "Vehicle Slots",
+                      detail: "Up to 10 extra QR tags",
+                      mrp: "₹149",
+                      price: "₹99",
+                      tag: "Best Value",
+                      featured: true,
+                    },
+                  ].map((slot) => (
+                    <button
+                      key={slot.kind}
+                      type="button"
+                      disabled={checkoutLoadingKind !== null}
+                      onClick={() => {
+                        setCheckoutError(null);
+                        setReviewingPackKind(slot.kind);
+                      }}
+                      className={`group flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition duration-200 hover:-translate-y-0.5 disabled:opacity-50 ${
+                        slot.featured
+                          ? "border-[#D4AF37]/60 bg-gradient-to-r from-[#D4AF37]/14 via-zinc-900/90 to-zinc-950 shadow-[0_0_20px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
+                          : "border-zinc-800 bg-zinc-900/60 hover:border-[#D4AF37]/50"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold transition ${
-                              slot.featured
-                                ? "bg-[#D4AF37] text-zinc-950 group-hover:bg-[#e8c755]"
-                                : "border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-zinc-950"
+                            className={`text-lg font-black leading-none ${
+                              slot.featured ? "text-[#D4AF37]" : "text-white"
                             }`}
                           >
-                            {checkoutLoadingKind === slot.kind ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                              <>
-                                <Plus className="h-3 w-3" />
-                                <span>Add</span>
-                              </>
-                            )}
+                            {slot.count}
+                          </span>
+                          <span className="text-xs font-extrabold text-white">
+                            {slot.title}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
+                              slot.featured
+                                ? "bg-[#D4AF37] text-zinc-950"
+                                : "bg-emerald-500/15 text-emerald-300"
+                            }`}
+                          >
+                            {slot.tag}
                           </span>
                         </div>
-                      </button>
-                    ))}
-                  </div>
+                        <p className="mt-1 text-[10.5px] text-zinc-400">
+                          {slot.detail}
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <div className="text-right">
+                          <span className="block text-[10px] leading-none text-zinc-500 line-through">
+                            {slot.mrp}
+                          </span>
+                          <span className="text-base font-black text-white">
+                            {slot.price}
+                          </span>
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
+                            slot.featured
+                              ? "bg-[#D4AF37] text-zinc-950 group-hover:bg-[#e8c755]"
+                              : "border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-zinc-950"
+                          }`}
+                        >
+                          {checkoutLoadingKind === slot.kind ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <>
+                              <CreditCard className="h-3 w-3" />
+                              <span>Buy</span>
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
@@ -5813,8 +5826,8 @@ export default function MyVehicleTagsPage() {
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
                         <>
-                          <Plus className="h-3 w-3" />
-                          <span>Add</span>
+                          <CreditCard className="h-3 w-3" />
+                          <span>Buy</span>
                         </>
                       )}
                     </span>
