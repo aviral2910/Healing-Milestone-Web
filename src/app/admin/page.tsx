@@ -298,6 +298,7 @@ export default function AwarenessAdminPage() {
     Boolean(user?.email) && ADMIN_EMAILS.has(user!.email!.toLowerCase());
 
   const [checkingAccess, setCheckingAccess] = useState(false);
+  const [isDistributorOnly, setIsDistributorOnly] = useState(false);
   const [accessCheckNonce, setAccessCheckNonce] = useState(0);
   const [accessCheckError, setAccessCheckError] = useState<string | null>(null);
   const [passcodeRequired, setPasscodeRequired] = useState(false);
@@ -407,6 +408,9 @@ export default function AwarenessAdminPage() {
                 : rawList;
             setAllowedSections(list);
             setAccessLabel(data.label || (list.length > 0 ? "Team Admin" : null));
+            setIsDistributorOnly(
+              Boolean(data.isDistributor) && list.length === 0
+            );
           }
           setPasscodeRequired(Boolean(data.passcodeEnabled));
           setPasscodeVerified(
@@ -1996,6 +2000,40 @@ ${artworkEls.join("\n")}
   }
 
   if (!isAdmin) {
+    if (isDistributorOnly) {
+      return (
+        <AwarenessShell>
+          <div className="mx-auto max-w-md px-5 py-20 text-center">
+            <ShieldCheck className="mx-auto h-12 w-12 text-[#D4AF37]" />
+            <h1 className="mt-4 text-2xl font-extrabold text-white">
+              Distributor Partner Account
+            </h1>
+            <p className="mt-2 text-sm text-zinc-400">
+              Signed in as{" "}
+              <span className="font-semibold text-white">{user.email}</span>.
+              Your batches, activations, and commission payouts live in the
+              Partner Portal.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+              <Link
+                href="/partner"
+                className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+              >
+                <span>Open Partner Portal</span>
+              </Link>
+              <button
+                type="button"
+                onClick={handleAdminSignOut}
+                className="inline-flex items-center gap-2 rounded-full border border-zinc-700 px-5 py-2.5 text-xs font-bold text-zinc-200 hover:border-zinc-500"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </AwarenessShell>
+      );
+    }
     return (
       <AwarenessShell>
         <div className="mx-auto max-w-md px-5 py-20 text-center">
@@ -2327,7 +2365,11 @@ ${artworkEls.join("\n")}
           adminSection === "distribution" &&
           allowedSections.includes("distribution") && (
             <div>
-              <DistributionPanel user={user} onStatusMsg={setStatusMsg} />
+              <DistributionPanel
+                user={user}
+                isSuperAdmin={isSuperAdmin}
+                onStatusMsg={setStatusMsg}
+              />
             </div>
           )}
 

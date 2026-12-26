@@ -332,7 +332,10 @@ export default function PublicVehicleTagPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ orderKind }),
+        body: JSON.stringify({
+          orderKind,
+          sourceTagCode: tagCode || undefined,
+        }),
       });
       const createData = await createRes.json().catch(() => ({}));
       if (!createRes.ok) {
@@ -417,25 +420,27 @@ export default function PublicVehicleTagPage() {
             if (!wasPrivacyActive && resolvedCallerNum) {
               setFirstTimePrivacyActivated(true);
             }
-            // Automatically enable Privacy Mode on this tag
-            const patchRes = await fetch(`${API_BASE}/${tagCode}`, {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${freshToken}`,
-              },
-              body: JSON.stringify({ showPhone: false }),
-            });
-            if (patchRes.ok) {
-              setTagData((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      privacyProtected: true,
-                      contactPhone: null,
-                    }
-                  : prev
-              );
+            // Automatically enable Privacy Mode on this tag if already claimed
+            if (tagData?.status === "active") {
+              const patchRes = await fetch(`${API_BASE}/${tagCode}`, {
+                method: "PATCH",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${freshToken}`,
+                },
+                body: JSON.stringify({ showPhone: false }),
+              });
+              if (patchRes.ok) {
+                setTagData((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        privacyProtected: true,
+                        contactPhone: null,
+                      }
+                    : prev
+                );
+              }
             }
             setReviewingPackKind(null);
             setPrivacyModalOpen(false);
@@ -1481,16 +1486,16 @@ export default function PublicVehicleTagPage() {
                   </span>
                 </label>
 
-                <div className="rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-xs text-zinc-200 space-y-2">
+                <div className="rounded-2xl border border-[#D4AF37]/35 bg-gradient-to-br from-[#D4AF37]/12 via-zinc-950/90 to-zinc-950 p-3.5 text-xs text-zinc-200 space-y-2.5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <strong className="text-[#D4AF37]">
+                      <strong className="text-[#F5DC84]">
                         Privacy Shield (Hide Phone &amp; WhatsApp Number)
                       </strong>
-                      <p className="mt-0.5 text-[11px] text-zinc-300">
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-300">
                         {privacyMode
-                          ? "ON — Number hidden. Requires a Privacy Shield pack (from ₹99)."
-                          : "OFF (Direct Mode • ₹0 Free) — Number visible for direct Call/WhatsApp. You can unlock Privacy Shield anytime from ₹99 on /tag."}
+                          ? "ON — Your real mobile & WhatsApp number stay 100% hidden behind masked calls & private alerts."
+                          : "OFF (Free Direct Mode) — Anyone who scans your vehicle sees your real mobile & WhatsApp number publicly."}
                       </p>
                     </div>
                     <button
@@ -1499,9 +1504,10 @@ export default function PublicVehicleTagPage() {
                       aria-checked={privacyMode}
                       onClick={() => {
                         if (!privacyMode && !hasPrivacyShield) {
-                          setError(
-                            "Privacy Shield requires an active pack (from ₹99 on /tag). Leave it OFF for free Direct Mode."
-                          );
+                          setError(null);
+                          setPrivacyModalError(null);
+                          setReviewingPackKind(null);
+                          setPrivacyModalOpen(true);
                           return;
                         }
                         setPrivacyMode((prev) => !prev);
@@ -1517,6 +1523,30 @@ export default function PublicVehicleTagPage() {
                       />
                     </button>
                   </div>
+
+                  {!hasPrivacyShield && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D4AF37]/25 bg-black/40 px-3 py-2">
+                      <p className="text-[11px] text-zinc-300">
+                        <strong className="text-[#F5DC84]">
+                          Lifetime Privacy from ₹99
+                        </strong>{" "}
+                        &bull; Covers up to 3 vehicles (both Car &amp; Bike)
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError(null);
+                          setPrivacyModalError(null);
+                          setReviewingPackKind(null);
+                          setPrivacyModalOpen(true);
+                        }}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#D4AF37] via-[#F3D878] to-[#C89B2B] px-3.5 py-1.5 text-[11px] font-extrabold text-zinc-950 transition hover:brightness-110"
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        <span>Unlock Privacy Shield</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {hasPrivacyShield && privacyMode && maskedCallerNumber && (

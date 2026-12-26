@@ -22,8 +22,13 @@ import {
   ShieldCheck,
   Trash2,
   User as UserIcon,
+  Users,
   X,
 } from "lucide-react";
+import {
+  DistributorsSubPanel,
+  type DistributorSummary,
+} from "./DistributorsSubPanel";
 
 const API_BASE = "https://healing-milestones-api.onrender.com/api/tags-qr";
 
@@ -74,6 +79,9 @@ interface DistributionBatchSummary {
   id: string;
   batchNumber: string;
   distributedBy: string;
+  distributorId?: string | null;
+  distributorName?: string | null;
+  distributorEmail?: string | null;
   area?: string | null;
   stickerType?: string | null;
   notes?: string | null;
@@ -81,8 +89,10 @@ interface DistributionBatchSummary {
   totalTags: number;
   claimedCount: number;
   unclaimedCount: number;
+  uniqueAccountsCount?: number;
   paidUsersCount: number;
   totalRevenuePaise: number;
+  earnedCommissionPaise?: number;
 }
 
 interface RichTagDetail {
@@ -288,11 +298,19 @@ function TagDetailSummaryCard({ tag }: { tag: RichTagDetail }) {
 
 export function DistributionPanel({
   user,
+  isSuperAdmin = false,
   onStatusMsg,
 }: {
   user: User | null;
+  isSuperAdmin?: boolean;
   onStatusMsg: (msg: { type: "ok" | "err"; text: string } | null) => void;
 }) {
+  const [activeSubTab, setActiveSubTab] = useState<"batches" | "distributors">(
+    "batches"
+  );
+  const [distributors, setDistributors] = useState<DistributorSummary[]>([]);
+  const [loadingDistributors, setLoadingDistributors] = useState(false);
+
   const [batches, setBatches] = useState<DistributionBatchSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -309,6 +327,7 @@ export function DistributionPanel({
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
   const [suggestedBatchNumber, setSuggestedBatchNumber] = useState("Batch01");
   const [batchNumberInput, setBatchNumberInput] = useState("");
+  const [distributorIdInput, setDistributorIdInput] = useState("");
   const [distributedByInput, setDistributedByInput] = useState("");
   const [areaInput, setAreaInput] = useState("");
   const [stickerTypeInput, setStickerTypeInput] = useState<string>("");
@@ -318,6 +337,7 @@ export function DistributionPanel({
   // Inline Edit Distribution Batch modal/form
   const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
   const [editBatchNumber, setEditBatchNumber] = useState("");
+  const [editDistributorId, setEditDistributorId] = useState("");
   const [editDistributedBy, setEditDistributedBy] = useState("");
   const [editArea, setEditArea] = useState("");
   const [editStickerType, setEditStickerType] = useState("");
@@ -383,9 +403,31 @@ export function DistributionPanel({
     }
   }, [user, onStatusMsg]);
 
+  const loadDistributors = useCallback(async () => {
+    if (!user) return;
+    setLoadingDistributors(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`${API_BASE}/admin/distributors`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setDistributors(
+          Array.isArray(data.distributors) ? data.distributors : []
+        );
+      }
+    } catch {
+      // ignore
+    } finally {
+      setLoadingDistributors(false);
+    }
+  }, [user]);
+
   useEffect(() => {
     void loadBatches();
-  }, [loadBatches]);
+    void loadDistributors();
+  }, [loadBatches, loadDistributors]);
 
   const loadBatchTags = async (batchId: string) => {
     if (!user) return;
@@ -417,6 +459,7 @@ export function DistributionPanel({
 
   const openCreateSheet = () => {
     setBatchNumberInput(suggestedBatchNumber || "Batch01");
+    setDistributorIdInput("");
     setDistributedByInput("");
     setAreaInput("");
     setStickerTypeInput("");
@@ -439,6 +482,7 @@ export function DistributionPanel({
         },
         body: JSON.stringify({
           batchNumber: batchNumberInput.trim() || null,
+          distributorId: distributorIdInput || null,
           distributedBy: distributedByInput.trim() || null,
           area: areaInput.trim() || null,
           stickerType: stickerTypeInput.trim() || null,
@@ -450,12 +494,13 @@ export function DistributionPanel({
         throw new Error(data?.detail || `Failed (${res.status})`);
       }
       setBatchNumberInput("");
+      setDistributorIdInput("");
       setDistributedByInput("");
       setAreaInput("");
       setStickerTypeInput("");
       setNotesInput("");
       setCreateSheetOpen(false);
-      await loadBatches();
+      await Promise.all([loadBatches(), loadDistributors()]);
       onStatusMsg({
         type: "ok",
         text: `Created distribution batch ${data.batch?.batchNumber}. Tap "Scan QRs" to scan stickers into it!`,
@@ -476,6 +521,7 @@ export function DistributionPanel({
   const startEditBatch = (b: DistributionBatchSummary) => {
     setEditingBatchId(b.id);
     setEditBatchNumber(b.batchNumber);
+    setEditDistributorId(b.distributorId || "");
     setEditDistributedBy(b.distributedBy || "");
     setEditArea(b.area || "");
     setEditStickerType(b.stickerType || "");
@@ -529,6 +575,7 @@ export function DistributionPanel({
           },
           body: JSON.stringify({
             batchNumber: editBatchNumber.trim(),
+            distributorId: editDistributorId,
             distributedBy: editDistributedBy.trim(),
             area: editArea.trim(),
             stickerType: editStickerType.trim(),
@@ -541,7 +588,7 @@ export function DistributionPanel({
         throw new Error(data?.detail || `Failed (${res.status})`);
       }
       setEditingBatchId(null);
-      await loadBatches();
+      await Promise.all([loadBatches(), loadDistributors()]);
       onStatusMsg({
         type: "ok",
         text: `Updated distribution batch ${data.batchNumber || editBatchNumber}.`,
@@ -841,6 +888,47 @@ export function DistributionPanel({
 
   return (
     <div className="space-y-6">
+      {/* Sub-Tab Switcher: Distribution Batches vs Distributors & Payouts */}
+      <div className="inline-flex rounded-full border border-zinc-800 bg-zinc-950 p-1">
+        <button
+          type="button"
+          onClick={() => setActiveSubTab("batches")}
+          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+            activeSubTab === "batches"
+              ? "bg-[#D4AF37] text-zinc-950 shadow-sm"
+              : "text-zinc-400 hover:text-white"
+          }`}
+        >
+          <Package className="h-3.5 w-3.5" />
+          <span>Distribution Batches ({batches.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab("distributors")}
+          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-extrabold transition ${
+            activeSubTab === "distributors"
+              ? "bg-[#D4AF37] text-zinc-950 shadow-sm"
+              : "text-zinc-400 hover:text-white"
+          }`}
+        >
+          <Users className="h-3.5 w-3.5" />
+          <span>Distributors &amp; Payouts ({distributors.length})</span>
+        </button>
+      </div>
+
+      {activeSubTab === "distributors" ? (
+        <DistributorsSubPanel
+          user={user}
+          isSuperAdmin={isSuperAdmin}
+          distributors={distributors}
+          loading={loadingDistributors}
+          onReload={async () => {
+            await Promise.all([loadDistributors(), loadBatches()]);
+          }}
+          onStatusMsg={onStatusMsg}
+        />
+      ) : (
+        <>
       {/* Top Action Bar: Global QR Lookup + Refresh */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D4AF37]/30 bg-gradient-to-br from-zinc-900 to-zinc-950 p-4">
         <div>
@@ -1027,10 +1115,34 @@ export function DistributionPanel({
                 </div>
               </div>
 
+              <div>
+                <label className="mb-1 block text-[11px] font-bold text-zinc-300">
+                  Link Partner / Distributor Account (Optional — auto-tracks
+                  commissions)
+                </label>
+                <select
+                  value={distributorIdInput}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setDistributorIdInput(id);
+                    const found = distributors.find((d) => d.id === id);
+                    if (found) setDistributedByInput(found.name);
+                  }}
+                  className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-semibold text-white focus:border-[#D4AF37] focus:outline-none"
+                >
+                  <option value="">— No linked distributor account —</option>
+                  {distributors.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-zinc-400">
-                    Distributed By (Optional)
+                    Distributed By Label (Optional)
                   </label>
                   <input
                     type="text"
@@ -1207,7 +1319,29 @@ export function DistributionPanel({
                       </div>
                       <div>
                         <label className="mb-1 block text-[10px] font-bold text-zinc-400">
-                          Distributed By
+                          Linked Distributor Account
+                        </label>
+                        <select
+                          value={editDistributorId}
+                          onChange={(e) => {
+                            const id = e.target.value;
+                            setEditDistributorId(id);
+                            const found = distributors.find((d) => d.id === id);
+                            if (found) setEditDistributedBy(found.name);
+                          }}
+                          className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white focus:border-[#D4AF37] focus:outline-none"
+                        >
+                          <option value="">— Unlinked —</option>
+                          {distributors.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name} ({d.email})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[10px] font-bold text-zinc-400">
+                          Distributed By Label
                         </label>
                         <input
                           type="text"
@@ -1347,9 +1481,20 @@ export function DistributionPanel({
 
                         <div className="flex flex-wrap items-center gap-2">
                           {b.distributedBy ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950/80 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-200">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                                b.distributorId
+                                  ? "border-[#D4AF37]/40 bg-[#D4AF37]/12 text-[#F5DC84]"
+                                  : "border-zinc-800 bg-zinc-950/80 text-zinc-200"
+                              }`}
+                            >
                               <UserIcon className="h-3 w-3 text-[#D4AF37]" />
-                              {b.distributedBy}
+                              {b.distributorName || b.distributedBy}
+                              {b.distributorId && (
+                                <span className="rounded bg-[#D4AF37]/20 px-1 py-0.2 text-[9px] font-extrabold uppercase">
+                                  Partner
+                                </span>
+                              )}
                             </span>
                           ) : (
                             <button
@@ -1431,6 +1576,11 @@ export function DistributionPanel({
                           <span className="text-sm font-extrabold text-emerald-400">
                             {b.claimedCount}
                           </span>
+                          {typeof b.uniqueAccountsCount === "number" && (
+                            <span className="text-[10px] font-semibold text-zinc-400">
+                              ({b.uniqueAccountsCount} accts)
+                            </span>
+                          )}
                           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800">
                             <div
                               className="h-full rounded-full bg-emerald-400 transition-all"
@@ -1442,11 +1592,21 @@ export function DistributionPanel({
 
                       <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3 py-2">
                         <div className="text-[10px] font-semibold text-zinc-500 uppercase">
-                          Paid Buyers
+                          {b.distributorId ? "Attributed Shield" : "Paid Buyers"}
                         </div>
                         <div className="mt-0.5 flex items-center gap-1 text-sm font-extrabold text-[#F2D779]">
                           <ShieldCheck className="h-3.5 w-3.5" />
                           <span>{b.paidUsersCount}</span>
+                          {b.distributorId &&
+                            (b.earnedCommissionPaise ?? 0) > 0 && (
+                              <span className="ml-1 text-[10px] font-bold text-amber-300">
+                                (Comm ₹
+                                {Math.round(
+                                  (b.earnedCommissionPaise || 0) / 100
+                                )}
+                                )
+                              </span>
+                            )}
                         </div>
                       </div>
 
@@ -1967,6 +2127,8 @@ export function DistributionPanel({
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );
