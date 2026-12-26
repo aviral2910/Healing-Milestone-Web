@@ -35,7 +35,7 @@ export type AdminSectionId =
 
 interface NavItemConfig {
   id: AdminSectionId;
-  group: "OPERATIONS" | "CONTENT" | "SYSTEM";
+  group: "OPERATIONS" | "DISTRIBUTION" | "CONTENT" | "SYSTEM";
   label: string;
   icon: typeof Car;
   badge?: string | number;
@@ -107,13 +107,13 @@ export function AdminShell({
     },
     {
       id: "distribution",
-      group: "OPERATIONS",
+      group: "DISTRIBUTION",
       label: "Distribution Tracker",
       icon: QrCode,
     },
     {
       id: "distributors",
-      group: "OPERATIONS",
+      group: "DISTRIBUTION",
       label: "Distributors & Payouts",
       icon: Users,
     },
@@ -153,9 +153,9 @@ export function AdminShell({
   const visibleItems = allItems.filter((item) =>
     allowedSections.includes(item.id)
   );
-  const groups = (["OPERATIONS", "CONTENT", "SYSTEM"] as const).filter((g) =>
-    visibleItems.some((item) => item.group === g)
-  );
+  const groups = (
+    ["OPERATIONS", "DISTRIBUTION", "CONTENT", "SYSTEM"] as const
+  ).filter((g) => visibleItems.some((item) => item.group === g));
 
   const activeItem =
     visibleItems.find((i) => i.id === activeSection) || visibleItems[0];
