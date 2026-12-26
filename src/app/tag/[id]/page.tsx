@@ -104,6 +104,12 @@ export default function PublicVehicleTagPage() {
   const [callTarget, setCallTarget] = useState<"driver" | "ice">("driver");
   const [callSecondsLeft, setCallSecondsLeft] = useState(59);
   const twilioDeviceRef = useRef<{ destroy: () => void } | null>(null);
+  const plivoClientRef = useRef<{
+    hangup?: () => void;
+    logout?: () => void;
+    removeAllListeners?: () => void;
+  } | null>(null);
+  const callLoginTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeCallRef = useRef<{ disconnect: () => void } | null>(null);
   const callConnectedRef = useRef(false);
   const callManualHangupRef = useRef(false);
@@ -540,9 +546,16 @@ export default function PublicVehicleTagPage() {
 
   useEffect(() => {
     return () => {
+      if (callLoginTimerRef.current) {
+        clearTimeout(callLoginTimerRef.current);
+        callLoginTimerRef.current = null;
+      }
       try {
         activeCallRef.current?.disconnect();
         twilioDeviceRef.current?.destroy();
+        plivoClientRef.current?.hangup?.();
+        plivoClientRef.current?.logout?.();
+        plivoClientRef.current?.removeAllListeners?.();
       } catch {}
     };
   }, []);
@@ -562,12 +575,20 @@ export default function PublicVehicleTagPage() {
     if (manual) {
       callManualHangupRef.current = true;
     }
+    if (callLoginTimerRef.current) {
+      clearTimeout(callLoginTimerRef.current);
+      callLoginTimerRef.current = null;
+    }
     try {
       activeCallRef.current?.disconnect();
       twilioDeviceRef.current?.destroy();
+      plivoClientRef.current?.hangup?.();
+      plivoClientRef.current?.logout?.();
+      plivoClientRef.current?.removeAllListeners?.();
     } catch {}
     activeCallRef.current = null;
     twilioDeviceRef.current = null;
+    plivoClientRef.current = null;
     setCallStatus("idle");
     setCallTarget("driver");
   };
@@ -613,41 +634,131 @@ export default function PublicVehicleTagPage() {
         throw new Error(d.detail || "Could not start masked call.");
       }
       const data = await res.json();
-      const { Device } = await import("@twilio/voice-sdk");
-      const device = new Device(data.token, {
-        edge: ["singapore", "roaming"],
-      });
-      twilioDeviceRef.current = device;
+      if (data.provider === "plivo") {
+        const plivoMod = await import("plivo-browser-sdk");
+        const PlivoCtor = plivoMod.default;
+        const plivoSdk = new PlivoCtor({
+          debug: "ERROR",
+          permOnClick: true,
+          enableTracking: false,
+          closeProtection: false,
+        });
+        const client = plivoSdk.client;
+        plivoClientRef.current = client;
 
-      const call = await device.connect({
-        params: { tagCode, callTarget: target },
-      });
-      activeCallRef.current = call;
+        let dialStarted = false;
+        const clearLoginTimer = () => {
+          if (callLoginTimerRef.current) {
+            clearTimeout(callLoginTimerRef.current);
+            callLoginTimerRef.current = null;
+          }
+        };
 
-      call.on("ringing", () => setCallStatus("ringing"));
-      call.on("accept", () => {
-        callConnectedRef.current = true;
-        setCallStatus("connected");
-      });
-      call.on("disconnect", () => {
-        if (!callConnectedRef.current && !callManualHangupRef.current) {
-          void triggerFailedCallFallback();
-        } else {
-          handleEndMaskedCall(false);
-        }
-      });
-      call.on("cancel", () => {
-        if (!callConnectedRef.current && !callManualHangupRef.current) {
-          void triggerFailedCallFallback();
-        } else {
-          handleEndMaskedCall(false);
-        }
-      });
-      call.on("error", (err: { message?: string }) => {
-        void triggerFailedCallFallback(
-          err?.message || "Call failed — sending an instant private alert instead."
-        );
-      });
+        callLoginTimerRef.current = setTimeout(() => {
+          if (!dialStarted && !callManualHangupRef.current) {
+            void triggerFailedCallFallback(
+              "Voice connection timed out — sending an instant private alert instead."
+            );
+          }
+        }, 12000);
+
+        client.on("onLogin", () => {
+          clearLoginTimer();
+          if (dialStarted || callManualHangupRef.current) return;
+          dialStarted = true;
+          const headers: Record<string, string> = data.callGrant
+            ? { "X-PH-Grant": String(data.callGrant) }
+            : {};
+          client.call(String(data.callDestination), headers);
+        });
+
+        const handleLoginFail = () => {
+          clearLoginTimer();
+          if (!callManualHangupRef.current) {
+            void triggerFailedCallFallback(
+              "Voice login failed — sending an instant private alert instead."
+            );
+          }
+        };
+        client.on("onLoginFailed", handleLoginFail);
+        client.on("onLoginFailedWithError", handleLoginFail);
+
+        client.on("onMediaPermission", (evt?: { status?: string }) => {
+          if (evt && evt.status === "failure") {
+            clearLoginTimer();
+            void triggerFailedCallFallback(
+              "Microphone access was blocked — sending an instant private alert instead."
+            );
+          }
+        });
+
+        client.on("onCallRemoteRinging", () => {
+          setCallStatus("ringing");
+        });
+
+        client.on("onCallAnswered", () => {
+          callConnectedRef.current = true;
+          setCallStatus("connected");
+        });
+
+        client.on("onCallTerminated", () => {
+          clearLoginTimer();
+          if (!callConnectedRef.current && !callManualHangupRef.current) {
+            void triggerFailedCallFallback();
+          } else {
+            handleEndMaskedCall(false);
+          }
+        });
+
+        client.on("onCallFailed", () => {
+          clearLoginTimer();
+          if (!callManualHangupRef.current) {
+            void triggerFailedCallFallback(
+              "Call could not connect — sending an instant private alert instead."
+            );
+          } else {
+            handleEndMaskedCall(false);
+          }
+        });
+
+        client.loginWithAccessToken(String(data.token));
+      } else {
+        const { Device } = await import("@twilio/voice-sdk");
+        const device = new Device(data.token, {
+          edge: ["singapore", "roaming"],
+        });
+        twilioDeviceRef.current = device;
+
+        const call = await device.connect({
+          params: { tagCode, callTarget: target },
+        });
+        activeCallRef.current = call;
+
+        call.on("ringing", () => setCallStatus("ringing"));
+        call.on("accept", () => {
+          callConnectedRef.current = true;
+          setCallStatus("connected");
+        });
+        call.on("disconnect", () => {
+          if (!callConnectedRef.current && !callManualHangupRef.current) {
+            void triggerFailedCallFallback();
+          } else {
+            handleEndMaskedCall(false);
+          }
+        });
+        call.on("cancel", () => {
+          if (!callConnectedRef.current && !callManualHangupRef.current) {
+            void triggerFailedCallFallback();
+          } else {
+            handleEndMaskedCall(false);
+          }
+        });
+        call.on("error", (err: { message?: string }) => {
+          void triggerFailedCallFallback(
+            err?.message || "Call failed — sending an instant private alert instead."
+          );
+        });
+      }
     } catch (e) {
       await triggerFailedCallFallback(
         e instanceof Error
