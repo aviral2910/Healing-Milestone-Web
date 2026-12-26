@@ -1767,10 +1767,10 @@ export default function MyVehicleTagsPage() {
         ) : (
           <div className="mt-6 space-y-5">
             {/* Privacy Shield & Call Wallet Bar */}
-            <div className="rounded-3xl border border-[rgba(212,175,55,0.28)] bg-gradient-to-br from-zinc-900/95 via-zinc-900/80 to-zinc-950 p-4 sm:p-5">
-              {/* Row 1: Plan Identity + 2 Clean Actions */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
+            <div className="overflow-hidden rounded-3xl border border-[#D4AF37]/25 bg-gradient-to-b from-zinc-900/95 via-zinc-950/95 to-zinc-950 shadow-[0_12px_40px_rgba(0,0,0,0.45)]">
+              {/* Row 1: Plan Identity + Hierarchy-Grouped Actions */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] bg-gradient-to-r from-[#D4AF37]/[0.12] via-[#D4AF37]/[0.04] to-transparent px-4 py-3.5 sm:px-5">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold ${
                       privacyPlan?.isActive
@@ -1796,8 +1796,8 @@ export default function MyVehicleTagsPage() {
                       : "Free Direct Mode"}
                   </span>
                   {privacyPlan?.isActive ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300/90">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]" />
                       Lifetime Privacy &bull; No Renewal
                     </span>
                   ) : (
@@ -1807,7 +1807,7 @@ export default function MyVehicleTagsPage() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -1822,9 +1822,9 @@ export default function MyVehicleTagsPage() {
                       );
                       setPlansModalOpen(true);
                     }}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold transition ${
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
                       privacyPlan?.isActive
-                        ? "bg-gradient-to-r from-[#D4AF37]/20 via-[#F3D878]/15 to-[#D4AF37]/20 text-[#F5DC84] ring-1 ring-[#D4AF37]/45 hover:from-[#D4AF37]/30 hover:to-[#D4AF37]/30"
+                        ? "bg-[#D4AF37]/15 text-[#F5DC84] ring-1 ring-[#D4AF37]/40 hover:bg-[#D4AF37]/25"
                         : "bg-gradient-to-r from-[#D4AF37] via-[#ECC95E] to-[#C89B2B] text-zinc-950 shadow-sm hover:brightness-110"
                     }`}
                   >
@@ -1860,20 +1860,26 @@ export default function MyVehicleTagsPage() {
                       );
                       setStickerModalOpen(true);
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-4 py-2 text-xs font-bold text-zinc-200 hover:border-[#D4AF37]/50 hover:text-white"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white/[0.06] px-3.5 py-1.5 text-xs font-bold text-zinc-100 ring-1 ring-white/12 transition hover:bg-white/[0.10] hover:ring-[#D4AF37]/40"
                   >
                     <Package className="h-3.5 w-3.5 text-[#D4AF37]" />
                     <span>Order Sticker</span>
                   </button>
+
+                  <span
+                    aria-hidden="true"
+                    className="mx-0.5 hidden h-4 w-px bg-white/10 sm:inline-block"
+                  />
+
                   <button
                     type="button"
                     onClick={() => {
                       setHistoryInitialTab("purchases");
                       setHistoryModalOpen(true);
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-xs font-bold text-zinc-200 hover:border-[#D4AF37]/50 hover:text-white"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold text-zinc-300 transition hover:bg-white/[0.06] hover:text-white"
                   >
-                    <History className="h-3.5 w-3.5 text-[#D4AF37]" />
+                    <History className="h-3.5 w-3.5 text-[#D4AF37]/90" />
                     <span>History</span>
                     {(privacyPlan?.orders?.length ?? 0) > 0 && (
                       <span className="rounded-full bg-[#D4AF37]/20 px-1.5 py-0.2 text-[10px] font-extrabold text-[#F5DC84]">
@@ -1883,186 +1889,201 @@ export default function MyVehicleTagsPage() {
                   </button>
                   <Link
                     href="/help"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-3.5 py-2 text-xs font-bold text-zinc-200 hover:border-[#D4AF37]/50 hover:text-white"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold text-zinc-300 transition hover:bg-white/[0.06] hover:text-white"
                   >
-                    <HelpCircle className="h-3.5 w-3.5 text-[#D4AF37]" />
+                    <HelpCircle className="h-3.5 w-3.5 text-[#D4AF37]/90" />
                     <span>Help</span>
                   </Link>
                 </div>
               </div>
 
-              {/* Row 2: Two Calm Stat Tiles (Call Wallet + Vehicle Slots) */}
-              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-zinc-800/90 bg-zinc-950/70 px-3.5 py-2.5">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
-                      Masked Calls
-                    </p>
-                    <p className="mt-0.5 text-sm font-extrabold text-white">
-                      {privacyPlan?.isActive ? (
-                        <>
-                          <span className="text-[#D4AF37]">
-                            {privacyPlan.totalCallsRemaining}
-                          </span>{" "}
-                          <span className="text-xs font-semibold text-zinc-400">
-                            remaining
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-xs font-semibold text-zinc-400">
-                          Locked (Direct Mode)
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCheckoutError(null);
-                      setCheckoutMessage(null);
-                      setActivationSuccess(null);
-                      setPlansModalTab(
-                        privacyPlan?.isActive ? "topups" : "plans"
-                      );
-                      setPlansModalOpen(true);
-                    }}
-                    className="shrink-0 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-3 py-1 text-[11px] font-bold text-[#D4AF37] hover:bg-[#D4AF37]/20"
-                  >
-                    {privacyPlan?.isActive ? "+ Top Up" : "Unlock"}
-                  </button>
-                </div>
+              <div className="space-y-3 p-4 sm:p-5">
+                {/* Row 2: Unified 2-Column Stat Strip (Call Wallet + Vehicle Slots) */}
+                {(() => {
+                  const usedVehicles =
+                    privacyPlan?.usedQrSlots ??
+                    new Set(tags.map((t) => t.vehicleNumber || t.tagCode)).size;
+                  const maxVehicles = privacyPlan?.maxQrSlots ?? 2;
+                  const freeLeft = maxVehicles - usedVehicles;
+                  return (
+                    <div className="grid grid-cols-1 divide-y divide-white/[0.06] rounded-2xl border border-white/[0.07] bg-white/[0.025] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+                      <div className="flex items-center justify-between gap-3 px-4 py-3">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
+                            Masked Calls
+                          </p>
+                          {privacyPlan?.isActive ? (
+                            <>
+                              <div className="mt-1 flex items-baseline gap-1.5">
+                                <span className="text-2xl font-black leading-none tracking-tight text-[#F5DC84]">
+                                  {privacyPlan.totalCallsRemaining}
+                                </span>
+                                <span className="text-xs font-medium text-zinc-400">
+                                  remaining
+                                </span>
+                              </div>
+                              <p className="mt-1 text-[11px] text-zinc-500">
+                                Unanswered = ₹0 &bull; Never expires
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <div className="mt-1 flex items-baseline gap-1.5">
+                                <span className="text-base font-bold text-zinc-300">
+                                  Locked
+                                </span>
+                                <span className="text-xs text-zinc-500">
+                                  Direct Mode
+                                </span>
+                              </div>
+                              <p className="mt-1 text-[11px] text-zinc-500">
+                                Unlock Lifetime Privacy from ₹99
+                              </p>
+                            </>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCheckoutError(null);
+                            setCheckoutMessage(null);
+                            setActivationSuccess(null);
+                            setPlansModalTab(
+                              privacyPlan?.isActive ? "topups" : "plans"
+                            );
+                            setPlansModalOpen(true);
+                          }}
+                          className="shrink-0 rounded-full bg-[#D4AF37]/12 px-3 py-1.5 text-[11px] font-bold text-[#F5DC84] ring-1 ring-[#D4AF37]/30 transition hover:bg-[#D4AF37]/22"
+                        >
+                          {privacyPlan?.isActive ? "+ Top Up" : "Unlock"}
+                        </button>
+                      </div>
 
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-zinc-800/90 bg-zinc-950/70 px-3.5 py-2.5">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
-                      Vehicle Slots
-                    </p>
-                    <p className="mt-0.5 text-sm font-extrabold text-white">
-                      <span className="text-[#D4AF37]">
-                        {privacyPlan?.usedQrSlots ??
-                          new Set(tags.map((t) => t.vehicleNumber || t.tagCode))
-                            .size}{" "}
-                        / {privacyPlan?.maxQrSlots ?? 2}
-                      </span>{" "}
-                      <span className="text-xs font-semibold text-zinc-400">
-                        used (2 QRs each)
-                      </span>
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCheckoutError(null);
-                      setCheckoutMessage(null);
-                      setQrModalOpen(true);
-                    }}
-                    className="shrink-0 rounded-full border border-zinc-700 bg-zinc-900 px-3 py-1 text-[11px] font-bold text-zinc-200 hover:border-[#D4AF37]/50 hover:text-[#D4AF37]"
-                  >
-                    + Add Slots
-                  </button>
-                </div>
-              </div>
-
-              {/* Safe Caller ID Contact Card (only when Privacy Shield is active) */}
-              {privacyPlan?.isActive && privacyPlan?.maskedCallerNumber && (
-                <SafeCallerContactCard
-                  callerNumber={privacyPlan.maskedCallerNumber}
-                  vcardUrl={privacyPlan.callerVcardUrl}
-                />
-              )}
-
-              {/* Low Masked Calls Warning Banner (< 2 calls or < 1 call per vehicle) */}
-              {(() => {
-                if (!privacyPlan?.isActive) return null;
-                const vehicleCount = new Set(
-                  tags
-                    .filter((t) => t.vehicleNumber)
-                    .map((t) => t.vehicleNumber)
-                ).size;
-                const callsLeft = privacyPlan.totalCallsRemaining ?? 0;
-                const threshold = Math.max(2, vehicleCount);
-                if (callsLeft >= threshold) return null;
-                const isZero = callsLeft === 0;
-                return (
-                  <div
-                    className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-xs ${
-                      isZero
-                        ? "border-red-500/45 bg-red-500/12 text-red-200"
-                        : "border-amber-500/40 bg-amber-500/10 text-amber-200"
-                    }`}
-                  >
-                    <div className="flex items-start gap-2 min-w-0 flex-1">
-                      <AlertTriangle
-                        className={`mt-0.5 h-4 w-4 shrink-0 ${
-                          isZero ? "text-red-400" : "text-amber-400"
-                        }`}
-                      />
-                      <p className="leading-snug">
-                        <strong className="font-extrabold">
-                          {isZero
-                            ? "0 masked calls left."
-                            : `Low masked calls (${callsLeft} left${
-                                vehicleCount > 1
-                                  ? ` across ${vehicleCount} vehicles`
-                                  : ""
-                              }).`}
-                        </strong>{" "}
-                        {isZero
-                          ? "Masked driver & emergency (ICE) calls won't connect until you top up."
-                          : "Keep at least 2 masked calls (or 1 per vehicle) so masked driver & ICE calls stay active."}
-                      </p>
+                      <div className="flex items-center justify-between gap-3 px-4 py-3">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
+                            Vehicle Slots
+                          </p>
+                          <div className="mt-1 flex items-baseline gap-1.5">
+                            <span className="text-2xl font-black leading-none tracking-tight text-white">
+                              {usedVehicles}
+                            </span>
+                            <span className="text-sm font-bold text-zinc-400">
+                              / {maxVehicles}
+                            </span>
+                            <span className="text-xs font-medium text-zinc-400">
+                              used
+                            </span>
+                            <span className="hidden text-[11px] text-zinc-500 sm:inline">
+                              &bull; 2 QRs each
+                            </span>
+                          </div>
+                          {tags.length > 0 && freeLeft > 0 ? (
+                            <Link
+                              href="/tag/new"
+                              className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#D4AF37] transition hover:text-[#F5DC84]"
+                            >
+                              <span>
+                                {freeLeft} family{" "}
+                                {freeLeft === 1 ? "slot" : "slots"} open &mdash;
+                                Add a vehicle
+                              </span>
+                              <ArrowRight className="h-3 w-3" />
+                            </Link>
+                          ) : (
+                            <p className="mt-1 text-[11px] text-zinc-500">
+                              {freeLeft <= 0
+                                ? "All slots in use · Add extra slots anytime"
+                                : `Up to ${maxVehicles} vehicles · 2 QRs each`}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCheckoutError(null);
+                            setCheckoutMessage(null);
+                            setQrModalOpen(true);
+                          }}
+                          className="shrink-0 rounded-full bg-white/[0.05] px-3 py-1.5 text-[11px] font-bold text-zinc-200 ring-1 ring-white/10 transition hover:text-[#F5DC84] hover:ring-[#D4AF37]/40"
+                        >
+                          + Add Slots
+                        </button>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCheckoutError(null);
-                        setCheckoutMessage(null);
-                        setActivationSuccess(null);
-                        setPlansModalTab("topups");
-                        setPlansModalOpen(true);
-                      }}
-                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition ${
+                  );
+                })()}
+
+                {/* Safe Caller ID Contact Card (only when Privacy Shield is active) */}
+                {privacyPlan?.isActive && privacyPlan?.maskedCallerNumber && (
+                  <SafeCallerContactCard
+                    callerNumber={privacyPlan.maskedCallerNumber}
+                    vcardUrl={privacyPlan.callerVcardUrl}
+                  />
+                )}
+
+                {/* Low Masked Calls Warning Banner (< 2 calls or < 1 call per vehicle) */}
+                {(() => {
+                  if (!privacyPlan?.isActive) return null;
+                  const vehicleCount = new Set(
+                    tags
+                      .filter((t) => t.vehicleNumber)
+                      .map((t) => t.vehicleNumber)
+                  ).size;
+                  const callsLeft = privacyPlan.totalCallsRemaining ?? 0;
+                  const threshold = Math.max(2, vehicleCount);
+                  if (callsLeft >= threshold) return null;
+                  const isZero = callsLeft === 0;
+                  return (
+                    <div
+                      className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-xs ${
                         isZero
-                          ? "bg-red-500 text-white hover:bg-red-400"
-                          : "bg-amber-400 text-zinc-950 hover:bg-amber-300"
+                          ? "border-red-500/45 bg-red-500/12 text-red-200"
+                          : "border-amber-500/40 bg-amber-500/10 text-amber-200"
                       }`}
                     >
-                      Top Up Calls
-                    </button>
-                  </div>
-                );
-              })()}
-
-              {/* Row 3: Slim Golden Strip when spare Vehicle Slots exist */}
-              {(() => {
-                const usedVehicles =
-                  privacyPlan?.usedQrSlots ??
-                  new Set(tags.map((t) => t.vehicleNumber || t.tagCode)).size;
-                const maxVehicles = privacyPlan?.maxQrSlots ?? 2;
-                const freeLeft = maxVehicles - usedVehicles;
-                if (tags.length > 0 && freeLeft > 0) {
-                  return (
-                    <Link
-                      href="/tag/new"
-                      className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-[#D4AF37]/30 bg-gradient-to-r from-[#D4AF37]/12 via-[#F3D878]/8 to-transparent px-3.5 py-2 text-xs transition hover:border-[#D4AF37]/55"
-                    >
-                      <span className="truncate font-semibold text-zinc-200">
-                        <strong className="text-[#F5DC84]">
-                          {freeLeft} Family Vehicle slot
-                          {freeLeft === 1 ? "" : "s"} left
-                        </strong>{" "}
-                        &mdash; protect your family&apos;s Bike, Dad&apos;s Car,
-                        or Spouse&apos;s Scooter
-                      </span>
-                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold text-[#D4AF37]">
-                        <span>+ Add Family Vehicle</span>
-                        <ArrowRight className="h-3 w-3" />
-                      </span>
-                    </Link>
+                      <div className="flex items-start gap-2 min-w-0 flex-1">
+                        <AlertTriangle
+                          className={`mt-0.5 h-4 w-4 shrink-0 ${
+                            isZero ? "text-red-400" : "text-amber-400"
+                          }`}
+                        />
+                        <p className="leading-snug">
+                          <strong className="font-extrabold">
+                            {isZero
+                              ? "0 masked calls left."
+                              : `Low masked calls (${callsLeft} left${
+                                  vehicleCount > 1
+                                    ? ` across ${vehicleCount} vehicles`
+                                    : ""
+                                }).`}
+                          </strong>{" "}
+                          {isZero
+                            ? "Masked driver & emergency (ICE) calls won't connect until you top up."
+                            : "Keep at least 2 masked calls (or 1 per vehicle) so masked driver & ICE calls stay active."}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCheckoutError(null);
+                          setCheckoutMessage(null);
+                          setActivationSuccess(null);
+                          setPlansModalTab("topups");
+                          setPlansModalOpen(true);
+                        }}
+                        className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition ${
+                          isZero
+                            ? "bg-red-500 text-white hover:bg-red-400"
+                            : "bg-amber-400 text-zinc-950 hover:bg-amber-300"
+                        }`}
+                      >
+                        Top Up Calls
+                      </button>
+                    </div>
                   );
-                }
-                return null;
-              })()}
+                })()}
+              </div>
 
             </div>
 
