@@ -2122,37 +2122,41 @@ export default function PublicVehicleTagPage() {
               </p>
             )}
 
-            <div className="mt-4 space-y-2.5">
+            <p className="mt-3 text-[11px] font-semibold text-emerald-300/90">
+              Only answered calls use a credit &bull; Unanswered calls are ₹0 &bull; Credits never expire
+            </p>
+
+            <div className="mt-3 space-y-2.5">
               {[
                 {
                   kind: "privacy_starter",
                   name: "Shield Plus",
                   mrp: "₹149",
                   price: "₹99",
-                  badge: "Recommended",
-                  meta: "3 Family Vehicles • 10 Masked Calls • Lifetime Push/WA Privacy",
+                  badge: "2× Calls",
+                  meta: "3 Family Vehicles • 20 Masked Calls • Lifetime Push/WA Privacy",
                 },
                 {
                   kind: "privacy_plus",
                   name: "Shield Pro",
                   mrp: "₹349",
                   price: "₹199",
-                  badge: "Best for Families",
-                  meta: "5 Family Vehicles • 28 Masked Calls • Lifetime Push/WA Privacy",
+                  badge: "Most Popular • 3.75× Calls",
+                  meta: "5 Family Vehicles • 75 Masked Calls • Lifetime Push/WA Privacy",
                 },
                 {
                   kind: "privacy_pro",
                   name: "Shield Ultra",
                   mrp: "₹799",
                   price: "₹449",
-                  badge: "Max Value • 44% OFF",
-                  meta: "8 Family Vehicles • 70 Masked Calls • Lifetime Push/WA Privacy",
+                  badge: "Best Rate • 10× Calls",
+                  meta: "8 Family Vehicles • 200 Masked Calls • Lifetime Push/WA Privacy",
                 },
               ].map((pack) => (
                 <div
                   key={pack.kind}
                   className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 ${
-                    pack.kind === "privacy_starter"
+                    pack.kind === "privacy_plus"
                       ? "border-[#D4AF37]/60 bg-[#D4AF37]/10"
                       : "border-zinc-800 bg-zinc-900/70"
                   }`}

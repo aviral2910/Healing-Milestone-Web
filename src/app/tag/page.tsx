@@ -3435,7 +3435,7 @@ export default function MyVehicleTagsPage() {
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
-                Call Top-Ups
+                Top-Ups &amp; Slots
               </button>
               <button
                 type="button"
@@ -3452,19 +3452,19 @@ export default function MyVehicleTagsPage() {
 
             {plansModalTab === "plans" && (
               <div className="mt-4 space-y-3">
-                {/* Shared benefits strip (compact on mobile) */}
-                <div className="flex flex-wrap gap-x-3 gap-y-1 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 px-3.5 py-2.5 text-[11px] text-zinc-300 sm:hidden">
+                {/* Shared benefits strip */}
+                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-2xl border border-zinc-800/80 bg-zinc-900/45 px-3.5 py-2.5 text-[11px] text-zinc-300">
                   <span className="inline-flex items-center gap-1">
                     <CheckCircle2 className="h-3 w-3 text-[#D4AF37]" />
                     Hides phone &amp; WhatsApp
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <CheckCircle2 className="h-3 w-3 text-[#D4AF37]" />
-                    1 min/call
+                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
+                    <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                    Unanswered calls = ₹0 credits
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <CheckCircle2 className="h-3 w-3 text-[#D4AF37]" />
-                    Never expires
+                    Credits never expire
                   </span>
                 </div>
 
@@ -3478,13 +3478,14 @@ export default function MyVehicleTagsPage() {
                     price: "₹99",
                     sub: "one-time",
                     slotsLabel: "3 Vehicle Slots",
-                    callsLabel: "10 Masked Calls",
-                    badge: "Save ₹50",
+                    callsLabel: "20 Masked Calls",
+                    rateLabel: "₹4.95 / call",
+                    badge: "2× Calls • Save ₹50",
                     badgeTone: "emerald",
                     points: [
                       "3 Family Vehicle Slots (2 QRs/vehicle)",
                       "Lifetime Number Privacy (Push & WhatsApp forever)",
-                      "10 Masked Calls (1 min/call • never expire)",
+                      "20 Masked Calls (unanswered calls free • never expire)",
                       "Separate driver numbers & ICE per vehicle",
                     ],
                   },
@@ -3496,13 +3497,14 @@ export default function MyVehicleTagsPage() {
                     price: "₹199",
                     sub: "one-time",
                     slotsLabel: "5 Vehicle Slots",
-                    callsLabel: "28 Masked Calls",
-                    badge: "Best for Families",
+                    callsLabel: "75 Masked Calls",
+                    rateLabel: "₹2.65 / call • 3.75× Calls",
+                    badge: "Most Popular",
                     badgeTone: "gold",
                     points: [
                       "5 Family Vehicle Slots (2 QRs/vehicle)",
                       "Lifetime Number Privacy (Push & WhatsApp forever)",
-                      "28 Masked Calls (1 min/call • never expire)",
+                      "75 Masked Calls (unanswered calls free • never expire)",
                       "Separate driver numbers & ICE per vehicle",
                     ],
                   },
@@ -3514,13 +3516,14 @@ export default function MyVehicleTagsPage() {
                     price: "₹449",
                     sub: "one-time",
                     slotsLabel: "8 Vehicle Slots",
-                    callsLabel: "70 Masked Calls",
-                    badge: "Max Value • 44% OFF",
+                    callsLabel: "200 Masked Calls",
+                    rateLabel: "₹2.25 / call • 10× Calls",
+                    badge: "Best Rate • 44% OFF",
                     badgeTone: "emerald",
                     points: [
                       "8 Family Vehicle Slots (2 QRs/vehicle)",
                       "Lifetime Number Privacy (Push & WhatsApp forever)",
-                      "70 Masked Calls (1 min/call • never expire)",
+                      "200 Masked Calls (unanswered calls free • never expire)",
                       "Separate driver numbers & ICE per vehicle",
                     ],
                   },
@@ -3601,6 +3604,9 @@ export default function MyVehicleTagsPage() {
                               {plan.sub}
                             </span>
                           </div>
+                          <p className="text-[10px] font-semibold text-emerald-300/90">
+                            {plan.rateLabel}
+                          </p>
                         </div>
                         <button
                           type="button"
@@ -3636,6 +3642,17 @@ export default function MyVehicleTagsPage() {
                             {plan.sub}
                           </span>
                         </div>
+                        <span
+                          className={`mt-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            plan.kind === "privacy_plus"
+                              ? "bg-[#D4AF37]/15 text-[#D4AF37]"
+                              : plan.kind === "privacy_pro"
+                                ? "bg-emerald-500/15 text-emerald-300"
+                                : "bg-zinc-800/90 text-zinc-300"
+                          }`}
+                        >
+                          {plan.rateLabel}
+                        </span>
                         <ul className="mt-3 space-y-1.5">
                           {plan.points.map((pt) => (
                             <li
@@ -3682,85 +3699,298 @@ export default function MyVehicleTagsPage() {
             )}
 
             {plansModalTab === "topups" && (
-              <div className="mt-4">
+              <div className="mt-4 space-y-6">
+                {/* Section A: Masked Call Top-Ups */}
                 <div>
-                  <h4 className="text-sm font-extrabold text-white">
-                    Masked Call Top-Ups (No Expiry)
-                  </h4>
-                  <p className="text-[11px] text-zinc-400">
-                    Credits never expire — App Push stays free even at 0 calls.
-                  </p>
-                </div>
-                {!privacyPlan?.isActive && (
-                  <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-3.5 py-2.5 text-xs text-zinc-200">
-                    <span className="text-[11px]">
-                      Unlock any Privacy Shield pack first to add Call Top-Ups.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPlansModalTab("plans")}
-                      className="shrink-0 rounded-full bg-[#D4AF37] px-3 py-1 text-[11px] font-extrabold text-zinc-950"
-                    >
-                      View Packs
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="flex items-center gap-2 text-sm font-extrabold text-white">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#D4AF37]/15 text-[#D4AF37]">
+                          <Phone className="h-3.5 w-3.5" />
+                        </span>
+                        <span>Masked Call Top-Ups</span>
+                        <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[10px] font-bold text-zinc-300">
+                          No Expiry
+                        </span>
+                      </h4>
+                      <p className="mt-1 text-[11px] text-zinc-400">
+                        Only answered calls use a credit &mdash; unanswered
+                        calls are ₹0, and App Push stays free forever.
+                      </p>
+                    </div>
                   </div>
-                )}
-                <div className="mt-3 grid gap-2.5 sm:grid-cols-3 sm:gap-3">
-                  {[
-                    {
-                      kind: "topup_49",
-                      title: "+6 Masked Calls",
-                      mrp: "₹69",
-                      price: "₹49",
-                      tag: "Save ₹20",
-                    },
-                    {
-                      kind: "topup_99",
-                      title: "+13 Masked Calls",
-                      mrp: "₹149",
-                      price: "₹99",
-                      tag: "34% OFF",
-                    },
-                    {
-                      kind: "topup_199",
-                      title: "+26 Masked Calls",
-                      mrp: "₹299",
-                      price: "₹199",
-                      tag: "Best Rate",
-                    },
-                  ].map((t) => (
-                    <button
-                      key={t.kind}
-                      type="button"
-                      disabled={
-                        !privacyPlan?.isActive || checkoutLoadingKind !== null
-                      }
-                      onClick={() => handleRazorpayCheckout(t.kind)}
-                      className="flex items-center justify-between gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3.5 text-left transition hover:border-[#D4AF37]/50 disabled:cursor-not-allowed disabled:opacity-45 sm:flex-col sm:items-stretch sm:justify-between"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 sm:justify-between">
-                          <span className="text-xs font-bold text-white">
-                            {t.title}
-                          </span>
-                          <span className="rounded-full bg-[#D4AF37]/15 px-2 py-0.5 text-[9px] font-bold text-[#D4AF37]">
-                            {t.tag}
+                  {!privacyPlan?.isActive && (
+                    <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-3.5 py-2.5 text-xs text-zinc-200">
+                      <span className="text-[11px]">
+                        Unlock any Privacy Shield pack first to add Call
+                        Top-Ups.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPlansModalTab("plans")}
+                        className="shrink-0 rounded-full bg-[#D4AF37] px-3 py-1 text-[11px] font-extrabold text-zinc-950"
+                      >
+                        View Packs
+                      </button>
+                    </div>
+                  )}
+                  <div className="mt-3.5 grid gap-3 sm:grid-cols-3">
+                    {[
+                      {
+                        kind: "topup_49",
+                        count: "+12",
+                        subtitle: "Masked Calls",
+                        mrp: "₹69",
+                        price: "₹49",
+                        rate: "₹4.08 / call",
+                        tag: "Starter",
+                        tone: "default" as const,
+                      },
+                      {
+                        kind: "topup_99",
+                        count: "+40",
+                        subtitle: "Masked Calls",
+                        mrp: "₹149",
+                        price: "₹99",
+                        rate: "₹2.48 / call • 3.3× Calls",
+                        tag: "Popular",
+                        tone: "gold" as const,
+                      },
+                      {
+                        kind: "topup_199",
+                        count: "+100",
+                        subtitle: "Masked Calls",
+                        mrp: "₹299",
+                        price: "₹199",
+                        rate: "₹1.99 / call • Under ₹2",
+                        tag: "Best Value",
+                        tone: "emerald" as const,
+                      },
+                    ].map((t) => {
+                      const isGold = t.tone === "gold";
+                      const isEmerald = t.tone === "emerald";
+                      return (
+                        <button
+                          key={t.kind}
+                          type="button"
+                          disabled={
+                            !privacyPlan?.isActive ||
+                            checkoutLoadingKind !== null
+                          }
+                          onClick={() => handleRazorpayCheckout(t.kind)}
+                          className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0 ${
+                            isGold
+                              ? "border-[#D4AF37]/60 bg-gradient-to-b from-[#D4AF37]/15 via-zinc-900/90 to-zinc-950 shadow-[0_0_24px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
+                              : isEmerald
+                                ? "border-emerald-500/50 bg-gradient-to-b from-emerald-500/12 via-zinc-900/90 to-zinc-950 shadow-[0_0_24px_-10px_rgba(16,185,129,0.35)] hover:border-emerald-400"
+                                : "border-zinc-800 bg-zinc-900/60 hover:border-[#D4AF37]/50"
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`flex h-7 w-7 items-center justify-center rounded-xl ${
+                                  isGold
+                                    ? "bg-[#D4AF37]/20 text-[#D4AF37]"
+                                    : isEmerald
+                                      ? "bg-emerald-500/20 text-emerald-300"
+                                      : "bg-zinc-800 text-zinc-300"
+                                }`}
+                              >
+                                <Phone className="h-3.5 w-3.5" />
+                              </span>
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                                  isGold
+                                    ? "bg-[#D4AF37] text-zinc-950"
+                                    : isEmerald
+                                      ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40"
+                                      : "bg-zinc-800 text-zinc-300"
+                                }`}
+                              >
+                                {t.tag}
+                              </span>
+                            </div>
+
+                            <div className="mt-3 flex items-baseline gap-1.5">
+                              <span className="text-2xl font-black tracking-tight text-white">
+                                {t.count}
+                              </span>
+                              <span className="text-xs font-bold text-zinc-300">
+                                {t.subtitle}
+                              </span>
+                            </div>
+
+                            <span
+                              className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                isGold
+                                  ? "bg-[#D4AF37]/15 text-[#D4AF37]"
+                                  : isEmerald
+                                    ? "bg-emerald-500/15 text-emerald-300"
+                                    : "bg-zinc-800/80 text-zinc-400"
+                              }`}
+                            >
+                              {t.rate}
+                            </span>
+
+                            <p className="mt-2 text-[10px] text-zinc-400">
+                              Unanswered = ₹0 &bull; Never expires
+                            </p>
+                          </div>
+
+                          <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-xs text-zinc-500 line-through">
+                                {t.mrp}
+                              </span>
+                              <span className="text-lg font-black text-white">
+                                {t.price}
+                              </span>
+                            </div>
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-extrabold transition ${
+                                isGold || isEmerald
+                                  ? "bg-[#D4AF37] text-zinc-950 group-hover:bg-[#e8c755]"
+                                  : "border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-zinc-950"
+                              }`}
+                            >
+                              {checkoutLoadingKind === t.kind ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <>
+                                  <Plus className="h-3 w-3" />
+                                  <span>Add</span>
+                                </>
+                              )}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Section B: Extra Vehicle Slots */}
+                <div className="border-t border-zinc-800/80 pt-5">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h4 className="flex items-center gap-2 text-sm font-extrabold text-white">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#D4AF37]/15 text-[#D4AF37]">
+                          <Car className="h-3.5 w-3.5" />
+                        </span>
+                        <span>Extra Vehicle Slots</span>
+                        <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[10px] font-bold text-zinc-300">
+                          No Expiry
+                        </span>
+                      </h4>
+                      <p className="mt-1 text-[11px] text-zinc-400">
+                        Works on both Free Direct &amp; Privacy Shield modes
+                        (up to 2 QRs per vehicle).
+                      </p>
+                    </div>
+                    <span className="rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-1 text-[10px] font-bold text-[#D4AF37]">
+                      Using {privacyPlan?.usedQrSlots ?? tags.length} of{" "}
+                      {privacyPlan?.maxQrSlots ?? 2} slots
+                    </span>
+                  </div>
+
+                  <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
+                    {[
+                      {
+                        kind: "qr_topup_49",
+                        count: "+2",
+                        title: "Vehicle Slots",
+                        detail: "Up to 4 extra QR tags • ₹24.50 / vehicle",
+                        mrp: "₹69",
+                        price: "₹49",
+                        tag: "Save ₹20",
+                        featured: false,
+                      },
+                      {
+                        kind: "qr_topup_99",
+                        count: "+5",
+                        title: "Vehicle Slots",
+                        detail: "Up to 10 extra QR tags • ₹19.80 / vehicle",
+                        mrp: "₹149",
+                        price: "₹99",
+                        tag: "Best Value",
+                        featured: true,
+                      },
+                    ].map((slot) => (
+                      <button
+                        key={slot.kind}
+                        type="button"
+                        disabled={checkoutLoadingKind !== null}
+                        onClick={() => handleRazorpayCheckout(slot.kind)}
+                        className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 disabled:opacity-50 ${
+                          slot.featured
+                            ? "border-[#D4AF37]/60 bg-gradient-to-br from-[#D4AF37]/15 via-zinc-900/90 to-zinc-950 shadow-[0_0_24px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
+                            : "border-zinc-800 bg-zinc-900/60 hover:border-[#D4AF37]/50"
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`flex h-7 w-7 items-center justify-center rounded-xl ${
+                                slot.featured
+                                  ? "bg-[#D4AF37]/20 text-[#D4AF37]"
+                                  : "bg-zinc-800 text-zinc-300"
+                              }`}
+                            >
+                              <Car className="h-3.5 w-3.5" />
+                            </span>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                                slot.featured
+                                  ? "bg-[#D4AF37] text-zinc-950"
+                                  : "bg-emerald-500/15 text-emerald-300"
+                              }`}
+                            >
+                              {slot.tag}
+                            </span>
+                          </div>
+                          <div className="mt-3 flex items-baseline gap-1.5">
+                            <span className="text-2xl font-black tracking-tight text-white">
+                              {slot.count}
+                            </span>
+                            <span className="text-xs font-bold text-zinc-200">
+                              {slot.title}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 text-[11px] text-zinc-400">
+                            {slot.detail}
+                          </p>
+                        </div>
+
+                        <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-xs text-zinc-500 line-through">
+                              {slot.mrp}
+                            </span>
+                            <span className="text-lg font-black text-white">
+                              {slot.price}
+                            </span>
+                          </div>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition ${
+                              slot.featured
+                                ? "bg-[#D4AF37] text-zinc-950 group-hover:bg-[#e8c755]"
+                                : "border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-zinc-950"
+                            }`}
+                          >
+                            {checkoutLoadingKind === slot.kind ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <>
+                                <Plus className="h-3 w-3" />
+                                <span>Add Slots</span>
+                              </>
+                            )}
                           </span>
                         </div>
-                        <p className="text-[10px] text-zinc-400">
-                          1 min/call &bull; Never expires
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-baseline gap-1.5 sm:pt-1">
-                        <span className="text-[11px] text-zinc-500 line-through">
-                          {t.mrp}
-                        </span>
-                        <span className="rounded-full bg-[#D4AF37]/15 px-3 py-1 text-xs font-extrabold text-[#D4AF37]">
-                          {checkoutLoadingKind === t.kind ? "..." : t.price}
-                        </span>
-                      </div>
-                    </button>
-                  ))}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
@@ -4579,22 +4809,22 @@ export default function MyVehicleTagsPage() {
                           id: "privacy_starter",
                           name: "Shield Plus",
                           price: "+₹99",
-                          badge: "Recommended",
-                          meta: "3 Family Vehicles • 10 Masked Calls • Lifetime Push/WA Privacy",
+                          badge: "2× Calls",
+                          meta: "3 Family Vehicles • 20 Masked Calls • Unanswered calls free",
                         },
                         {
                           id: "privacy_plus",
                           name: "Shield Pro",
                           price: "+₹199",
-                          badge: "Best for Families",
-                          meta: "5 Family Vehicles • 28 Masked Calls • Lifetime Push/WA Privacy",
+                          badge: "Most Popular • 3.75× Calls",
+                          meta: "5 Family Vehicles • 75 Masked Calls • Unanswered calls free",
                         },
                         {
                           id: "privacy_pro",
                           name: "Shield Ultra",
                           price: "+₹449",
-                          badge: "Max Value",
-                          meta: "8 Family Vehicles • 70 Masked Calls • Lifetime Push/WA Privacy",
+                          badge: "Best Rate • 10× Calls",
+                          meta: "8 Family Vehicles • 200 Masked Calls • Unanswered calls free",
                         },
                       ] as const
                     ).map((opt) => {
@@ -5353,7 +5583,7 @@ export default function MyVehicleTagsPage() {
       {/* QR Slot Top-Ups Modal (Available to Free & Paid users) */}
       {qrModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-          <div className="max-h-[92vh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-800 bg-zinc-950 p-5 sm:rounded-3xl sm:p-6">
+          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-800 bg-zinc-950 p-5 sm:rounded-3xl sm:p-6">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-extrabold text-white">
@@ -5408,21 +5638,27 @@ export default function MyVehicleTagsPage() {
               </p>
             )}
 
-            <div className="mt-4 space-y-3">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {[
                 {
                   kind: "qr_topup_49",
-                  title: "+2 Vehicle Slots",
+                  count: "+2",
+                  title: "Vehicle Slots",
+                  detail: "Up to 4 extra QR tags • ₹24.50 / vehicle",
                   mrp: "₹69",
                   price: "₹49",
                   tag: "Save ₹20",
+                  featured: false,
                 },
                 {
                   kind: "qr_topup_99",
-                  title: "+5 Vehicle Slots",
+                  count: "+5",
+                  title: "Vehicle Slots",
+                  detail: "Up to 10 extra QR tags • ₹19.80 / vehicle",
                   mrp: "₹149",
                   price: "₹99",
                   tag: "Best Value",
+                  featured: true,
                 },
               ].map((slotPack) => (
                 <button
@@ -5430,29 +5666,73 @@ export default function MyVehicleTagsPage() {
                   type="button"
                   disabled={checkoutLoadingKind !== null}
                   onClick={() => handleRazorpayCheckout(slotPack.kind)}
-                  className="flex w-full items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left transition hover:border-[#D4AF37]/60 disabled:opacity-50"
+                  className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 disabled:opacity-50 ${
+                    slotPack.featured
+                      ? "border-[#D4AF37]/60 bg-gradient-to-br from-[#D4AF37]/15 via-zinc-900/90 to-zinc-950 shadow-[0_0_24px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
+                      : "border-zinc-800 bg-zinc-900/60 hover:border-[#D4AF37]/50"
+                  }`}
                 >
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-extrabold text-white">
-                        {slotPack.title}
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`flex h-7 w-7 items-center justify-center rounded-xl ${
+                          slotPack.featured
+                            ? "bg-[#D4AF37]/20 text-[#D4AF37]"
+                            : "bg-zinc-800 text-zinc-300"
+                        }`}
+                      >
+                        <Car className="h-3.5 w-3.5" />
                       </span>
-                      <span className="rounded-full bg-[#D4AF37]/15 px-2 py-0.5 text-[10px] font-bold text-[#D4AF37]">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                          slotPack.featured
+                            ? "bg-[#D4AF37] text-zinc-950"
+                            : "bg-emerald-500/15 text-emerald-300"
+                        }`}
+                      >
                         {slotPack.tag}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-zinc-400">
-                      Works with both Free Direct &amp; Privacy Shield modes
+                    <div className="mt-3 flex items-baseline gap-1.5">
+                      <span className="text-2xl font-black tracking-tight text-white">
+                        {slotPack.count}
+                      </span>
+                      <span className="text-xs font-bold text-zinc-200">
+                        {slotPack.title}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-zinc-400">
+                      {slotPack.detail}
+                    </p>
+                    <p className="mt-1 text-[10px] text-zinc-500">
+                      Works on Free Direct &amp; Privacy Shield
                     </p>
                   </div>
-                  <div className="text-right">
-                    <span className="block text-[11px] text-zinc-500 line-through">
-                      {slotPack.mrp}
-                    </span>
-                    <span className="text-lg font-black text-[#D4AF37]">
-                      {checkoutLoadingKind === slotPack.kind
-                        ? "..."
-                        : slotPack.price}
+
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-xs text-zinc-500 line-through">
+                        {slotPack.mrp}
+                      </span>
+                      <span className="text-lg font-black text-white">
+                        {slotPack.price}
+                      </span>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition ${
+                        slotPack.featured
+                          ? "bg-[#D4AF37] text-zinc-950 group-hover:bg-[#e8c755]"
+                          : "border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-zinc-950"
+                      }`}
+                    >
+                      {checkoutLoadingKind === slotPack.kind ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <>
+                          <Plus className="h-3 w-3" />
+                          <span>Add Slots</span>
+                        </>
+                      )}
                     </span>
                   </div>
                 </button>
