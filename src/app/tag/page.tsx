@@ -2298,7 +2298,7 @@ export default function MyVehicleTagsPage() {
                                               })
                                             );
                                           }}
-                                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out ${
+                                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]/60 ${
                                             !tag.showPhone
                                               ? "bg-[#D4AF37]"
                                               : "bg-zinc-700"
@@ -2307,8 +2307,8 @@ export default function MyVehicleTagsPage() {
                                           <span
                                             className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform duration-200 ease-in-out ${
                                               !tag.showPhone
-                                                ? "translate-x-4"
-                                                : "translate-x-1"
+                                                ? "translate-x-[18px]"
+                                                : "translate-x-[3px]"
                                             }`}
                                           />
                                         </button>
@@ -2367,7 +2367,7 @@ export default function MyVehicleTagsPage() {
                                               });
                                             }
                                           }}
-                                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out disabled:opacity-50 ${
+                                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 disabled:opacity-50 ${
                                             tag.dndActive
                                               ? "bg-indigo-400"
                                               : "bg-zinc-700"
@@ -2376,25 +2376,19 @@ export default function MyVehicleTagsPage() {
                                           <span
                                             className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform duration-200 ease-in-out ${
                                               tag.dndActive
-                                                ? "translate-x-4"
-                                                : "translate-x-1"
+                                                ? "translate-x-[18px]"
+                                                : "translate-x-[3px]"
                                             }`}
                                           />
                                         </button>
                                       </div>
 
-                                      <div
-                                        className={`flex items-center gap-2 rounded-full border px-3 py-1 ${
-                                          tag.isActive
-                                            ? "border-emerald-500/40 bg-emerald-500/12"
-                                            : "border-amber-500/35 bg-amber-500/10"
-                                        }`}
-                                      >
+                                      <div className="flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950/70 px-3 py-1">
                                         <span
                                           className={`text-[11px] font-bold ${
                                             tag.isActive
-                                              ? "text-emerald-300"
-                                              : "text-amber-300"
+                                              ? "text-emerald-400"
+                                              : "text-zinc-400"
                                           }`}
                                         >
                                           {tag.isActive ? "Active" : "Paused"}
@@ -2416,17 +2410,17 @@ export default function MyVehicleTagsPage() {
                                               })
                                             );
                                           }}
-                                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out ${
+                                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 ${
                                             tag.isActive
-                                              ? "bg-emerald-500"
+                                              ? "bg-emerald-500/85"
                                               : "bg-zinc-700"
                                           }`}
                                         >
                                           <span
                                             className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform duration-200 ease-in-out ${
                                               tag.isActive
-                                                ? "translate-x-4"
-                                                : "translate-x-1"
+                                                ? "translate-x-[18px]"
+                                                : "translate-x-[3px]"
                                             }`}
                                           />
                                         </button>
