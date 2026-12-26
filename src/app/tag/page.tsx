@@ -3415,7 +3415,7 @@ export default function MyVehicleTagsPage() {
       {/* Privacy Plans & Top-Up Modal */}
       {plansModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-800 bg-zinc-950 p-4 sm:rounded-3xl sm:p-6">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-800 bg-zinc-950 p-4 sm:rounded-3xl sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-extrabold text-white sm:text-lg">
@@ -3501,64 +3501,55 @@ export default function MyVehicleTagsPage() {
                   </span>
                 </div>
 
-                <div className="grid gap-2.5 sm:grid-cols-3 sm:gap-3">
+                <div className="grid gap-3 sm:grid-cols-3">
                 {[
                   {
                     kind: "privacy_starter",
                     rank: 1,
                     name: "Shield Plus",
+                    shortName: "Plus",
                     mrp: "₹149",
                     price: "₹99",
                     sub: "one-time",
-                    slotsLabel: "3 Vehicle Slots",
+                    slotsCount: "3",
+                    slotsLabel: "3 Vehicles",
                     callsCount: "20",
                     callsLabel: "20 Masked Calls",
+                    qrCap: "Up to 6 QR tags (2/vehicle)",
                     badge: "Save ₹50",
                     badgeTone: "emerald",
-                    points: [
-                      { strong: "3 Family Vehicle Slots", rest: " (2 QRs/vehicle)" },
-                      { strong: "Lifetime Number Privacy", rest: " (Push & WhatsApp forever)" },
-                      { strong: "20 Masked Calls", rest: " (unanswered calls free • never expire)" },
-                      { strong: "", rest: "Separate driver numbers & ICE per vehicle" },
-                    ],
                   },
                   {
                     kind: "privacy_plus",
                     rank: 2,
                     name: "Shield Pro",
+                    shortName: "Pro",
                     mrp: "₹349",
                     price: "₹199",
                     sub: "one-time",
-                    slotsLabel: "5 Vehicle Slots",
+                    slotsCount: "5",
+                    slotsLabel: "5 Vehicles",
                     callsCount: "75",
                     callsLabel: "75 Masked Calls",
+                    qrCap: "Up to 10 QR tags (2/vehicle)",
                     badge: "Most Popular",
                     badgeTone: "gold",
-                    points: [
-                      { strong: "5 Family Vehicle Slots", rest: " (2 QRs/vehicle)" },
-                      { strong: "Lifetime Number Privacy", rest: " (Push & WhatsApp forever)" },
-                      { strong: "75 Masked Calls", rest: " (unanswered calls free • never expire)" },
-                      { strong: "", rest: "Separate driver numbers & ICE per vehicle" },
-                    ],
                   },
                   {
                     kind: "privacy_pro",
                     rank: 3,
                     name: "Shield Ultra",
+                    shortName: "Ultra",
                     mrp: "₹799",
                     price: "₹449",
                     sub: "one-time",
-                    slotsLabel: "8 Vehicle Slots",
+                    slotsCount: "8",
+                    slotsLabel: "8 Vehicles",
                     callsCount: "200",
                     callsLabel: "200 Masked Calls",
-                    badge: "Best Value • 44% OFF",
+                    qrCap: "Up to 16 QR tags (2/vehicle)",
+                    badge: "44% OFF",
                     badgeTone: "emerald",
-                    points: [
-                      { strong: "8 Family Vehicle Slots", rest: " (2 QRs/vehicle)" },
-                      { strong: "Lifetime Number Privacy", rest: " (Push & WhatsApp forever)" },
-                      { strong: "200 Masked Calls", rest: " (unanswered calls free • never expire)" },
-                      { strong: "", rest: "Separate driver numbers & ICE per vehicle" },
-                    ],
                   },
                 ].map((plan) => {
                   const rankMap: Record<string, number> = {
@@ -3576,43 +3567,45 @@ export default function MyVehicleTagsPage() {
                     Boolean(privacyPlan?.isActive) && plan.rank < currentRank;
                   const isUpgrade =
                     Boolean(privacyPlan?.isActive) && plan.rank > currentRank;
+                  const isFeatured =
+                    !isCurrent && plan.kind === "privacy_plus";
                   const ctaLabel = isCurrent
                     ? "Current Plan"
                     : isLower
                       ? "Included"
                       : isUpgrade
-                        ? `Upgrade to ${plan.name}`
-                        : `Unlock ${plan.name}`;
+                        ? `Upgrade to ${plan.shortName}`
+                        : `Select ${plan.shortName}`;
                   const mobileCtaLabel = isCurrent
                     ? "Current"
                     : isLower
                       ? "Included"
                       : isUpgrade
                         ? "Upgrade"
-                        : "Unlock";
+                        : "Select";
 
                   return (
                   <div
                     key={plan.kind}
-                    className={`flex flex-col justify-between rounded-2xl border p-3.5 sm:p-4 ${
+                    className={`flex flex-col justify-between rounded-2xl border p-4 transition ${
                       isCurrent
-                        ? "border-emerald-500/60 bg-emerald-500/10"
-                        : plan.kind === "privacy_plus"
-                          ? "border-[#D4AF37]/60 bg-zinc-900/90"
-                          : "border-zinc-800 bg-zinc-900/70"
+                        ? "border-emerald-500/60 bg-gradient-to-b from-emerald-500/12 via-zinc-900/80 to-zinc-950"
+                        : isFeatured
+                          ? "border-[#D4AF37]/70 bg-gradient-to-b from-[#D4AF37]/14 via-zinc-900/90 to-zinc-950 shadow-[0_0_28px_-12px_rgba(212,175,55,0.45)]"
+                          : "border-zinc-800 bg-zinc-900/65 hover:border-zinc-700"
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-extrabold text-white sm:text-xs sm:font-bold sm:text-zinc-300">
+                      <div className="flex items-center justify-between gap-2 whitespace-nowrap">
+                        <span className="text-sm font-extrabold text-white">
                           {plan.name}
                         </span>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
                             isCurrent
                               ? "bg-emerald-500/20 text-emerald-300"
                               : plan.badgeTone === "gold"
-                                ? "bg-[#D4AF37]/20 text-[#D4AF37]"
+                                ? "bg-[#D4AF37] text-zinc-950"
                                 : "bg-emerald-500/15 text-emerald-300"
                           }`}
                         >
@@ -3620,27 +3613,26 @@ export default function MyVehicleTagsPage() {
                         </span>
                       </div>
 
-                      {/* Mobile compact row: Key perks + price + button */}
-                      <div className="mt-2 flex items-center justify-between gap-3 sm:hidden">
-                        <div className="space-y-0.5">
-                          <p className="text-xs text-zinc-300">
-                            <span className="font-bold text-[#D4AF37]">
-                              {plan.slotsLabel}
-                            </span>{" "}
-                            &bull;{" "}
-                            <span className="font-black text-white">
-                              {plan.callsLabel}
-                            </span>
-                          </p>
+                      {/* Mobile compact row */}
+                      <div className="mt-3 flex items-center justify-between gap-3 sm:hidden">
+                        <div className="space-y-1">
                           <div className="flex items-baseline gap-1.5">
                             <span className="text-xs text-zinc-500 line-through">
                               {plan.mrp}
                             </span>
-                            <span className="text-xl font-black text-white">
+                            <span className="text-2xl font-black text-white">
                               {plan.price}
                             </span>
                             <span className="text-[10px] text-zinc-400">
                               {plan.sub}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="rounded-md bg-zinc-950/90 px-2 py-0.5 font-extrabold text-[#D4AF37] ring-1 ring-zinc-800">
+                              {plan.callsCount} Calls
+                            </span>
+                            <span className="rounded-md bg-zinc-950/90 px-2 py-0.5 font-bold text-zinc-200 ring-1 ring-zinc-800">
+                              {plan.slotsLabel}
                             </span>
                           </div>
                         </div>
@@ -3653,7 +3645,7 @@ export default function MyVehicleTagsPage() {
                             setCheckoutError(null);
                             setReviewingPackKind(plan.kind);
                           }}
-                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold disabled:opacity-50 ${
+                          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-extrabold disabled:opacity-50 ${
                             isCurrent || isLower
                               ? "border border-zinc-700 bg-zinc-900 text-zinc-300"
                               : "bg-[#D4AF37] text-zinc-950 hover:bg-[#e8c755]"
@@ -3668,49 +3660,70 @@ export default function MyVehicleTagsPage() {
                         </button>
                       </div>
 
-                      {/* Desktop full card layout */}
+                      {/* Desktop clean card layout */}
                       <div className="hidden sm:block">
-                        <div className="mt-2 flex items-baseline gap-2">
+                        <div className="mt-2.5 flex items-baseline gap-2">
                           <span className="text-xs font-semibold text-zinc-500 line-through">
                             {plan.mrp}
                           </span>
-                          <span className="text-2xl font-black text-white">
+                          <span className="text-3xl font-black tracking-tight text-white">
                             {plan.price}
                           </span>
-                          <span className="text-[11px] font-normal text-zinc-400">
+                          <span className="text-[11px] font-medium text-zinc-400">
                             {plan.sub}
                           </span>
                         </div>
-                        <p className="mt-2 flex items-baseline gap-1.5 text-xs">
-                          <span className="text-base font-black text-[#D4AF37]">
-                            {plan.callsCount}
-                          </span>
-                          <span className="font-extrabold text-white">
-                            Masked Calls
-                          </span>
-                        </p>
-                        <ul className="mt-2.5 space-y-1.5">
-                          {plan.points.map((pt, idx) => (
-                            <li
-                              key={idx}
-                              className="flex items-start gap-1.5 text-[11px] text-zinc-300"
+
+                        {/* Hero Quota Box: Masked Calls + Vehicles */}
+                        <div
+                          className={`mt-3.5 grid grid-cols-2 divide-x rounded-xl border p-2.5 text-center ${
+                            isFeatured
+                              ? "divide-[#D4AF37]/25 border-[#D4AF37]/30 bg-zinc-950/80"
+                              : "divide-zinc-800 border-zinc-800/90 bg-zinc-950/75"
+                          }`}
+                        >
+                          <div className="pr-2">
+                            <p
+                              className={`text-2xl font-black leading-none tracking-tight ${
+                                isFeatured ? "text-[#D4AF37]" : "text-white"
+                              }`}
                             >
-                              <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-[#D4AF37]" />
-                              <span>
-                                {pt.strong && (
-                                  <strong className="font-extrabold text-white">
-                                    {pt.strong}
-                                  </strong>
-                                )}
-                                {pt.rest}
-                              </span>
+                              {plan.callsCount}
+                            </p>
+                            <p className="mt-1 text-[10px] font-semibold text-zinc-400">
+                              Masked Calls
+                            </p>
+                          </div>
+                          <div className="pl-2">
+                            <p className="text-2xl font-black leading-none tracking-tight text-white">
+                              {plan.slotsCount}
+                            </p>
+                            <p className="mt-1 text-[10px] font-semibold text-zinc-400">
+                              Vehicles
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Clean non-repetitive perks */}
+                        <ul className="mt-3.5 space-y-2">
+                          {[
+                            plan.qrCap,
+                            "Lifetime Push & WhatsApp privacy",
+                            "Separate driver & ICE per vehicle",
+                          ].map((pt) => (
+                            <li
+                              key={pt}
+                              className="flex items-start gap-2 text-[11px] text-zinc-300"
+                            >
+                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                              <span>{pt}</span>
                             </li>
                           ))}
                         </ul>
+
                         {isUpgrade && (
-                          <p className="mt-2.5 text-[10px] font-semibold text-emerald-300">
-                            Upgrades slots + adds {plan.callsLabel} to your
-                            existing wallet.
+                          <p className="mt-3 rounded-lg bg-emerald-500/10 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-300">
+                            +{plan.callsCount} calls added to your existing wallet
                           </p>
                         )}
                       </div>
@@ -3724,10 +3737,12 @@ export default function MyVehicleTagsPage() {
                         setCheckoutError(null);
                         setReviewingPackKind(plan.kind);
                       }}
-                      className={`mt-4 hidden items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold disabled:opacity-50 sm:inline-flex ${
+                      className={`mt-4 hidden items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-extrabold transition disabled:opacity-50 sm:inline-flex ${
                         isCurrent || isLower
                           ? "border border-zinc-700 bg-zinc-900 text-zinc-300"
-                          : "bg-[#D4AF37] text-zinc-950 hover:bg-[#e8c755]"
+                          : isFeatured
+                            ? "bg-[#D4AF37] text-zinc-950 hover:bg-[#e8c755]"
+                            : "border border-[#D4AF37]/45 bg-[#D4AF37]/15 text-[#D4AF37] hover:bg-[#D4AF37] hover:text-zinc-950"
                       }`}
                     >
                       {checkoutLoadingKind === plan.kind ? (
