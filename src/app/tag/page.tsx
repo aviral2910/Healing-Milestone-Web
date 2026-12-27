@@ -1607,9 +1607,9 @@ export default function MyVehicleTagsPage() {
 
   return (
     <AwarenessShell>
-      <div className="mx-auto max-w-4xl px-5 py-7 sm:px-8">
+      <div className="mx-auto max-w-4xl px-3.5 py-5 sm:px-8 sm:py-7">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div>
             <p className="text-[11px] font-bold tracking-widest text-[#D4AF37] uppercase">
               Vehicle Safety &amp; Driver Alert
@@ -1639,7 +1639,7 @@ export default function MyVehicleTagsPage() {
                 }
                 router.push("/tag/new");
               }}
-              className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755]"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-5 py-3 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755] sm:w-auto sm:py-2.5"
             >
               <Plus className="h-4 w-4" />
               <span>Generate New Tag</span>
@@ -1800,7 +1800,7 @@ export default function MyVehicleTagsPage() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -1815,7 +1815,7 @@ export default function MyVehicleTagsPage() {
                       );
                       setPlansModalOpen(true);
                     }}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition ${
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-extrabold transition sm:py-1.5 ${
                       privacyPlan?.isActive
                         ? "bg-[#D4AF37]/15 text-[#F5DC84] ring-1 ring-[#D4AF37]/40 hover:bg-[#D4AF37]/25"
                         : "bg-gradient-to-r from-[#D4AF37] via-[#ECC95E] to-[#C89B2B] text-zinc-950 shadow-sm hover:brightness-110"
@@ -1853,7 +1853,7 @@ export default function MyVehicleTagsPage() {
                       );
                       setStickerModalOpen(true);
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white/[0.06] px-3.5 py-1.5 text-xs font-bold text-zinc-100 ring-1 ring-white/12 transition hover:bg-white/[0.10] hover:ring-[#D4AF37]/40"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white/[0.06] px-3.5 py-2 text-xs font-bold text-zinc-100 ring-1 ring-white/12 transition hover:bg-white/[0.10] hover:ring-[#D4AF37]/40 sm:py-1.5"
                   >
                     <Package className="h-3.5 w-3.5 text-[#D4AF37]" />
                     <span>Order Sticker</span>
@@ -1870,7 +1870,7 @@ export default function MyVehicleTagsPage() {
                       setHistoryInitialTab("purchases");
                       setHistoryModalOpen(true);
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold text-zinc-300 transition hover:bg-white/[0.06] hover:text-white"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-2 text-xs font-semibold text-zinc-300 transition hover:bg-white/[0.06] hover:text-white sm:border-0 sm:bg-transparent sm:py-1.5"
                   >
                     <History className="h-3.5 w-3.5 text-[#D4AF37]/90" />
                     <span>History</span>
@@ -1882,7 +1882,7 @@ export default function MyVehicleTagsPage() {
                   </button>
                   <Link
                     href="/help"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold text-zinc-300 transition hover:bg-white/[0.06] hover:text-white"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-2 text-xs font-semibold text-zinc-300 transition hover:bg-white/[0.06] hover:text-white sm:border-0 sm:bg-transparent sm:py-1.5"
                   >
                     <HelpCircle className="h-3.5 w-3.5 text-[#D4AF37]/90" />
                     <span>Help</span>
@@ -2137,11 +2137,11 @@ export default function MyVehicleTagsPage() {
                   return (
                     <>
                       {/* 3-Tab Switcher */}
-                      <div className="flex flex-wrap gap-2 border-b border-zinc-800 pb-3">
+                      <div className="flex flex-nowrap gap-2 overflow-x-auto border-b border-zinc-800 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible">
                         <button
                           type="button"
                           onClick={() => setActiveTab("vehicles")}
-                          className={`rounded-full px-4 py-2 text-xs font-bold transition ${
+                          className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-bold transition sm:px-4 ${
                             activeTab === "vehicles"
                               ? "bg-[#D4AF37] text-zinc-950"
                               : "border border-zinc-800 bg-zinc-900/75 text-zinc-400 hover:text-white"
@@ -2160,7 +2160,7 @@ export default function MyVehicleTagsPage() {
                         <button
                           type="button"
                           onClick={() => setActiveTab("alerts")}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+                          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-bold transition sm:px-4 ${
                             activeTab === "alerts"
                               ? "bg-[#D4AF37] text-zinc-950"
                               : "border border-zinc-800 bg-zinc-900/75 text-zinc-400 hover:text-white"
@@ -2172,7 +2172,7 @@ export default function MyVehicleTagsPage() {
                         <button
                           type="button"
                           onClick={() => setActiveTab("unassigned")}
-                          className={`rounded-full px-4 py-2 text-xs font-bold transition ${
+                          className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-bold transition sm:px-4 ${
                             activeTab === "unassigned"
                               ? "bg-[#D4AF37] text-zinc-950"
                               : "border border-zinc-800 bg-zinc-900/75 text-zinc-400 hover:text-white"
@@ -2274,7 +2274,7 @@ export default function MyVehicleTagsPage() {
                                       </div>
                                     </div>
 
-                                    <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:gap-2.5">
+                                    <div className="flex w-full flex-wrap items-center justify-start gap-1.5 sm:justify-end sm:gap-2.5">
                                       <div className="flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950/70 px-3 py-1">
                                         <span
                                           className={`text-[11px] font-bold ${
@@ -2459,7 +2459,7 @@ export default function MyVehicleTagsPage() {
                                       return (
                                         <div
                                           key={qrItem.tagCode}
-                                          className="flex items-center gap-3.5 rounded-2xl border border-zinc-800 bg-zinc-950/75 p-3"
+                                          className="flex items-center gap-2.5 rounded-2xl border border-zinc-800 bg-zinc-950/75 p-2.5 sm:gap-3.5 sm:p-3"
                                         >
                                           <div className="flex shrink-0 flex-col items-center rounded-xl bg-white p-2">
                                             <QRCode value={scanUrl} size={64} />
@@ -2474,14 +2474,14 @@ export default function MyVehicleTagsPage() {
                                                 onClick={() =>
                                                   handleOpenCardModal(qrItem)
                                                 }
-                                                className="inline-flex items-center gap-1 rounded-full bg-[#D4AF37]/15 px-2.5 py-1 text-[11px] font-bold text-[#D4AF37] hover:bg-[#D4AF37]/25"
+                                                className="inline-flex items-center gap-1 rounded-full bg-[#D4AF37]/15 px-2 py-1 text-[11px] font-bold text-[#D4AF37] hover:bg-[#D4AF37]/25 sm:px-2.5"
                                               >
                                                 <Download className="h-3 w-3" />
                                                 <span>Print</span>
                                               </button>
                                               <Link
                                                 href={`/tag/${qrItem.tagCode}`}
-                                                className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-2.5 py-1 text-[11px] font-semibold text-zinc-300 hover:text-white"
+                                                className="inline-flex items-center gap-1 rounded-full border border-zinc-700 px-2 py-1 text-[11px] font-semibold text-zinc-300 hover:text-white sm:px-2.5"
                                               >
                                                 <ExternalLink className="h-3 w-3" />
                                                 <span>Preview</span>
@@ -2491,7 +2491,7 @@ export default function MyVehicleTagsPage() {
                                                 onClick={() =>
                                                   setConfirmReleaseTag(qrItem)
                                                 }
-                                                className="inline-flex items-center gap-1 rounded-full border border-zinc-800 px-2.5 py-1 text-[11px] font-semibold text-zinc-400 hover:border-amber-500/40 hover:text-amber-300"
+                                                className="inline-flex items-center gap-1 rounded-full border border-zinc-800 px-2 py-1 text-[11px] font-semibold text-zinc-400 hover:border-amber-500/40 hover:text-amber-300 sm:px-2.5"
                                               >
                                                 <Unlink className="h-3 w-3" />
                                                 <span>Discard</span>
@@ -3446,36 +3446,39 @@ export default function MyVehicleTagsPage() {
       {/* Privacy Plans & Top-Up Modal */}
       {plansModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-          <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-[#D4AF37]/25 bg-zinc-950 shadow-[0_24px_80px_-20px_rgba(212,175,55,0.22)] sm:rounded-3xl">
+          <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border-t border-[#D4AF37]/30 bg-zinc-950 shadow-[0_24px_80px_-20px_rgba(212,175,55,0.22)] sm:max-h-[92vh] sm:rounded-3xl sm:border sm:border-[#D4AF37]/25">
             {/* Golden Gradient Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-[#D4AF37]/20 bg-gradient-to-r from-[#D4AF37]/22 via-[#D4AF37]/10 to-zinc-950 px-4 py-4 sm:px-6 sm:py-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#D4AF37]/20 text-[#D4AF37] ring-1 ring-[#D4AF37]/40">
-                  <ShieldCheck className="h-5 w-5" />
+            <div className="border-b border-[#D4AF37]/20 bg-gradient-to-r from-[#D4AF37]/22 via-[#D4AF37]/10 to-zinc-950 px-4 pt-2.5 pb-3.5 sm:px-6 sm:py-4">
+              <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[#D4AF37]/35 sm:hidden" />
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5 sm:gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D4AF37]/20 text-[#D4AF37] ring-1 ring-[#D4AF37]/40 sm:h-10 sm:w-10 sm:rounded-2xl">
+                    <ShieldCheck className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-[15px] font-black leading-tight tracking-tight text-white sm:text-lg sm:leading-normal">
+                      Privacy Shield &amp; Call Wallet
+                    </h3>
+                    <p className="mt-0.5 text-[11px] leading-snug text-zinc-300/85 sm:text-xs sm:leading-normal">
+                      One Privacy Shield protects up to 8 family vehicles —
+                      separate driver numbers &amp; ICE contacts.
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-base font-black tracking-tight text-white sm:text-lg">
-                    Privacy Shield &amp; Call Wallet
-                  </h3>
-                  <p className="mt-0.5 text-[11px] text-zinc-300/85 sm:text-xs">
-                    One Privacy Shield protects up to 8 family vehicles —
-                    separate driver numbers &amp; ICE contacts.
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReviewingPackKind(null);
+                    setPlansModalOpen(false);
+                  }}
+                  className="shrink-0 rounded-full bg-zinc-900/70 p-2 text-zinc-300 transition hover:bg-zinc-800 hover:text-white sm:p-1.5"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setReviewingPackKind(null);
-                  setPlansModalOpen(false);
-                }}
-                className="rounded-full bg-zinc-900/70 p-1.5 text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
             </div>
 
-            <div className="overflow-y-auto overscroll-contain p-4 sm:p-5">
+            <div className="overflow-y-auto overscroll-contain px-3.5 pt-3.5 pb-6 sm:p-5">
             {checkoutError && (
               <p className="mb-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
                 {checkoutError}
@@ -3496,13 +3499,13 @@ export default function MyVehicleTagsPage() {
             ) : (
               <>
             {/* 3-Tab Switcher: Segmented control on mobile */}
-            <div className="grid grid-cols-3 gap-1 rounded-xl border border-zinc-800 bg-zinc-900/90 p-1 sm:inline-flex sm:gap-1.5 sm:rounded-full">
+            <div className="grid grid-cols-3 gap-1 rounded-2xl border border-zinc-800/90 bg-zinc-900/90 p-1 sm:inline-flex sm:gap-1.5 sm:rounded-full sm:border-zinc-800">
               <button
                 type="button"
                 onClick={() => setPlansModalTab("plans")}
-                className={`rounded-lg px-2.5 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
+                className={`whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
                   plansModalTab === "plans"
-                    ? "bg-[#D4AF37] text-zinc-950"
+                    ? "bg-[#D4AF37] text-zinc-950 shadow-[0_2px_10px_-2px_rgba(212,175,55,0.45)] sm:shadow-none"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -3511,9 +3514,9 @@ export default function MyVehicleTagsPage() {
               <button
                 type="button"
                 onClick={() => setPlansModalTab("topups")}
-                className={`rounded-lg px-2.5 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
+                className={`whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
                   plansModalTab === "topups"
-                    ? "bg-[#D4AF37] text-zinc-950"
+                    ? "bg-[#D4AF37] text-zinc-950 shadow-[0_2px_10px_-2px_rgba(212,175,55,0.45)] sm:shadow-none"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -3522,9 +3525,9 @@ export default function MyVehicleTagsPage() {
               <button
                 type="button"
                 onClick={() => setPlansModalTab("slots")}
-                className={`rounded-lg px-2.5 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
+                className={`whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
                   plansModalTab === "slots"
-                    ? "bg-[#D4AF37] text-zinc-950"
+                    ? "bg-[#D4AF37] text-zinc-950 shadow-[0_2px_10px_-2px_rgba(212,175,55,0.45)] sm:shadow-none"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -3533,9 +3536,9 @@ export default function MyVehicleTagsPage() {
             </div>
 
             {plansModalTab === "plans" && (
-              <div className="mt-4 space-y-3">
+              <div className="mt-3 space-y-3 sm:mt-4">
                 {/* Shared benefits strip */}
-                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-2xl border border-zinc-800/80 bg-zinc-900/45 px-3.5 py-2.5 text-[11px] text-zinc-300">
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-xl border border-zinc-800/80 bg-zinc-900/45 px-2.5 py-2 text-[10.5px] text-zinc-300 sm:justify-start sm:gap-x-3.5 sm:gap-y-1 sm:rounded-2xl sm:px-3.5 sm:py-2.5 sm:text-[11px]">
                   <span className="inline-flex items-center gap-1">
                     <CheckCircle2 className="h-3 w-3 text-[#D4AF37]" />
                     Hides phone &amp; WhatsApp
@@ -3625,18 +3628,11 @@ export default function MyVehicleTagsPage() {
                       : isUpgrade
                         ? `Upgrade to ${plan.shortName}`
                         : `Select ${plan.shortName}`;
-                  const mobileCtaLabel = isCurrent
-                    ? "Current"
-                    : isLower
-                      ? "Included"
-                      : isUpgrade
-                        ? "Upgrade"
-                        : "Select";
 
                   return (
                   <div
                     key={plan.kind}
-                    className={`flex flex-col justify-between rounded-2xl border p-4 transition ${
+                    className={`flex flex-col justify-between rounded-2xl border p-3.5 transition sm:p-4 ${
                       isCurrent
                         ? "border-emerald-500/60 bg-gradient-to-b from-emerald-500/12 via-zinc-900/80 to-zinc-950"
                         : isFeatured
@@ -3662,51 +3658,80 @@ export default function MyVehicleTagsPage() {
                         </span>
                       </div>
 
-                      {/* Mobile compact row */}
-                      <div className="mt-3 flex items-center justify-between gap-3 sm:hidden">
-                        <div className="space-y-1">
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-xs text-zinc-500 line-through">
+                      {/* Mobile premium card layout */}
+                      <div className="mt-2.5 sm:hidden">
+                        {/* Price + Hero 2-Column Quota Box side-by-side */}
+                        <div className="flex items-center gap-3">
+                          <div className="min-w-[84px] shrink-0">
+                            <span className="block text-[11px] font-semibold leading-none text-zinc-500 line-through">
                               {plan.mrp}
                             </span>
-                            <span className="text-2xl font-black text-white">
+                            <span className="mt-0.5 block text-[28px] font-black leading-none tracking-tight text-white">
                               {plan.price}
                             </span>
-                            <span className="text-[10px] text-zinc-400">
+                            <span className="mt-1 block text-[10px] font-medium text-zinc-400">
                               {plan.sub}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2 text-xs">
-                            <span className="rounded-md bg-zinc-950/90 px-2 py-0.5 font-extrabold text-[#D4AF37] ring-1 ring-zinc-800">
-                              {plan.callsCount} Calls
-                            </span>
-                            <span className="rounded-md bg-zinc-950/90 px-2 py-0.5 font-bold text-zinc-200 ring-1 ring-zinc-800">
-                              {plan.slotsLabel}
-                            </span>
+
+                          <div
+                            className={`grid flex-1 grid-cols-2 divide-x rounded-xl border px-1.5 py-2.5 text-center ${
+                              isFeatured
+                                ? "divide-[#D4AF37]/25 border-[#D4AF37]/35 bg-zinc-950/85"
+                                : isCurrent
+                                  ? "divide-emerald-500/20 border-emerald-500/25 bg-zinc-950/75"
+                                  : "divide-zinc-800 border-zinc-800/90 bg-zinc-950/80"
+                            }`}
+                          >
+                            <div className="px-1">
+                              <p
+                                className={`text-xl font-black leading-none tracking-tight ${
+                                  isFeatured ? "text-[#D4AF37]" : "text-white"
+                                }`}
+                              >
+                                {plan.callsCount}
+                              </p>
+                              <p className="mt-1 text-[9.5px] font-semibold text-zinc-400">
+                                Masked Calls
+                              </p>
+                            </div>
+                            <div className="px-1">
+                              <p className="text-xl font-black leading-none tracking-tight text-white">
+                                {plan.slotsCount}
+                              </p>
+                              <p className="mt-1 text-[9.5px] font-semibold text-zinc-400">
+                                Vehicles
+                              </p>
+                            </div>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          disabled={
-                            checkoutLoadingKind !== null || isCurrent || isLower
-                          }
-                          onClick={() => {
-                            setCheckoutError(null);
-                            setReviewingPackKind(plan.kind);
-                          }}
-                          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-xs font-extrabold disabled:opacity-50 ${
-                            isCurrent || isLower
-                              ? "border border-zinc-700 bg-zinc-900 text-zinc-300"
-                              : "bg-[#D4AF37] text-zinc-950 hover:bg-[#e8c755]"
-                          }`}
-                        >
-                          {checkoutLoadingKind === plan.kind ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : !isCurrent && !isLower ? (
-                            <CreditCard className="h-3.5 w-3.5" />
-                          ) : null}
-                          <span>{mobileCtaLabel}</span>
-                        </button>
+
+                        {/* Crisp key perks matching laptop */}
+                        <ul className="mt-2.5 space-y-1.5 border-t border-white/[0.06] pt-2.5">
+                          {[
+                            plan.qrCap,
+                            "Lifetime Push & WhatsApp privacy",
+                            "Separate driver & ICE per vehicle",
+                          ].map((pt) => (
+                            <li
+                              key={pt}
+                              className="flex items-center gap-2 text-[11px] text-zinc-300"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                              <span>{pt}</span>
+                            </li>
+                          ))}
+                        </ul>
+
+                        {isUpgrade && (
+                          <p className="mt-2.5 flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-[10.5px] font-semibold text-emerald-300">
+                            <Sparkles className="h-3 w-3 shrink-0 text-emerald-400" />
+                            <span>
+                              +{plan.callsCount} calls added to your existing
+                              wallet
+                            </span>
+                          </p>
+                        )}
                       </div>
 
                       {/* Desktop clean card layout */}
@@ -3786,7 +3811,7 @@ export default function MyVehicleTagsPage() {
                         setCheckoutError(null);
                         setReviewingPackKind(plan.kind);
                       }}
-                      className={`mt-4 hidden items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-extrabold transition disabled:opacity-50 sm:inline-flex ${
+                      className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-extrabold transition disabled:opacity-50 sm:mt-4 sm:w-auto ${
                         isCurrent || isLower
                           ? "border border-zinc-700 bg-zinc-900 text-zinc-300"
                           : isFeatured
@@ -3809,7 +3834,7 @@ export default function MyVehicleTagsPage() {
             )}
 
             {plansModalTab === "topups" && (
-              <div className="mt-4">
+              <div className="mt-3.5 sm:mt-4">
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -3887,17 +3912,18 @@ export default function MyVehicleTagsPage() {
                             setCheckoutError(null);
                             setReviewingPackKind(t.kind);
                           }}
-                          className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-3.5 text-left transition duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0 ${
+                          className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border px-3.5 py-3 text-left transition duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0 sm:p-3.5 ${
                             isGold
-                              ? "border-[#D4AF37]/60 bg-gradient-to-b from-[#D4AF37]/14 via-zinc-900/90 to-zinc-950 shadow-[0_0_20px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37]"
+                              ? "border-[#D4AF37]/60 bg-gradient-to-r from-[#D4AF37]/14 via-zinc-900/90 to-zinc-950 shadow-[0_0_20px_-10px_rgba(212,175,55,0.45)] hover:border-[#D4AF37] sm:bg-gradient-to-b"
                               : isEmerald
-                                ? "border-emerald-500/50 bg-gradient-to-b from-emerald-500/12 via-zinc-900/90 to-zinc-950 shadow-[0_0_20px_-10px_rgba(16,185,129,0.35)] hover:border-emerald-400"
+                                ? "border-emerald-500/50 bg-gradient-to-r from-emerald-500/12 via-zinc-900/90 to-zinc-950 shadow-[0_0_20px_-10px_rgba(16,185,129,0.35)] hover:border-emerald-400 sm:bg-gradient-to-b"
                                 : "border-zinc-800 bg-zinc-900/60 hover:border-[#D4AF37]/50"
                           }`}
                         >
-                          <div>
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-baseline gap-1.5">
+                          {/* Mobile compact horizontal row */}
+                          <div className="flex w-full items-center justify-between gap-3 sm:hidden">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <span
                                   className={`text-2xl font-black leading-none tracking-tight ${
                                     isGold
@@ -3909,53 +3935,118 @@ export default function MyVehicleTagsPage() {
                                 >
                                   {t.count}
                                 </span>
-                                <span className="text-xs font-bold text-zinc-200">
+                                <span className="text-xs font-extrabold text-zinc-200">
                                   {t.subtitle}
+                                </span>
+                                <span
+                                  className={`shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
+                                    isGold
+                                      ? "bg-[#D4AF37] text-zinc-950"
+                                      : isEmerald
+                                        ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40"
+                                        : "bg-zinc-800 text-zinc-300"
+                                  }`}
+                                >
+                                  {t.tag}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-[10.5px] text-zinc-400">
+                                Unanswered = ₹0 &bull; No expiry
+                              </p>
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-2.5">
+                              <div className="text-right">
+                                <span className="block text-[10px] leading-none text-zinc-500 line-through">
+                                  {t.mrp}
+                                </span>
+                                <span className="text-base font-black text-white">
+                                  {t.price}
                                 </span>
                               </div>
                               <span
-                                className={`shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
-                                  isGold
-                                    ? "bg-[#D4AF37] text-zinc-950"
-                                    : isEmerald
-                                      ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40"
-                                      : "bg-zinc-800 text-zinc-300"
+                                className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition ${
+                                  isGold || isEmerald
+                                    ? "bg-[#D4AF37] text-zinc-950 group-hover:bg-[#e8c755]"
+                                    : "border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-zinc-950"
                                 }`}
                               >
-                                {t.tag}
+                                {checkoutLoadingKind === t.kind ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <>
+                                    <CreditCard className="h-3 w-3" />
+                                    <span>Buy</span>
+                                  </>
+                                )}
                               </span>
                             </div>
-
-                            <p className="mt-1.5 text-[10.5px] text-zinc-400">
-                              Unanswered = ₹0 &bull; No expiry
-                            </p>
                           </div>
 
-                          <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-2.5">
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-[11px] text-zinc-500 line-through">
-                                {t.mrp}
-                              </span>
-                              <span className="text-base font-black text-white">
-                                {t.price}
+                          {/* Desktop vertical card */}
+                          <div className="hidden sm:flex sm:h-full sm:w-full sm:flex-col sm:justify-between">
+                            <div>
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-baseline gap-1.5">
+                                  <span
+                                    className={`text-2xl font-black leading-none tracking-tight ${
+                                      isGold
+                                        ? "text-[#D4AF37]"
+                                        : isEmerald
+                                          ? "text-emerald-300"
+                                          : "text-white"
+                                    }`}
+                                  >
+                                    {t.count}
+                                  </span>
+                                  <span className="text-xs font-bold text-zinc-200">
+                                    {t.subtitle}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
+                                    isGold
+                                      ? "bg-[#D4AF37] text-zinc-950"
+                                      : isEmerald
+                                        ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40"
+                                        : "bg-zinc-800 text-zinc-300"
+                                  }`}
+                                >
+                                  {t.tag}
+                                </span>
+                              </div>
+
+                              <p className="mt-1.5 text-[10.5px] text-zinc-400">
+                                Unanswered = ₹0 &bull; No expiry
+                              </p>
+                            </div>
+
+                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-2.5">
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-[11px] text-zinc-500 line-through">
+                                  {t.mrp}
+                                </span>
+                                <span className="text-base font-black text-white">
+                                  {t.price}
+                                </span>
+                              </div>
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
+                                  isGold || isEmerald
+                                    ? "bg-[#D4AF37] text-zinc-950 group-hover:bg-[#e8c755]"
+                                    : "border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-zinc-950"
+                                }`}
+                              >
+                                {checkoutLoadingKind === t.kind ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <>
+                                    <CreditCard className="h-3 w-3" />
+                                    <span>Buy</span>
+                                  </>
+                                )}
                               </span>
                             </div>
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
-                                isGold || isEmerald
-                                  ? "bg-[#D4AF37] text-zinc-950 group-hover:bg-[#e8c755]"
-                                  : "border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-zinc-950"
-                              }`}
-                            >
-                              {checkoutLoadingKind === t.kind ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : (
-                                <>
-                                  <CreditCard className="h-3 w-3" />
-                                  <span>Buy</span>
-                                </>
-                              )}
-                            </span>
                           </div>
                         </button>
                       );
@@ -3966,7 +4057,7 @@ export default function MyVehicleTagsPage() {
             )}
 
             {plansModalTab === "slots" && (
-              <div className="mt-4">
+              <div className="mt-3.5 sm:mt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h4 className="flex items-center gap-2 text-xs font-extrabold tracking-wide text-white uppercase">
@@ -4029,7 +4120,7 @@ export default function MyVehicleTagsPage() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`text-lg font-black leading-none ${
+                            className={`text-xl font-black leading-none sm:text-lg ${
                               slot.featured ? "text-[#D4AF37]" : "text-white"
                             }`}
                           >
@@ -4063,7 +4154,7 @@ export default function MyVehicleTagsPage() {
                           </span>
                         </div>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-extrabold transition ${
+                          className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition sm:px-3 sm:py-1 ${
                             slot.featured
                               ? "bg-[#D4AF37] text-zinc-950 group-hover:bg-[#e8c755]"
                               : "border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37] group-hover:bg-[#D4AF37] group-hover:text-zinc-950"

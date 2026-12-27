@@ -2109,36 +2109,41 @@ export default function PublicVehicleTagPage() {
       {/* Privacy Shield Upgrade Bottomsheet (Owner Preview) */}
       {privacyModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-800 bg-zinc-950 p-5 sm:rounded-3xl sm:p-6">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#D4AF37]/15 text-[#D4AF37]">
-                  <ShieldCheck className="h-5 w-5" />
+          <div className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border-t border-[#D4AF37]/30 bg-zinc-950 shadow-[0_24px_80px_-20px_rgba(212,175,55,0.22)] sm:max-h-[92vh] sm:rounded-3xl sm:border sm:border-[#D4AF37]/25">
+            {/* Golden Gradient Header */}
+            <div className="border-b border-[#D4AF37]/20 bg-gradient-to-r from-[#D4AF37]/22 via-[#D4AF37]/10 to-zinc-950 px-4 pt-2.5 pb-3.5 sm:px-6 sm:py-4">
+              <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[#D4AF37]/35 sm:hidden" />
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5 sm:gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D4AF37]/20 text-[#D4AF37] ring-1 ring-[#D4AF37]/40 sm:h-10 sm:w-10 sm:rounded-2xl">
+                    <ShieldCheck className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-[15px] font-black leading-tight tracking-tight text-white sm:text-lg">
+                      Unlock Privacy Shield
+                    </h2>
+                    <p className="mt-0.5 text-[11px] leading-snug text-zinc-300/85">
+                      One Privacy Shield protects up to 8 family vehicles —
+                      lifetime Push &amp; WhatsApp privacy + masked calls.
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-base font-extrabold text-white sm:text-lg">
-                    Unlock Privacy Shield
-                  </h2>
-                  <p className="text-[11px] text-zinc-400">
-                    One Privacy Shield protects up to 8 family vehicles —
-                    lifetime Push &amp; WhatsApp privacy + masked call credits.
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReviewingPackKind(null);
+                    setPrivacyModalOpen(false);
+                  }}
+                  className="shrink-0 rounded-full bg-zinc-900/70 p-2 text-zinc-300 transition hover:bg-zinc-800 hover:text-white sm:p-1.5"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setReviewingPackKind(null);
-                  setPrivacyModalOpen(false);
-                }}
-                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
             </div>
 
+            <div className="overflow-y-auto overscroll-contain px-3.5 pt-3.5 pb-6 sm:p-5">
             {privacyModalError && (
-              <p className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+              <p className="mb-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
                 {privacyModalError}
               </p>
             )}
@@ -2156,65 +2161,144 @@ export default function PublicVehicleTagPage() {
               />
             ) : (
               <>
-            <p className="mt-3 text-[11px] font-semibold text-emerald-300/90">
-              Only answered calls use a credit &bull; Unanswered calls are ₹0 &bull; Credits never expire
-            </p>
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-xl border border-zinc-800/80 bg-zinc-900/45 px-2.5 py-2 text-[10.5px] text-zinc-300">
+              <span className="inline-flex items-center gap-1">
+                <CheckCircle2 className="h-3 w-3 text-[#D4AF37]" />
+                Hides phone &amp; WhatsApp
+              </span>
+              <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
+                <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                Unanswered calls = ₹0
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <CheckCircle2 className="h-3 w-3 text-[#D4AF37]" />
+                Never expires
+              </span>
+            </div>
 
-            <div className="mt-3 space-y-2.5">
+            <div className="mt-3 space-y-3">
               {[
                 {
                   kind: "privacy_starter",
                   name: "Shield Plus",
+                  shortName: "Plus",
                   mrp: "₹149",
                   price: "₹99",
                   badge: "Save ₹50",
-                  vehicles: "3 Family Vehicles",
-                  calls: "20 Masked Calls",
+                  badgeTone: "emerald",
+                  slotsCount: "3",
+                  callsCount: "20",
+                  qrCap: "Up to 6 QR tags (2/vehicle)",
                 },
                 {
                   kind: "privacy_plus",
                   name: "Shield Pro",
+                  shortName: "Pro",
                   mrp: "₹349",
                   price: "₹199",
                   badge: "Most Popular",
-                  vehicles: "5 Family Vehicles",
-                  calls: "75 Masked Calls",
+                  badgeTone: "gold",
+                  slotsCount: "5",
+                  callsCount: "75",
+                  qrCap: "Up to 10 QR tags (2/vehicle)",
                 },
                 {
                   kind: "privacy_pro",
                   name: "Shield Ultra",
+                  shortName: "Ultra",
                   mrp: "₹799",
                   price: "₹449",
-                  badge: "Best Value",
-                  vehicles: "8 Family Vehicles",
-                  calls: "200 Masked Calls",
+                  badge: "44% OFF",
+                  badgeTone: "emerald",
+                  slotsCount: "8",
+                  callsCount: "200",
+                  qrCap: "Up to 16 QR tags (2/vehicle)",
                 },
-              ].map((pack) => (
+              ].map((pack) => {
+                const isFeatured = pack.kind === "privacy_plus";
+                return (
                 <div
                   key={pack.kind}
-                  className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 ${
-                    pack.kind === "privacy_plus"
-                      ? "border-[#D4AF37]/60 bg-[#D4AF37]/10"
-                      : "border-zinc-800 bg-zinc-900/70"
+                  className={`rounded-2xl border p-3.5 transition ${
+                    isFeatured
+                      ? "border-[#D4AF37]/70 bg-gradient-to-b from-[#D4AF37]/14 via-zinc-900/90 to-zinc-950 shadow-[0_0_28px_-12px_rgba(212,175,55,0.45)]"
+                      : "border-zinc-800 bg-zinc-900/65"
                   }`}
                 >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-extrabold text-white">
-                        {pack.name}
+                  <div className="flex items-center justify-between gap-2 whitespace-nowrap">
+                    <span className="text-sm font-extrabold text-white">
+                      {pack.name}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                        pack.badgeTone === "gold"
+                          ? "bg-[#D4AF37] text-zinc-950"
+                          : "bg-emerald-500/15 text-emerald-300"
+                      }`}
+                    >
+                      {pack.badge}
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 flex items-center gap-3">
+                    <div className="min-w-[84px] shrink-0">
+                      <span className="block text-[11px] font-semibold leading-none text-zinc-500 line-through">
+                        {pack.mrp}
                       </span>
-                      <span className="rounded-full bg-[#D4AF37]/20 px-2 py-0.5 text-[10px] font-bold text-[#D4AF37]">
-                        {pack.badge}
+                      <span className="mt-0.5 block text-[28px] font-black leading-none tracking-tight text-white">
+                        {pack.price}
+                      </span>
+                      <span className="mt-1 block text-[10px] font-medium text-zinc-400">
+                        one-time
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-zinc-400">
-                      {pack.vehicles} &bull;{" "}
-                      <strong className="font-extrabold text-white">
-                        {pack.calls}
-                      </strong>{" "}
-                      &bull; Lifetime Push/WA Privacy
-                    </p>
+
+                    <div
+                      className={`grid flex-1 grid-cols-2 divide-x rounded-xl border px-1.5 py-2.5 text-center ${
+                        isFeatured
+                          ? "divide-[#D4AF37]/25 border-[#D4AF37]/35 bg-zinc-950/85"
+                          : "divide-zinc-800 border-zinc-800/90 bg-zinc-950/80"
+                      }`}
+                    >
+                      <div className="px-1">
+                        <p
+                          className={`text-xl font-black leading-none tracking-tight ${
+                            isFeatured ? "text-[#D4AF37]" : "text-white"
+                          }`}
+                        >
+                          {pack.callsCount}
+                        </p>
+                        <p className="mt-1 text-[9.5px] font-semibold text-zinc-400">
+                          Masked Calls
+                        </p>
+                      </div>
+                      <div className="px-1">
+                        <p className="text-xl font-black leading-none tracking-tight text-white">
+                          {pack.slotsCount}
+                        </p>
+                        <p className="mt-1 text-[9.5px] font-semibold text-zinc-400">
+                          Vehicles
+                        </p>
+                      </div>
+                    </div>
                   </div>
+
+                  <ul className="mt-2.5 space-y-1.5 border-t border-white/[0.06] pt-2.5">
+                    {[
+                      pack.qrCap,
+                      "Lifetime Push & WhatsApp privacy",
+                      "Separate driver & ICE per vehicle",
+                    ].map((pt) => (
+                      <li
+                        key={pt}
+                        className="flex items-center gap-2 text-[11px] text-zinc-300"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
+
                   <button
                     type="button"
                     disabled={purchasingPackKind !== null}
@@ -2222,16 +2306,22 @@ export default function PublicVehicleTagPage() {
                       setPrivacyModalError(null);
                       setReviewingPackKind(pack.kind);
                     }}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+                    className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-extrabold transition disabled:opacity-50 ${
+                      isFeatured
+                        ? "bg-[#D4AF37] text-zinc-950 hover:bg-[#e8c755]"
+                        : "border border-[#D4AF37]/45 bg-[#D4AF37]/15 text-[#D4AF37] hover:bg-[#D4AF37] hover:text-zinc-950"
+                    }`}
                   >
                     <CreditCard className="h-3.5 w-3.5" />
-                    <span>{pack.price}</span>
+                    <span>Select {pack.shortName}</span>
                   </button>
                 </div>
-              ))}
+                );
+              })}
             </div>
               </>
             )}
+            </div>
           </div>
         </div>
       )}

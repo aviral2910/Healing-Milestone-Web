@@ -156,10 +156,10 @@ export function DigitalPackInvoice({
         : Car;
 
   return (
-    <div className="mt-4 space-y-4">
+    <div className="mt-1 space-y-3 sm:mt-4 sm:space-y-4">
       {/* Header strip */}
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-3 py-1 text-[11px] font-extrabold text-[#D4AF37]">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#D4AF37]/35 bg-[#D4AF37]/10 px-2.5 py-1 text-[10.5px] font-extrabold text-[#D4AF37] sm:px-3 sm:text-[11px]">
           <Receipt className="h-3.5 w-3.5" />
           <span>Order Summary &amp; Invoice</span>
         </span>
@@ -167,7 +167,7 @@ export function DigitalPackInvoice({
           type="button"
           disabled={loading}
           onClick={onBack}
-          className="inline-flex items-center gap-1 text-xs font-bold text-zinc-400 transition hover:text-white disabled:opacity-50"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-bold text-zinc-400 transition hover:text-white disabled:opacity-50 sm:text-xs"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Change Selection</span>
@@ -175,7 +175,7 @@ export function DigitalPackInvoice({
       </div>
 
       {/* Selected Item Confirmation Card */}
-      <div className="rounded-2xl border border-[#D4AF37]/50 bg-gradient-to-br from-[#D4AF37]/12 via-zinc-900/90 to-zinc-950 p-4">
+      <div className="rounded-2xl border border-[#D4AF37]/50 bg-gradient-to-br from-[#D4AF37]/12 via-zinc-900/90 to-zinc-950 p-3.5 sm:p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#D4AF37]/20 text-[#D4AF37]">
@@ -226,7 +226,7 @@ export function DigitalPackInvoice({
       </div>
 
       {/* Itemized Price Breakup */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3.5 sm:p-4">
         <p className="text-[10px] font-extrabold tracking-wider text-zinc-400 uppercase">
           Price Breakup
         </p>
