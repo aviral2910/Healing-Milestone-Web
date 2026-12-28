@@ -164,6 +164,15 @@ export default function PublicVehicleTagPage() {
   const [claimMode, setClaimMode] = useState<"link" | "new">("new");
   const [selectedLinkVehicle, setSelectedLinkVehicle] = useState<string>("");
   const [discardTagCode, setDiscardTagCode] = useState<string>("");
+  const [singleQrLinkMode, setSingleQrLinkMode] = useState<"keep" | "replace">(
+    "keep"
+  );
+  const [justActivated, setJustActivated] = useState<{
+    tagCode: string;
+    vehicleNumber: string;
+    vehicleLabel: string;
+    replacedTagCode?: string;
+  } | null>(null);
   const [hasPrivacyShield, setHasPrivacyShield] = useState(false);
   const [togglingPrivacy, setTogglingPrivacy] = useState(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
@@ -420,8 +429,8 @@ export default function PublicVehicleTagPage() {
             if (!wasPrivacyActive && resolvedCallerNum) {
               setFirstTimePrivacyActivated(true);
             }
-            // Automatically enable Privacy Mode on this tag if already claimed
-            if (tagData?.status === "active") {
+            // Automatically enable Privacy Mode on this tag if already claimed (or just activated)
+            if (tagData?.status === "active" || Boolean(justActivated)) {
               const patchRes = await fetch(`${API_BASE}/${tagCode}`, {
                 method: "PATCH",
                 headers: {
@@ -1053,6 +1062,12 @@ export default function PublicVehicleTagPage() {
       );
       return;
     }
+    const replaceCode =
+      selectedVehicleGroup.tags.length >= 2
+        ? discardTagCode
+        : singleQrLinkMode === "replace"
+          ? selectedVehicleGroup.tags[0]?.tagCode
+          : undefined;
     const survivingTag =
       selectedVehicleGroup.tags.find((t) => t.tagCode !== discardTagCode) ||
       selectedVehicleGroup.tags[0];
@@ -1070,10 +1085,7 @@ export default function PublicVehicleTagPage() {
           },
           body: JSON.stringify({
             linkToTagCode: survivingTag.tagCode,
-            discardTagCode:
-              selectedVehicleGroup.tags.length >= 2
-                ? discardTagCode
-                : undefined,
+            discardTagCode: replaceCode || undefined,
           }),
         }
       );
@@ -1081,7 +1093,15 @@ export default function PublicVehicleTagPage() {
         const d = await res.json().catch(() => ({}));
         throw new Error(d.detail || "Could not link sticker to vehicle.");
       }
-      router.push("/tag");
+      setClaiming(false);
+      setJustActivated({
+        tagCode,
+        vehicleNumber: selectedVehicleGroup.vehicleNumber,
+        vehicleLabel:
+          selectedVehicleGroup.vehicleLabel ||
+          selectedVehicleGroup.vehicleNumber,
+        replacedTagCode: replaceCode || undefined,
+      });
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Failed to link sticker to vehicle."
@@ -1150,7 +1170,12 @@ export default function PublicVehicleTagPage() {
         const d = await res.json().catch(() => ({}));
         throw new Error(d.detail || "Could not activate tag.");
       }
-      router.push("/tag");
+      setClaiming(false);
+      setJustActivated({
+        tagCode,
+        vehicleNumber: cleanedNum,
+        vehicleLabel: vehicleLabel.trim() || cleanedNum,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to claim tag.");
       setClaiming(false);
@@ -1219,6 +1244,97 @@ export default function PublicVehicleTagPage() {
               >
                 <span>Need Help?</span>
               </Link>
+            </div>
+          </div>
+        ) : justActivated ? (
+          <div className="rounded-3xl border border-emerald-500/40 bg-gradient-to-b from-zinc-900/95 to-zinc-950 p-6 sm:p-8">
+            <div className="text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/15 ring-1 ring-emerald-400/35">
+                <CheckCircle2 className="h-8 w-8 text-emerald-400" />
+              </div>
+              <p className="mt-3 text-[11px] font-extrabold tracking-widest text-emerald-300 uppercase">
+                Sticker Activated &bull; Ready to Stick
+              </p>
+              <h1 className="mt-1.5 text-2xl font-black text-white">
+                {justActivated.vehicleLabel} is Live!
+              </h1>
+              <p className="mt-1 font-mono text-xs text-zinc-400">
+                {justActivated.vehicleNumber} &bull; Sticker{" "}
+                {justActivated.tagCode}
+              </p>
+              <p className="mx-auto mt-3 max-w-md text-xs leading-relaxed text-zinc-300">
+                Peel and stick it cleanly inside your windshield or visor.
+                {justActivated.replacedTagCode
+                  ? ` Your previous QR (${justActivated.replacedTagCode}) has been deactivated — only this physical sticker is active now.`
+                  : " Anyone who scans it can alert you immediately without needing an app."}
+              </p>
+            </div>
+
+            {!hasPrivacyShield ? (
+              <div className="mt-6 rounded-2xl border border-[#D4AF37]/45 bg-gradient-to-br from-[#D4AF37]/16 via-zinc-950 to-zinc-950 p-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D4AF37] text-zinc-950">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-extrabold text-white">
+                      Hide Your Phone Number Forever (₹99 One-Time)
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-zinc-300">
+                      Right now scanners see your real phone &amp; WhatsApp
+                      number. Unlock <strong className="text-[#F5DC84]">Privacy Shield</strong>{" "}
+                      once to route calls privately &mdash; covers up to 3
+                      vehicles (both Car &amp; Bike stickers in your pack).
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        setPrivacyModalError(null);
+                        setReviewingPackKind(null);
+                        setPrivacyModalOpen(true);
+                      }}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#D4AF37] via-[#F3D878] to-[#C89B2B] px-4 py-2 text-xs font-extrabold text-zinc-950 transition hover:brightness-110"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      <span>Unlock Privacy Shield (₹99)</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5 space-y-3">
+                {maskedCallerNumber && (
+                  <SafeCallerContactCard
+                    compact
+                    callerNumber={maskedCallerNumber}
+                    vcardUrl={callerVcardUrl}
+                  />
+                )}
+                <p className="rounded-2xl border border-zinc-800 bg-zinc-900/60 px-4 py-3 text-center text-[11.5px] text-zinc-300">
+                  Have a 2nd sticker in your pack (Bike / Car)? Scan it next
+                  with your camera to link it too!
+                </p>
+              </div>
+            )}
+
+            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+              <Link
+                href="/tag"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+              >
+                <span>Go to My Dashboard</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window !== "undefined") window.location.reload();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900 px-5 py-3 text-xs font-bold text-zinc-200 hover:border-zinc-600 hover:text-white"
+              >
+                <span>Preview Scanner View</span>
+              </button>
             </div>
           </div>
         ) : tagData?.status === "unclaimed" ? (
@@ -1337,11 +1453,56 @@ export default function PublicVehicleTagPage() {
                     </div>
 
                     {selectedVehicleGroup &&
+                      selectedVehicleGroup.tags.length === 1 && (
+                        <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-3.5">
+                          <p className="text-[11px] font-extrabold text-zinc-200">
+                            How should we attach sticker {tagData.tagCode}?
+                          </p>
+                          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <button
+                              type="button"
+                              onClick={() => setSingleQrLinkMode("replace")}
+                              className={`rounded-xl border p-3 text-left transition ${
+                                singleQrLinkMode === "replace"
+                                  ? "border-[#D4AF37] bg-[#D4AF37]/12 text-white"
+                                  : "border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-zinc-700"
+                              }`}
+                            >
+                              <p className="text-xs font-extrabold">
+                                Replace old QR ({selectedVehicleGroup.tags[0].tagCode})
+                              </p>
+                              <p className="mt-0.5 text-[10.5px] leading-snug text-zinc-400">
+                                Best if you printed a temporary digital QR &mdash;
+                                only this physical sticker stays active.
+                              </p>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSingleQrLinkMode("keep")}
+                              className={`rounded-xl border p-3 text-left transition ${
+                                singleQrLinkMode === "keep"
+                                  ? "border-[#D4AF37] bg-[#D4AF37]/12 text-white"
+                                  : "border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-zinc-700"
+                              }`}
+                            >
+                              <p className="text-xs font-extrabold">
+                                Keep both active (2/2 QRs)
+                              </p>
+                              <p className="mt-0.5 text-[10.5px] leading-snug text-zinc-400">
+                                Great for front + rear windshield or keeping a
+                                spare backup QR.
+                              </p>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                    {selectedVehicleGroup &&
                       selectedVehicleGroup.tags.length >= 2 && (
                         <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
                           <p className="text-xs font-extrabold text-amber-200">
                             This vehicle already has 2 QR tags. Pick 1 to
-                            discard (frees 1 slot):
+                            replace with {tagData.tagCode}:
                           </p>
                           <div className="mt-2.5 grid grid-cols-2 gap-2">
                             {selectedVehicleGroup.tags.map((t) => (
@@ -1355,7 +1516,7 @@ export default function PublicVehicleTagPage() {
                                     : "border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-500"
                                 }`}
                               >
-                                Discard {t.tagCode}
+                                Replace {t.tagCode}
                               </button>
                             ))}
                           </div>
@@ -1377,20 +1538,24 @@ export default function PublicVehicleTagPage() {
                       <span>
                         {selectedVehicleGroup &&
                         selectedVehicleGroup.tags.length >= 2
-                          ? `Discard ${discardTagCode || "1"} & Activate ${tagData.tagCode}`
-                          : `Link ${tagData.tagCode} to ${selectedVehicleGroup?.vehicleLabel || selectedVehicleGroup?.vehicleNumber || "Vehicle"}`}
+                          ? `Replace ${discardTagCode || "1"} with ${tagData.tagCode}`
+                          : selectedVehicleGroup &&
+                              selectedVehicleGroup.tags.length === 1 &&
+                              singleQrLinkMode === "replace"
+                            ? `Replace ${selectedVehicleGroup.tags[0].tagCode} with ${tagData.tagCode}`
+                            : `Link ${tagData.tagCode} to ${selectedVehicleGroup?.vehicleLabel || selectedVehicleGroup?.vehicleNumber || "Vehicle"}`}
                       </span>
                     </button>
                   </div>
                 ) : slotUsage && slotUsage.used >= slotUsage.max ? (
                   <div className="mt-2 rounded-2xl border border-[#D4AF37]/35 bg-[#D4AF37]/10 p-5 text-center">
                     <p className="text-sm font-extrabold text-[#D4AF37]">
-                      All Vehicle Slots Used ({slotUsage.used} / {slotUsage.max})
+                      Vehicle Limit Reached ({slotUsage.used} of {slotUsage.max})
                     </p>
                     <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
-                      You&apos;ve used all {slotUsage.max} Vehicle Slots on your
-                      account (each vehicle allows up to 2 QRs). Add +2 Vehicle
-                      Slots from ₹49, or switch to{" "}
+                      You&apos;ve registered all {slotUsage.max} vehicles on
+                      your current plan (each vehicle allows up to 2 QRs). Add
+                      +2 extra family vehicles from ₹49, or switch to{" "}
                       <strong>Link to Existing Vehicle</strong> to add or
                       replace a QR on an existing vehicle.
                     </p>
@@ -1399,7 +1564,7 @@ export default function PublicVehicleTagPage() {
                         href="/tag?addSlots=1"
                         className="inline-flex items-center rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
                       >
-                        + Add Vehicle Slots (from ₹49)
+                        + Add Extra Vehicles (from ₹49)
                       </Link>
                       <Link
                         href="/tag?upgrade=1"

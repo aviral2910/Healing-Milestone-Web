@@ -3,14 +3,18 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import QRCode from "react-qr-code";
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Download,
   HeartPulse,
   Loader2,
   LogIn,
+  Package,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
@@ -35,6 +39,12 @@ export default function NewVehicleTagPage() {
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [creating, setCreating] = useState(false);
+  const [createdTag, setCreatedTag] = useState<{
+    tagCode: string;
+    vehicleNumber: string;
+    vehicleLabel: string;
+    showPhone: boolean;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [vehicleNumber, setVehicleNumber] = useState("");
@@ -167,6 +177,20 @@ export default function NewVehicleTagPage() {
         const d = await res.json().catch(() => ({}));
         throw new Error(d.detail || "Could not create tag.");
       }
+      const data = await res.json().catch(() => ({}));
+      const t = data?.tag;
+      if (t?.tagCode) {
+        setCreatedTag({
+          tagCode: String(t.tagCode),
+          vehicleNumber: String(t.vehicleNumber || normalizedNum),
+          vehicleLabel: String(
+            t.vehicleLabel || vehicleLabel.trim() || normalizedNum
+          ),
+          showPhone: t.showPhone !== undefined ? Boolean(t.showPhone) : !privacyMode,
+        });
+        setCreating(false);
+        return;
+      }
       router.push("/tag");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to create tag.");
@@ -207,26 +231,143 @@ export default function NewVehicleTagPage() {
               <span>Sign in with Google</span>
             </button>
           </div>
+        ) : createdTag ? (
+          <div className="mt-6 rounded-3xl border border-emerald-500/35 bg-gradient-to-b from-zinc-900/95 to-zinc-950 p-6 sm:p-8">
+            <div className="text-center">
+              <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-[11px] font-extrabold text-emerald-300">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>VEHICLE QR IS LIVE</span>
+              </div>
+              <h1 className="mt-3 text-2xl font-black text-white">
+                {createdTag.vehicleLabel} is Protected!
+              </h1>
+              <p className="mt-1 font-mono text-xs text-zinc-400">
+                {createdTag.vehicleNumber} &bull; Tag {createdTag.tagCode}
+              </p>
+
+              {/* Live Scannable QR Preview */}
+              <div className="mx-auto mt-5 inline-flex flex-col items-center rounded-2xl border border-[#D4AF37]/40 bg-white p-3.5 shadow-[0_12px_36px_rgba(0,0,0,0.5)]">
+                <QRCode
+                  value={`https://healingmilestones.in/tag/${createdTag.tagCode}`}
+                  size={156}
+                  bgColor="#FFFFFF"
+                  fgColor="#09090B"
+                />
+                <span className="mt-2 font-mono text-[10px] font-extrabold tracking-widest text-zinc-800">
+                  {createdTag.tagCode}
+                </span>
+              </div>
+            </div>
+
+            {/* Clear "What Next?" Action Cards */}
+            <div className="mt-6 space-y-2.5">
+              <p className="text-[11px] font-extrabold tracking-widest text-[#D4AF37] uppercase">
+                What would you like to do next?
+              </p>
+
+              {/* Step A: Download & Print Free */}
+              <Link
+                href={`/tag?printTag=${encodeURIComponent(createdTag.tagCode)}`}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/75 p-3.5 transition hover:border-[#D4AF37]/50 hover:bg-zinc-900"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-white">
+                    <Download className="h-4.5 w-4.5 text-[#F5DC84]" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-extrabold text-white">
+                      Download &amp; Print Free Today
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-zinc-400">
+                      Save your windshield card &amp; print at home right away.
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-zinc-400" />
+              </Link>
+
+              {/* Step B: Order Waterproof Physical Sticker */}
+              <Link
+                href="/tag?orderSticker=1"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/75 p-3.5 transition hover:border-[#D4AF37]/50 hover:bg-zinc-900"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D4AF37]/15 text-[#F5DC84]">
+                    <Package className="h-4.5 w-4.5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-extrabold text-white">
+                      Order Waterproof Vinyl Sticker (Delivered)
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-snug text-zinc-400">
+                      Arrives ready to stick &mdash; scan on delivery to link or
+                      replace this digital QR in 1 tap (no extra vehicle slot
+                      used).
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#F5DC84]" />
+              </Link>
+
+              {/* Step C: Hide Phone Number (if still on Free mode) */}
+              {!hasPrivacyShield && (
+                <Link
+                  href="/tag?upgrade=1"
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-[#D4AF37]/45 bg-gradient-to-r from-[#D4AF37]/18 via-[#D4AF37]/8 to-zinc-950 p-3.5 transition hover:border-[#D4AF37]"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D4AF37] text-zinc-950">
+                      <Sparkles className="h-4.5 w-4.5" />
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-xs font-extrabold text-white">
+                          Hide My Phone Number (₹99 One-Time)
+                        </p>
+                        <span className="rounded-full bg-[#D4AF37]/20 px-2 py-0.5 text-[9.5px] font-black text-[#F5DC84]">
+                          Recommended
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] leading-snug text-zinc-300">
+                        Right now scanners see your real phone number. Unlock
+                        Privacy Shield once to keep it hidden forever (up to 3
+                        vehicles).
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#F5DC84]" />
+                </Link>
+              )}
+            </div>
+
+            <Link
+              href="/tag"
+              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+            >
+              <span>Go to My Dashboard</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         ) : slotUsage &&
           slotUsage.used >= slotUsage.max &&
           !slotUsage.hasReusable ? (
           <div className="mt-8 rounded-3xl border border-[rgba(212,175,55,0.35)] bg-zinc-900/85 p-8 text-center">
             <ShieldCheck className="mx-auto h-12 w-12 text-[#D4AF37]" />
             <h1 className="mt-4 text-xl font-extrabold text-white">
-              All Vehicle Slots Used ({slotUsage.used} / {slotUsage.max})
+              Vehicle Limit Reached ({slotUsage.used} of {slotUsage.max})
             </h1>
             <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-zinc-300">
-              You&apos;ve used all {slotUsage.max} Vehicle Slots on your
-              account (each vehicle allows up to 2 QRs). Add +2 Vehicle Slots for
-              ₹49 (or +5 for ₹99), or unlock a Privacy Shield pack for more
-              vehicle slots + masked calls.
+              You&apos;ve registered all {slotUsage.max} vehicles included in
+              your current plan (each vehicle supports up to 2 QRs). Add +2
+              extra family vehicles for ₹49, or unlock a Privacy Shield pack for
+              up to 8 vehicles + private masked calls.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
                 href="/tag?addSlots=1"
                 className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
               >
-                <span>+ Add Vehicle Slots (from ₹49)</span>
+                <span>+ Add Extra Vehicles (from ₹49)</span>
               </Link>
               <Link
                 href="/tag?upgrade=1"

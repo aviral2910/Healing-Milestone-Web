@@ -171,6 +171,11 @@ export default function MyVehicleTagsPage() {
   const { user, loading: authLoading, loginWithGoogle } = useAuth();
   const [tags, setTags] = useState<OwnerTag[]>([]);
   const [loading, setLoading] = useState(false);
+  const [tagsLoaded, setTagsLoaded] = useState(false);
+  const [searchPanelOpen, setSearchPanelOpen] = useState(false);
+  const [pendingPrintTagCode, setPendingPrintTagCode] = useState<string | null>(
+    null
+  );
   const [error, setError] = useState<string | null>(null);
 
   // Per-vehicle DND Mode state
@@ -769,6 +774,26 @@ export default function MyVehicleTagsPage() {
     } catch {}
   };
 
+  const openOrderStickerFlow = () => {
+    setCheckoutError(null);
+    setCheckoutMessage(null);
+    if (!selectedOrderTagCode && tags.length > 0) {
+      setSelectedOrderTagCode(tags[0].tagCode);
+    }
+    if (!shipPhone.trim()) {
+      const existingWa = tags
+        .find((t) => (t.whatsappNumber || "").trim().length >= 10)
+        ?.whatsappNumber?.replace(/\D/g, "");
+      if (existingWa && existingWa.length >= 10) {
+        setShipPhone(existingWa.slice(-10));
+      }
+    }
+    setStickerStep(1);
+    setStickerOrderTab("custom");
+    setCartPrivacyAddon(privacyPlan?.isActive ? "" : "privacy_starter");
+    setStickerModalOpen(true);
+  };
+
   const loadTags = async () => {
     if (!user) return;
     setLoading(true);
@@ -785,6 +810,7 @@ export default function MyVehicleTagsPage() {
       setError(e instanceof Error ? e.message : "Error loading tags.");
     } finally {
       setLoading(false);
+      setTagsLoaded(true);
     }
   };
 
@@ -792,6 +818,8 @@ export default function MyVehicleTagsPage() {
     if (user) {
       loadTags();
       loadPrivacyPlan();
+    } else {
+      setTagsLoaded(false);
     }
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
@@ -800,10 +828,31 @@ export default function MyVehicleTagsPage() {
         setPlansModalOpen(true);
       } else if (params.get("addSlots") === "1") {
         setQrModalOpen(true);
+      } else if (params.get("orderSticker") === "1" && user) {
+        setStickerStep(1);
+        setStickerOrderTab("custom");
+        setStickerModalOpen(true);
+      }
+      const printCode = params.get("printTag");
+      if (printCode) {
+        setPendingPrintTagCode(printCode.trim().toUpperCase());
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  useEffect(() => {
+    if (!pendingPrintTagCode || tags.length === 0) return;
+    const match = tags.find(
+      (t) => t.tagCode.toUpperCase() === pendingPrintTagCode
+    );
+    if (match) {
+      setCardTag(match);
+      setCardTheme("dark");
+      setCardVehicleSize("car");
+      setPendingPrintTagCode(null);
+    }
+  }, [pendingPrintTagCode, tags]);
 
   useEffect(() => {
     const anyModalOpen =
@@ -1135,8 +1184,8 @@ export default function MyVehicleTagsPage() {
               setActivationSuccess({
                 title: `${createData.label} Ordered!`,
                 subtitle: hadAddon
-                  ? `Your physical sticker order is confirmed and Privacy Shield is now active with ${updatedCalls} masked calls.`
-                  : "Your physical sticker order is confirmed and queued for printing & dispatch.",
+                  ? `Order confirmed & Privacy Shield is active with ${updatedCalls} masked calls! When your waterproof sticker arrives, just scan it with your camera to activate or replace any temporary digital QR in 1 tap.`
+                  : "Order confirmed & queued for dispatch! When your waterproof sticker arrives, just scan it with your camera to link it to your vehicle (or replace any temporary digital QR in 1 tap — doesn't use an extra vehicle).",
                 showSaveCallerCard: hadAddon && Boolean(resolvedCallerNum),
                 callerNumber: resolvedCallerNum,
                 callerVcardUrl: resolvedVcardUrl,
@@ -1605,6 +1654,17 @@ export default function MyVehicleTagsPage() {
     link.click();
   };
 
+  const isFirstTimeUser = Boolean(user && tagsLoaded && tags.length === 0);
+  const recentStickerOrder = (privacyPlan?.orders || []).find((o) => {
+    const isSticker =
+      o.orderKind?.startsWith("sticker_") ||
+      (o.category || "").toLowerCase() === "physical" ||
+      (o.category || "").toLowerCase() === "sticker";
+    const pay = (o.paymentStatus || "").toLowerCase();
+    const ful = (o.fulfillmentStatus || "").toLowerCase();
+    return isSticker && pay !== "failed" && ful !== "cancelled";
+  });
+
   return (
     <AwarenessShell>
       <div className="mx-auto max-w-4xl px-3.5 py-5 sm:px-8 sm:py-7">
@@ -1615,153 +1675,558 @@ export default function MyVehicleTagsPage() {
               Vehicle Safety &amp; Driver Alert
             </p>
             <h1 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
-              My Vehicle QR Tags
+              {isFirstTimeUser ? "Protect Your Vehicle" : "My Vehicle QR Tags"}
             </h1>
             <p className="mt-1 text-xs text-zinc-400">
-              Manage your vehicle tags, privacy &amp; windshield cards.
+              {isFirstTimeUser
+                ? "Let people reach you for parking or emergencies — without leaking your phone number."
+                : "Manage your vehicle tags, privacy & windshield cards."}
             </p>
           </div>
 
-          {user && (
-            <button
-              type="button"
-              onClick={() => {
-                const usedSlots = privacyPlan?.usedQrSlots ?? tags.length;
-                const maxSlots = privacyPlan?.maxQrSlots ?? 2;
-                const hasReusable = tags.some(
-                  (t) => t.isAssigned === false || !t.vehicleNumber
-                );
-                if (usedSlots >= maxSlots && !hasReusable) {
-                  setCheckoutError(null);
-                  setCheckoutMessage(null);
-                  setQrModalOpen(true);
-                  return;
-                }
-                router.push("/tag/new");
-              }}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-5 py-3 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755] sm:w-auto sm:py-2.5"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Generate New Tag</span>
-            </button>
-          )}
-        </div>
-
-        {/* TOP QUICK-ACTION HUB: Privacy-Safe Vehicle Search + Scan QR */}
-        <div className="mt-6 rounded-3xl border border-[rgba(212,175,55,0.22)] bg-zinc-900/75 p-4 sm:p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <form
-              onSubmit={handleSearchVehicle}
-              className="flex flex-1 items-center gap-2"
-            >
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchError(null);
-                    setSearchQuery(e.target.value.toUpperCase());
-                  }}
-                  placeholder="Search Vehicle No. (KA01AB1234) or Tag Code (HM...)"
-                  className="w-full rounded-full border border-zinc-800 bg-zinc-950 py-2.5 pr-4 pl-10 text-xs text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
-                />
-              </div>
+          {user && tagsLoaded && tags.length > 0 && (
+            <div className="flex w-full items-center gap-2 sm:w-auto">
               <button
-                type="submit"
-                disabled={searching}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+                type="button"
+                onClick={() => setSearchPanelOpen((prev) => !prev)}
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border px-3.5 py-2.5 text-xs font-bold transition sm:flex-initial ${
+                  searchPanelOpen
+                    ? "border-[#D4AF37]/60 bg-[#D4AF37]/15 text-[#F5DC84]"
+                    : "border-zinc-800 bg-zinc-900/80 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                }`}
               >
-                {searching ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Search className="h-3.5 w-3.5" />
-                )}
-                <span>Find</span>
+                <Search className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <span>Alert a Car</span>
               </button>
-            </form>
-
-            <button
-              type="button"
-              onClick={() => {
-                setScanError(null);
-                setScanCodeInput("");
-                setScanOpen(true);
-              }}
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-2.5 text-xs font-bold text-[#D4AF37] hover:bg-[#D4AF37]/20"
-            >
-              <QrCode className="h-4 w-4" />
-              <span>Scan QR</span>
-            </button>
-          </div>
-
-          {searchError && (
-            <p className="mt-2.5 text-xs text-amber-300">{searchError}</p>
-          )}
-
-          {searchResult && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/90 px-4 py-3 text-xs">
-              {searchResult.found && searchResult.tagCode ? (
-                <>
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-white">
-                        {searchResult.vehicleLabel}
-                      </span>
-                      <span className="rounded-full bg-[#D4AF37]/15 px-2 py-0.5 text-[10px] font-bold text-[#D4AF37]">
-                        Privacy Protected
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-zinc-400">
-                      Registered on Healing Milestones &bull; Owner contact stays private
-                    </p>
-                  </div>
-                  <Link
-                    href={`/tag/${searchResult.tagCode}`}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
-                  >
-                    <span>Alert Driver</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </>
-              ) : (
-                <p className="text-zinc-400">
-                  No active vehicle tag found for{" "}
-                  <strong className="text-white">{searchResult.query}</strong>.
-                </p>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  const usedSlots = privacyPlan?.usedQrSlots ?? tags.length;
+                  const maxSlots = privacyPlan?.maxQrSlots ?? 2;
+                  const hasReusable = tags.some(
+                    (t) => t.isAssigned === false || !t.vehicleNumber
+                  );
+                  if (usedSlots >= maxSlots && !hasReusable) {
+                    setCheckoutError(null);
+                    setCheckoutMessage(null);
+                    setQrModalOpen(true);
+                    return;
+                  }
+                  router.push("/tag/new");
+                }}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2.5 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755] sm:flex-initial sm:px-5"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Add Vehicle</span>
+              </button>
             </div>
           )}
         </div>
 
-        {authLoading ? (
+        {/* COLLAPSIBLE QUICK-ACTION HUB: Alert Another Parked Vehicle (Hidden by default so new users don't search their own car!) */}
+        {searchPanelOpen && (
+          <div className="mt-5 rounded-3xl border border-[rgba(212,175,55,0.28)] bg-zinc-900/85 p-4 sm:p-5">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold text-zinc-300">
+                Alert someone else&apos;s parked vehicle (by plate or QR)
+              </p>
+              <button
+                type="button"
+                onClick={() => setSearchPanelOpen(false)}
+                className="rounded-full p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                aria-label="Close vehicle search"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <form
+                onSubmit={handleSearchVehicle}
+                className="flex flex-1 items-center gap-2"
+              >
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchError(null);
+                      setSearchQuery(e.target.value.toUpperCase());
+                    }}
+                    placeholder="Enter parked car plate (e.g. KA01AB1234) or HM code"
+                    className="w-full rounded-full border border-zinc-800 bg-zinc-950 py-2.5 pr-4 pl-10 text-xs text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={searching}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
+                >
+                  {searching ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Search className="h-3.5 w-3.5" />
+                  )}
+                  <span>Find</span>
+                </button>
+              </form>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setScanError(null);
+                  setScanCodeInput("");
+                  setScanOpen(true);
+                }}
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-2.5 text-xs font-bold text-[#D4AF37] hover:bg-[#D4AF37]/20"
+              >
+                <QrCode className="h-4 w-4" />
+                <span>Scan QR</span>
+              </button>
+            </div>
+
+            {searchError && (
+              <p className="mt-2.5 text-xs text-amber-300">{searchError}</p>
+            )}
+
+            {searchResult && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/90 px-4 py-3 text-xs">
+                {searchResult.found && searchResult.tagCode ? (
+                  <>
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-white">
+                          {searchResult.vehicleLabel}
+                        </span>
+                        <span className="rounded-full bg-[#D4AF37]/15 px-2 py-0.5 text-[10px] font-bold text-[#D4AF37]">
+                          Privacy Protected
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-zinc-400">
+                        Registered on Healing Milestones &bull; Owner contact stays private
+                      </p>
+                    </div>
+                    <Link
+                      href={`/tag/${searchResult.tagCode}`}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+                    >
+                      <span>Alert Driver</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </>
+                ) : (
+                  <p className="text-zinc-400">
+                    No active vehicle tag found for{" "}
+                    <strong className="text-white">{searchResult.query}</strong>.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {authLoading || (user && !tagsLoaded) ? (
           <div className="flex min-h-[40vh] items-center justify-center">
             <Loader2 className="h-7 w-7 animate-spin text-[#D4AF37]" />
           </div>
         ) : !user ? (
-          <div className="mt-8 rounded-3xl border border-[rgba(212,175,55,0.28)] bg-zinc-900/80 p-8 text-center">
-            <ShieldCheck className="mx-auto h-12 w-12 text-[#D4AF37]" />
-            <h2 className="mt-4 text-xl font-extrabold text-white">
-              Sign in to Create Your Vehicle QR
-            </h2>
-            <p className="mt-2 text-sm text-zinc-400">
-              Your vehicle tags and private driver alerts are linked to your
-              Healing Milestones account.
-            </p>
-            <button
-              type="button"
-              onClick={() => loginWithGoogle()}
-              className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-sm font-extrabold text-zinc-950 hover:bg-[#e8c755]"
-            >
-              <LogIn className="h-4 w-4" />
-              <span>Sign in with Google</span>
-            </button>
+          <div className="mt-6 space-y-4">
+            <div className="overflow-hidden rounded-3xl border border-[rgba(212,175,55,0.28)] bg-gradient-to-b from-zinc-900/90 to-zinc-950 p-6 text-center sm:p-8">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#D4AF37]/15 ring-1 ring-[#D4AF37]/35">
+                <ShieldCheck className="h-8 w-8 text-[#D4AF37]" />
+              </div>
+              <h2 className="mt-4 text-xl font-extrabold text-white sm:text-2xl">
+                Smart QR Sticker for Your Car &amp; Bike
+              </h2>
+              <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-zinc-400 sm:text-sm">
+                Wrong parking? Lights left on? Emergency? Anyone scans your QR to
+                alert you — without needing any app.
+              </p>
+
+              {/* 3-Step Mini Explainer before Sign-In */}
+              <div className="mx-auto mt-5 grid max-w-2xl grid-cols-1 gap-2.5 text-left sm:grid-cols-3">
+                {[
+                  {
+                    n: "1",
+                    title: "Register Free (30s)",
+                    desc: "Create your vehicle QR or scan a sticker you already hold.",
+                  },
+                  {
+                    n: "2",
+                    title: "Stick on Windshield",
+                    desc: "Download & print free at home, or order waterproof vinyl.",
+                  },
+                  {
+                    n: "3",
+                    title: "Optional Privacy (₹99)",
+                    desc: "Free shows your #. Add Privacy Shield once to hide # forever.",
+                  },
+                ].map((s) => (
+                  <div
+                    key={s.n}
+                    className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#D4AF37] text-[11px] font-black text-zinc-950">
+                        {s.n}
+                      </span>
+                      <p className="text-xs font-extrabold text-white">
+                        {s.title}
+                      </p>
+                    </div>
+                    <p className="mt-1.5 text-[11px] leading-snug text-zinc-400">
+                      {s.desc}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => loginWithGoogle()}
+                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-7 py-3.5 text-sm font-extrabold text-zinc-950 shadow-[0_8px_24px_rgba(212,175,55,0.25)] transition hover:bg-[#e8c755] sm:w-auto"
+              >
+                <LogIn className="h-4 w-4" />
+                <span>Sign in with Google to Start</span>
+              </button>
+              <p className="mt-2.5 text-[11px] text-zinc-500">
+                Free for up to 2 vehicles &bull; No subscription ever
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-zinc-400">
+              <button
+                type="button"
+                onClick={() => setSearchPanelOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/70 px-3.5 py-2 font-semibold text-zinc-300 transition hover:border-[#D4AF37]/40 hover:text-white"
+              >
+                <Search className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <span>Need to alert someone else&apos;s parked car?</span>
+              </button>
+            </div>
+          </div>
+        ) : tags.length === 0 ? (
+          /* =============================================================
+             FIRST-TIME WELCOME HUB (0 Vehicles)
+             Zero clutter: hides Search, Call Wallet & Vehicle Slots jargon
+             until user actually adds/activates their first vehicle!
+             ============================================================= */
+          <div className="mt-5 space-y-4">
+            {checkoutMessage && (
+              <p className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+                {checkoutMessage}
+              </p>
+            )}
+            {error && (
+              <p className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+                {error}
+              </p>
+            )}
+
+            {/* If user already ordered physical stickers before registering a vehicle */}
+            {recentStickerOrder && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-gradient-to-r from-emerald-500/12 via-emerald-500/5 to-zinc-950 p-4">
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300">
+                    <Truck className="h-4.5 w-4.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-emerald-200">
+                      Physical Sticker Order Confirmed ({recentStickerOrder.label})
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-300">
+                      Already received your sticker? Scan its QR now to activate
+                      your vehicle in 30 seconds.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanError(null);
+                    setScanCodeInput("");
+                    setScanOpen(true);
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-400 px-4 py-2 text-xs font-extrabold text-zinc-950 hover:bg-emerald-300"
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  <span>Scan Delivered Sticker</span>
+                </button>
+              </div>
+            )}
+
+            {/* 3-Step Visual "How It Works" Strip */}
+            <div className="rounded-3xl border border-[#D4AF37]/20 bg-zinc-900/60 p-4 sm:p-5">
+              <p className="text-[10.5px] font-extrabold tracking-widest text-[#D4AF37] uppercase">
+                How It Works &mdash; 3 Simple Steps
+              </p>
+              <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {[
+                  {
+                    n: "1",
+                    title: "Add Your Vehicle (Free)",
+                    desc: "Enter your car/bike number & contact in 30 seconds.",
+                  },
+                  {
+                    n: "2",
+                    title: "Put QR on Windshield",
+                    desc: "Print free at home, order waterproof vinyl, or scan one you got.",
+                  },
+                  {
+                    n: "3",
+                    title: "Keep # Private (Optional)",
+                    desc: "Free shows your #. Add Privacy Shield (₹99 once) to hide it forever.",
+                  },
+                ].map((s) => (
+                  <div
+                    key={s.n}
+                    className="flex items-start gap-2.5 rounded-2xl border border-white/[0.06] bg-zinc-950/75 p-3"
+                  >
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#D4AF37] text-[11px] font-black text-zinc-950">
+                      {s.n}
+                    </span>
+                    <div>
+                      <p className="text-xs font-extrabold text-white">
+                        {s.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-snug text-zinc-400">
+                        {s.desc}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 3 Crystal-Clear Entry Doors */}
+            <div className="space-y-3">
+              {/* Door 1: Primary Hero — Create Free QR Now */}
+              <Link
+                href="/tag/new"
+                className="group flex flex-col justify-between gap-4 rounded-3xl border border-[#D4AF37]/45 bg-gradient-to-r from-[#D4AF37]/18 via-[#D4AF37]/8 to-zinc-950 p-5 transition hover:border-[#D4AF37] sm:flex-row sm:items-center sm:p-6"
+              >
+                <div className="flex items-start gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#D4AF37] text-zinc-950 shadow-[0_6px_20px_rgba(212,175,55,0.3)]">
+                    <Car className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-black text-white sm:text-lg">
+                        Create Free QR for My Vehicle
+                      </h2>
+                      <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300">
+                        Instant &bull; ₹0
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-zinc-300">
+                      Generates your vehicle QR immediately. Download &amp; print
+                      free today, or order a waterproof sticker later and link it
+                      in 1 tap.
+                    </p>
+                  </div>
+                </div>
+                <span className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950 transition group-hover:bg-[#e8c755]">
+                  <span>Start Now</span>
+                  <ArrowRight className="h-4 w-4" />
+                </span>
+              </Link>
+
+              {/* Door 2 & Door 3 Side by Side */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {/* Door 2: Order Waterproof Vinyl Sticker Directly */}
+                <button
+                  type="button"
+                  onClick={openOrderStickerFlow}
+                  className="group flex flex-col justify-between rounded-3xl border border-zinc-800 bg-zinc-900/75 p-4 text-left transition hover:border-[#D4AF37]/45 hover:bg-zinc-900 sm:p-5"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#D4AF37]/15 text-[#F5DC84] ring-1 ring-[#D4AF37]/30">
+                        <Package className="h-5 w-5" />
+                      </div>
+                      <span className="rounded-full border border-zinc-700 bg-zinc-950 px-2.5 py-0.5 text-[10px] font-bold text-zinc-300">
+                        Doorstep Delivery
+                      </span>
+                    </div>
+                    <h3 className="mt-3 text-sm font-extrabold text-white">
+                      Order Waterproof Sticker
+                    </h3>
+                    <p className="mt-1 text-[11.5px] leading-relaxed text-zinc-400">
+                      Want physical Car &amp; Bike vinyl stickers delivered home?
+                      Order directly &mdash; scan on arrival to activate (no need
+                      to create a digital QR first).
+                    </p>
+                  </div>
+                  <span className="mt-4 inline-flex items-center gap-1 text-xs font-extrabold text-[#F5DC84] group-hover:translate-x-0.5 transition">
+                    <span>Choose Stickers (from ₹79)</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                </button>
+
+                {/* Door 3: Already Holding a Physical Sticker */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanError(null);
+                    setScanCodeInput("");
+                    setScanOpen(true);
+                  }}
+                  className="group flex flex-col justify-between rounded-3xl border border-zinc-800 bg-zinc-900/75 p-4 text-left transition hover:border-[#D4AF37]/45 hover:bg-zinc-900 sm:p-5"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30">
+                        <QrCode className="h-5 w-5" />
+                      </div>
+                      <span className="rounded-full border border-zinc-700 bg-zinc-950 px-2.5 py-0.5 text-[10px] font-bold text-zinc-300">
+                        Sticker in Hand
+                      </span>
+                    </div>
+                    <h3 className="mt-3 text-sm font-extrabold text-white">
+                      I Already Have a Sticker
+                    </h3>
+                    <p className="mt-1 text-[11.5px] leading-relaxed text-zinc-400">
+                      Got a Healing Milestones sticker pack or courier envelope?
+                      Scan its QR code now to link it directly to your car or
+                      bike.
+                    </p>
+                  </div>
+                  <span className="mt-4 inline-flex items-center gap-1 text-xs font-extrabold text-emerald-300 group-hover:translate-x-0.5 transition">
+                    <span>Scan &amp; Activate Sticker</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {/* Crystal-Clear "Free vs. Privacy Shield" 2-Line Comparison */}
+            <div className="rounded-3xl border border-white/[0.08] bg-zinc-950/90 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold text-white">
+                    Free vs. Privacy Shield &mdash; What&apos;s the difference?
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-zinc-400">
+                    When someone scans your QR on your car:
+                  </p>
+                </div>
+                {privacyPlan?.isActive ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-extrabold text-emerald-300 ring-1 ring-emerald-400/30">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>Privacy Shield Active</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckoutError(null);
+                      setCheckoutMessage(null);
+                      setActivationSuccess(null);
+                      setPlansModalTab("plans");
+                      setPlansModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/12 px-3 py-1.5 text-[11px] font-extrabold text-[#F5DC84] hover:bg-[#D4AF37]/20"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>See Privacy Shield (₹99)</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2.5">
+                  <p className="text-[11px] font-extrabold text-zinc-200">
+                    Free Mode (₹0 &bull; Up to 2 vehicles)
+                  </p>
+                  <p className="mt-1 text-[11px] text-zinc-400">
+                    Scanner sees{" "}
+                    <span className="font-mono font-semibold text-zinc-200">
+                      Call +91 98XXX XXXXX
+                    </span>{" "}
+                    &mdash; your real number is visible.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#D4AF37]/[0.07] px-3.5 py-2.5">
+                  <p className="text-[11px] font-extrabold text-[#F5DC84]">
+                    Privacy Shield (₹99 once &bull; Lifetime)
+                  </p>
+                  <p className="mt-1 text-[11px] text-zinc-300">
+                    Scanner sees{" "}
+                    <span className="font-semibold text-emerald-300">
+                      Private Masked Call
+                    </span>{" "}
+                    &mdash; your number stays 100% hidden forever.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Quiet Footer Actions (Alert Stranger / Orders History / Help) */}
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setSearchPanelOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/60 px-3.5 py-2 font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white"
+              >
+                <Search className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <span>Alert someone else&apos;s parked car</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHistoryInitialTab("purchases");
+                  setHistoryModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/60 px-3.5 py-2 font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white"
+              >
+                <History className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <span>Orders &amp; History</span>
+              </button>
+              <Link
+                href="/help"
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/60 px-3.5 py-2 font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white"
+              >
+                <HelpCircle className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <span>Help</span>
+              </Link>
+            </div>
           </div>
         ) : (
-          <div className="mt-6 space-y-5">
-            {/* Privacy Shield & Call Wallet Bar */}
+          <div className="mt-5 space-y-5">
+            {/* Active Physical Sticker Order Banner (Shows how to link delivered sticker!) */}
+            {recentStickerOrder && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/12 via-emerald-500/5 to-zinc-950 px-4 py-3">
+                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                  <Truck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-emerald-200">
+                      Physical Sticker Ordered ({recentStickerOrder.label})
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-zinc-300">
+                      Received it? Scan the sticker to attach it to your vehicle
+                      (keep both QRs or replace your temporary digital QR in 1
+                      tap).
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanError(null);
+                    setScanCodeInput("");
+                    setScanOpen(true);
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-400 px-3.5 py-1.5 text-[11px] font-extrabold text-zinc-950 hover:bg-emerald-300"
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  <span>Scan to Link Sticker</span>
+                </button>
+              </div>
+            )}
+
+            {/* Privacy Shield & Vehicles Summary Bar */}
             <div className="overflow-hidden rounded-3xl border border-[#D4AF37]/25 bg-gradient-to-b from-zinc-900/95 via-zinc-950/95 to-zinc-950 shadow-[0_12px_40px_rgba(0,0,0,0.45)]">
-              {/* Row 1: Plan Identity + Hierarchy-Grouped Actions */}
+              {/* Row 1: Plan Identity + Clear Actions */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] bg-gradient-to-r from-[#D4AF37]/[0.12] via-[#D4AF37]/[0.04] to-transparent px-4 py-3.5 sm:px-5">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span
@@ -1786,16 +2251,16 @@ export default function MyVehicleTagsPage() {
                           : privacyPlan.planType === "privacy_starter"
                             ? "Shield Plus"
                             : "Privacy Shield"
-                      : "Free Direct Mode"}
+                      : "Free Mode"}
                   </span>
                   {privacyPlan?.isActive ? (
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300/90">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]" />
-                      Lifetime Privacy &bull; No Renewal
+                      Phone Hidden &bull; Lifetime Privacy
                     </span>
                   ) : (
                     <span className="text-[11px] text-zinc-400">
-                      Phone visible on scan
+                      Real phone # visible on scan
                     </span>
                   )}
                 </div>
@@ -1824,35 +2289,15 @@ export default function MyVehicleTagsPage() {
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>
                       {!privacyPlan?.isActive
-                        ? "Unlock Shield (₹99)"
+                        ? "Hide Number (₹99)"
                         : privacyPlan.planType === "privacy_pro"
                           ? "Top-Up Calls"
-                          : "Upgrade Plan"}
+                          : "Upgrade Shield"}
                     </span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setCheckoutError(null);
-                      setCheckoutMessage(null);
-                      if (!selectedOrderTagCode && tags.length > 0) {
-                        setSelectedOrderTagCode(tags[0].tagCode);
-                      }
-                      if (!shipPhone.trim()) {
-                        const existingWa = tags
-                          .find((t) => (t.whatsappNumber || "").trim().length >= 10)
-                          ?.whatsappNumber?.replace(/\D/g, "");
-                        if (existingWa && existingWa.length >= 10) {
-                          setShipPhone(existingWa.slice(-10));
-                        }
-                      }
-                      setStickerStep(1);
-                      setStickerOrderTab("custom");
-                      setCartPrivacyAddon(
-                        privacyPlan?.isActive ? "" : "privacy_starter"
-                      );
-                      setStickerModalOpen(true);
-                    }}
+                    onClick={openOrderStickerFlow}
                     className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white/[0.06] px-3.5 py-2 text-xs font-bold text-zinc-100 ring-1 ring-white/12 transition hover:bg-white/[0.10] hover:ring-[#D4AF37]/40 sm:py-1.5"
                   >
                     <Package className="h-3.5 w-3.5 text-[#D4AF37]" />
@@ -1891,7 +2336,7 @@ export default function MyVehicleTagsPage() {
               </div>
 
               <div className="space-y-3 p-4 sm:p-5">
-                {/* Row 2: Unified 2-Column Stat Strip (Call Wallet + Vehicle Slots) */}
+                {/* Row 2: Unified 2-Column Stat Strip (De-jargoned!) */}
                 {(() => {
                   const usedVehicles =
                     privacyPlan?.usedQrSlots ??
@@ -1903,7 +2348,7 @@ export default function MyVehicleTagsPage() {
                       <div className="flex items-center justify-between gap-3 px-4 py-3">
                         <div className="min-w-0">
                           <p className="text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-                            Masked Calls
+                            Private Masked Calls
                           </p>
                           {privacyPlan?.isActive ? (
                             <>
@@ -1912,7 +2357,7 @@ export default function MyVehicleTagsPage() {
                                   {privacyPlan.totalCallsRemaining}
                                 </span>
                                 <span className="text-xs font-medium text-zinc-400">
-                                  remaining
+                                  left
                                 </span>
                               </div>
                               <p className="mt-1 text-[11px] text-zinc-500">
@@ -1923,14 +2368,14 @@ export default function MyVehicleTagsPage() {
                             <>
                               <div className="mt-1 flex items-baseline gap-1.5">
                                 <span className="text-base font-bold text-zinc-300">
-                                  Locked
+                                  Off
                                 </span>
                                 <span className="text-xs text-zinc-500">
-                                  Direct Mode
+                                  Phone # shown on scan
                                 </span>
                               </div>
                               <p className="mt-1 text-[11px] text-zinc-500">
-                                Unlock Lifetime Privacy from ₹99
+                                Hide # forever with Privacy Shield (₹99 once)
                               </p>
                             </>
                           )}
@@ -1948,60 +2393,57 @@ export default function MyVehicleTagsPage() {
                           }}
                           className="shrink-0 rounded-full bg-[#D4AF37]/12 px-3 py-1.5 text-[11px] font-bold text-[#F5DC84] ring-1 ring-[#D4AF37]/30 transition hover:bg-[#D4AF37]/22"
                         >
-                          {privacyPlan?.isActive ? "+ Top Up" : "Unlock"}
+                          {privacyPlan?.isActive ? "+ Top Up" : "Hide #"}
                         </button>
                       </div>
 
                       <div className="flex items-center justify-between gap-3 px-4 py-3">
                         <div className="min-w-0">
                           <p className="text-[10px] font-bold tracking-widest text-zinc-400 uppercase">
-                            Vehicle Slots
+                            Vehicles Protected
                           </p>
                           <div className="mt-1 flex items-baseline gap-1.5">
                             <span className="text-2xl font-black leading-none tracking-tight text-white">
                               {usedVehicles}
                             </span>
                             <span className="text-sm font-bold text-zinc-400">
-                              / {maxVehicles}
-                            </span>
-                            <span className="text-xs font-medium text-zinc-400">
-                              used
+                              of {maxVehicles}
                             </span>
                             <span className="hidden text-[11px] text-zinc-500 sm:inline">
-                              &bull; 2 QRs each
+                              &bull; 2 stickers each
                             </span>
                           </div>
-                          {tags.length > 0 && freeLeft > 0 ? (
+                          {freeLeft > 0 ? (
                             <Link
                               href="/tag/new"
                               className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#D4AF37] transition hover:text-[#F5DC84]"
                             >
                               <span>
-                                {freeLeft} family{" "}
-                                {freeLeft === 1 ? "slot" : "slots"} open &mdash;
-                                Add a vehicle
+                                Room for {freeLeft} more{" "}
+                                {freeLeft === 1 ? "vehicle" : "vehicles"} &mdash;
+                                Add now
                               </span>
                               <ArrowRight className="h-3 w-3" />
                             </Link>
                           ) : (
                             <p className="mt-1 text-[11px] text-zinc-500">
-                              {freeLeft <= 0
-                                ? "All slots in use · Add extra slots anytime"
-                                : `Up to ${maxVehicles} vehicles · 2 QRs each`}
+                              Limit reached &bull; Add more family vehicles anytime
                             </p>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCheckoutError(null);
-                            setCheckoutMessage(null);
-                            setQrModalOpen(true);
-                          }}
-                          className="shrink-0 rounded-full bg-white/[0.05] px-3 py-1.5 text-[11px] font-bold text-zinc-200 ring-1 ring-white/10 transition hover:text-[#F5DC84] hover:ring-[#D4AF37]/40"
-                        >
-                          + Add Slots
-                        </button>
+                        {freeLeft <= 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCheckoutError(null);
+                              setCheckoutMessage(null);
+                              setQrModalOpen(true);
+                            }}
+                            className="shrink-0 rounded-full bg-white/[0.06] px-3 py-1.5 text-[11px] font-bold text-[#F5DC84] ring-1 ring-[#D4AF37]/35 transition hover:bg-[#D4AF37]/15"
+                          >
+                            + Add More
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -3498,50 +3940,94 @@ export default function MyVehicleTagsPage() {
               />
             ) : (
               <>
-            {/* 3-Tab Switcher: Segmented control on mobile */}
-            <div className="grid grid-cols-3 gap-1 rounded-2xl border border-zinc-800/90 bg-zinc-900/90 p-1 sm:inline-flex sm:gap-1.5 sm:rounded-full sm:border-zinc-800">
-              <button
-                type="button"
-                onClick={() => setPlansModalTab("plans")}
-                className={`whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
-                  plansModalTab === "plans"
-                    ? "bg-[#D4AF37] text-zinc-950 shadow-[0_2px_10px_-2px_rgba(212,175,55,0.45)] sm:shadow-none"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                Privacy Shield
-              </button>
-              <button
-                type="button"
-                onClick={() => setPlansModalTab("topups")}
-                className={`whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
-                  plansModalTab === "topups"
-                    ? "bg-[#D4AF37] text-zinc-950 shadow-[0_2px_10px_-2px_rgba(212,175,55,0.45)] sm:shadow-none"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                Call Top-Ups
-              </button>
-              <button
-                type="button"
-                onClick={() => setPlansModalTab("slots")}
-                className={`whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
-                  plansModalTab === "slots"
-                    ? "bg-[#D4AF37] text-zinc-950 shadow-[0_2px_10px_-2px_rgba(212,175,55,0.45)] sm:shadow-none"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                Vehicle Slots
-              </button>
-            </div>
+            {/* Context-Aware Tab Switcher: Only show Call Top-Ups once Privacy Shield is active, and Extra Vehicles when relevant */}
+            {(() => {
+              const showTopupsTab = Boolean(privacyPlan?.isActive);
+              const usedV = privacyPlan?.usedQrSlots ?? tags.length;
+              const maxV = privacyPlan?.maxQrSlots ?? 2;
+              const showExtraVehiclesTab =
+                plansModalTab === "slots" ||
+                usedV >= maxV - 1 ||
+                Boolean(privacyPlan?.isActive);
+              const tabCount =
+                1 + (showTopupsTab ? 1 : 0) + (showExtraVehiclesTab ? 1 : 0);
+              if (tabCount <= 1) return null;
+              return (
+                <div
+                  className={`grid gap-1 rounded-2xl border border-zinc-800/90 bg-zinc-900/90 p-1 sm:inline-flex sm:gap-1.5 sm:rounded-full sm:border-zinc-800 ${
+                    tabCount === 3 ? "grid-cols-3" : "grid-cols-2"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setPlansModalTab("plans")}
+                    className={`whitespace-nowrap rounded-xl px-2 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
+                      plansModalTab === "plans"
+                        ? "bg-[#D4AF37] text-zinc-950 shadow-[0_2px_10px_-2px_rgba(212,175,55,0.45)] sm:shadow-none"
+                        : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    Privacy Shield
+                  </button>
+                  {showTopupsTab && (
+                    <button
+                      type="button"
+                      onClick={() => setPlansModalTab("topups")}
+                      className={`whitespace-nowrap rounded-xl px-2 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
+                        plansModalTab === "topups"
+                          ? "bg-[#D4AF37] text-zinc-950 shadow-[0_2px_10px_-2px_rgba(212,175,55,0.45)] sm:shadow-none"
+                          : "text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      Call Top-Ups
+                    </button>
+                  )}
+                  {showExtraVehiclesTab && (
+                    <button
+                      type="button"
+                      onClick={() => setPlansModalTab("slots")}
+                      className={`whitespace-nowrap rounded-xl px-2 py-2 text-[11px] font-bold transition sm:rounded-full sm:px-4 sm:py-1.5 sm:text-xs ${
+                        plansModalTab === "slots"
+                          ? "bg-[#D4AF37] text-zinc-950 shadow-[0_2px_10px_-2px_rgba(212,175,55,0.45)] sm:shadow-none"
+                          : "text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      Extra Vehicles
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
 
             {plansModalTab === "plans" && (
               <div className="mt-3 space-y-3 sm:mt-4">
+                {/* Crystal-clear Digital Privacy vs Physical Sticker clarity strip */}
+                {!privacyPlan?.isActive && (
+                  <div className="grid grid-cols-1 gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-900/55 p-3 text-[11px] sm:grid-cols-2">
+                    <div className="flex items-start gap-2">
+                      <span className="mt-0.5 rounded-md bg-zinc-800 px-1.5 py-0.5 text-[9.5px] font-extrabold text-zinc-300">
+                        FREE
+                      </span>
+                      <p className="text-zinc-400">
+                        Scanner sees your real phone &amp; WhatsApp number directly.
+                      </p>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <span className="mt-0.5 rounded-md bg-[#D4AF37]/20 px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#F5DC84]">
+                        SHIELD
+                      </span>
+                      <p className="text-zinc-200">
+                        Your # stays <strong className="text-emerald-300">100% hidden</strong> via private masked calls.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 {/* Shared benefits strip */}
                 <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-xl border border-zinc-800/80 bg-zinc-900/45 px-2.5 py-2 text-[10.5px] text-zinc-300 sm:justify-start sm:gap-x-3.5 sm:gap-y-1 sm:rounded-2xl sm:px-3.5 sm:py-2.5 sm:text-[11px]">
                   <span className="inline-flex items-center gap-1">
                     <CheckCircle2 className="h-3 w-3 text-[#D4AF37]" />
-                    Hides phone &amp; WhatsApp
+                    Digital privacy (print free or order stickers separately)
                   </span>
                   <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
                     <CheckCircle2 className="h-3 w-3 text-emerald-400" />
@@ -4216,12 +4702,13 @@ export default function MyVehicleTagsPage() {
                   )}
                 </div>
                 <h3 className="mt-1.5 text-base font-extrabold text-white sm:text-lg">
-                  Order QR Tag Sticker
+                  Order Physical Waterproof Sticker
                 </h3>
                 {stickerStep === 1 && (
                   <p className="mt-0.5 text-xs text-zinc-400">
-                    Waterproof UV-laminated vinyl &bull; Ships ready to stick
-                    &mdash; scan on arrival to link.
+                    UV-laminated vinyl delivered to your home &bull; Scan on
+                    arrival to activate or replace any temporary digital QR in 1
+                    tap.
                   </p>
                 )}
               </div>
@@ -5742,6 +6229,24 @@ export default function MyVehicleTagsPage() {
                         ₹{grandTotal}
                       </p>
                     </div>
+                  </div>
+
+                  {/* How Delivered Physical Sticker Connects Reassurance Box */}
+                  <div className="mt-3 rounded-2xl border border-[#D4AF37]/25 bg-[#D4AF37]/[0.06] px-3.5 py-2.5 text-[11px] leading-relaxed text-zinc-300">
+                    <p className="font-extrabold text-[#F5DC84]">
+                      How your physical sticker links on delivery:
+                    </p>
+                    <p className="mt-0.5">
+                      Stickers ship pre-printed &amp; ready to activate. When
+                      delivered, just <strong className="text-white">scan the QR</strong>{" "}
+                      with your phone camera to{" "}
+                      <strong className="text-white">
+                        {tags.length > 0
+                          ? "link to your existing vehicle (keep both or replace your digital QR in 1 tap)"
+                          : "register your vehicle in 30 seconds"}
+                      </strong>
+                      . Never uses an extra vehicle limit.
+                    </p>
                   </div>
 
                   <div className="sticky bottom-0 mt-4 flex items-center gap-2.5 border-t border-zinc-800 bg-zinc-950/95 pt-3 pb-1 backdrop-blur-sm sm:static sm:mt-5 sm:pt-4 sm:pb-0">
