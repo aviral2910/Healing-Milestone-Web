@@ -334,6 +334,11 @@ export default function MyVehicleTagsPage() {
   const [scanOpen, setScanOpen] = useState(false);
   const [scanCodeInput, setScanCodeInput] = useState("");
   const [scanError, setScanError] = useState<string | null>(null);
+  const [scanVerifyingCode, setScanVerifyingCode] = useState<string | null>(
+    null
+  );
+  const [scanNotFoundCode, setScanNotFoundCode] = useState<string | null>(null);
+  const scanPausedRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const [privacyPlan, setPrivacyPlan] = useState<PrivacyPlanState | null>(null);
@@ -1250,11 +1255,74 @@ export default function MyVehicleTagsPage() {
     }
   };
 
+  const verifyAndOpenScannedTag = async (rawInput: string) => {
+    const match = rawInput.match(/\/tag\/([A-Za-z0-9_-]+)/i);
+    const extracted = (match?.[1] || rawInput.trim())
+      .replace(/[^A-Za-z0-9]/g, "")
+      .toUpperCase();
+    if (!extracted || !extracted.startsWith("HM")) {
+      setScanNotFoundCode(null);
+      setScanError(
+        "Not a valid Healing Milestones sticker code (codes start with HM)."
+      );
+      return;
+    }
+
+    scanPausedRef.current = true;
+    setScanError(null);
+    setScanNotFoundCode(null);
+    setScanVerifyingCode(extracted);
+
+    try {
+      const res = await fetch(
+        `${API_BASE}/${encodeURIComponent(extracted)}`,
+        { cache: "no-store" }
+      );
+      if (res.status === 404) {
+        setScanVerifyingCode(null);
+        setScanNotFoundCode(extracted);
+        setScanCodeInput(extracted);
+        return;
+      }
+      if (!res.ok) {
+        const d = await res.json().catch(() => null);
+        setScanVerifyingCode(null);
+        setScanError(
+          d?.detail || `Could not verify sticker ${extracted}. Please try again.`
+        );
+        scanPausedRef.current = false;
+        return;
+      }
+
+      // Prevent the modal-close history.back() effect from cancelling router.push!
+      modalHistoryPushedRef.current = false;
+      if (typeof window !== "undefined" && window.history.state?.hmModal) {
+        window.history.replaceState(null, "");
+      }
+      setScanVerifyingCode(null);
+      setScanOpen(false);
+      router.push(`/tag/${encodeURIComponent(extracted)}`);
+    } catch {
+      setScanVerifyingCode(null);
+      setScanError("Network error while checking sticker. Please try again.");
+      scanPausedRef.current = false;
+    }
+  };
+
   useEffect(() => {
-    if (!scanOpen) return;
+    if (!scanOpen) {
+      scanPausedRef.current = false;
+      setScanVerifyingCode(null);
+      setScanNotFoundCode(null);
+      return;
+    }
+    scanPausedRef.current = false;
+    setScanVerifyingCode(null);
+    setScanNotFoundCode(null);
     let stream: MediaStream | null = null;
     let rafId = 0;
     let cancelled = false;
+    let lastInvalidNoticeAt = 0;
 
     const startCamera = async () => {
       try {
@@ -1282,24 +1350,38 @@ export default function MyVehicleTagsPage() {
             };
           }
         ).BarcodeDetector;
-        if (!BarcodeDetectorCtor) return;
+        if (!BarcodeDetectorCtor) {
+          setScanError(
+            "Auto-scan isn't supported in this browser — enter the HM code below, or scan directly with your phone's built-in camera app."
+          );
+          return;
+        }
         const detector = new BarcodeDetectorCtor({ formats: ["qr_code"] });
         const tick = async () => {
           if (cancelled || !videoRef.current) return;
-          try {
-            const codes = await detector.detect(videoRef.current);
-            const raw = codes?.[0]?.rawValue || "";
-            if (raw) {
-              const match = raw.match(/\/tag\/([A-Za-z0-9]+)/i);
-              const extracted = (match?.[1] || raw.trim()).toUpperCase();
-              if (extracted.startsWith("HM")) {
-                setScanOpen(false);
-                router.push(`/tag/${extracted}`);
-                return;
+          if (!scanPausedRef.current) {
+            try {
+              const codes = await detector.detect(videoRef.current);
+              const raw = codes?.[0]?.rawValue || "";
+              if (raw) {
+                const match = raw.match(/\/tag\/([A-Za-z0-9_-]+)/i);
+                const extracted = (match?.[1] || raw.trim())
+                  .replace(/[^A-Za-z0-9]/g, "")
+                  .toUpperCase();
+                if (extracted.startsWith("HM")) {
+                  void verifyAndOpenScannedTag(extracted);
+                } else if (Date.now() - lastInvalidNoticeAt > 2500) {
+                  lastInvalidNoticeAt = Date.now();
+                  setScanError(
+                    "That QR is not a Healing Milestones vehicle sticker — scan the QR printed on your sticker."
+                  );
+                }
               }
-            }
-          } catch {}
-          rafId = requestAnimationFrame(tick);
+            } catch {}
+          }
+          if (!cancelled) {
+            rafId = requestAnimationFrame(tick);
+          }
         };
         rafId = requestAnimationFrame(tick);
       } catch {
@@ -1315,7 +1397,8 @@ export default function MyVehicleTagsPage() {
       if (rafId) cancelAnimationFrame(rafId);
       if (stream) stream.getTracks().forEach((t) => t.stop());
     };
-  }, [scanOpen, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scanOpen]);
 
   const handleSearchVehicle = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -2022,7 +2105,7 @@ export default function MyVehicleTagsPage() {
                 onClick={openOrderStickerFlow}
                 className="text-[#F5DC84] underline-offset-4 hover:underline"
               >
-                Order blank vinyl stickers from us
+                Order Car &amp; Bike QR Stickers
               </button>
               <span className="text-zinc-700">&bull;</span>
               <button
@@ -3054,43 +3137,92 @@ export default function MyVehicleTagsPage() {
               </button>
             </div>
 
-            <div className="mt-4 overflow-hidden rounded-2xl border border-zinc-800 bg-black">
+            <div className="relative mt-4 overflow-hidden rounded-2xl border border-zinc-800 bg-black">
               <video
                 ref={videoRef}
                 playsInline
                 muted
                 className="aspect-square w-full object-cover"
               />
+              {scanVerifyingCode && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-black/80 backdrop-blur-xs">
+                  <Loader2 className="h-7 w-7 animate-spin text-[#D4AF37]" />
+                  <p className="text-xs font-extrabold text-white">
+                    Checking sticker{" "}
+                    <span className="font-mono text-[#F5DC84]">
+                      {scanVerifyingCode}
+                    </span>
+                    ...
+                  </p>
+                </div>
+              )}
+              {scanNotFoundCode && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950/92 p-5 text-center backdrop-blur-xs">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-red-500/15 ring-1 ring-red-500/35">
+                    <AlertTriangle className="h-6 w-6 text-red-400" />
+                  </div>
+                  <h3 className="mt-3 text-sm font-extrabold text-white">
+                    Sticker Not Found
+                  </h3>
+                  <p className="mt-1 font-mono text-xs font-bold text-[#F5DC84]">
+                    {scanNotFoundCode}
+                  </p>
+                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-zinc-300">
+                    This QR code is not registered or has been removed from our
+                    system. Please scan a valid Healing Milestones sticker or
+                    check the code below.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScanNotFoundCode(null);
+                      setScanError(null);
+                      scanPausedRef.current = false;
+                    }}
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-5 py-2 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                    <span>Scan Another Sticker</span>
+                  </button>
+                </div>
+              )}
             </div>
 
-            {scanError && (
-              <p className="mt-2.5 text-xs text-amber-300">{scanError}</p>
+            {scanError && !scanNotFoundCode && (
+              <p className="mt-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                {scanError}
+              </p>
             )}
 
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                const code = scanCodeInput.trim().toUpperCase();
-                if (!code) return;
-                setScanOpen(false);
-                router.push(`/tag/${code}`);
+                const code = scanCodeInput.trim();
+                if (!code || scanVerifyingCode) return;
+                void verifyAndOpenScannedTag(code);
               }}
               className="mt-4 flex gap-2"
             >
               <input
                 type="text"
                 value={scanCodeInput}
-                onChange={(e) =>
-                  setScanCodeInput(e.target.value.toUpperCase())
-                }
+                onChange={(e) => {
+                  setScanCodeInput(e.target.value.toUpperCase());
+                  setScanError(null);
+                  setScanNotFoundCode(null);
+                }}
                 placeholder="Or enter Sticker Code (e.g. HM8492A)"
                 className="flex-1 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 font-mono text-xs uppercase text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
               />
               <button
                 type="submit"
-                className="rounded-xl bg-[#D4AF37] px-4 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+                disabled={Boolean(scanVerifyingCode)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
               >
-                Open
+                {scanVerifyingCode ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : null}
+                <span>Open</span>
               </button>
             </form>
           </div>

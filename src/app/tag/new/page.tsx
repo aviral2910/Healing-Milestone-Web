@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  CreditCard,
   Download,
   HeartPulse,
   Loader2,
@@ -15,6 +16,7 @@ import {
   Package,
   ShieldCheck,
   Sparkles,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
@@ -23,6 +25,7 @@ import {
   isIceConfigValid,
 } from "@/components/tag/IceContactEditor";
 import { SafeCallerContactCard } from "@/components/tag/SafeCallerContactCard";
+import { DigitalPackInvoice } from "@/components/tag/DigitalPackInvoice";
 import {
   arePhoneNumbersSame,
   collectIceSuggestions,
@@ -34,6 +37,29 @@ const VEHICLE_NUMBER_RE =
 
 function normalizeVehicleNumber(raw: string) {
   return raw.replace(/[\s-]+/g, "").toUpperCase();
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  if ((window as unknown as { Razorpay?: unknown }).Razorpay) {
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+    );
+    if (existing) {
+      existing.addEventListener("load", () => resolve(true), { once: true });
+      existing.addEventListener("error", () => resolve(false), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
 }
 
 export default function NewVehicleTagPage() {
@@ -55,6 +81,16 @@ export default function NewVehicleTagPage() {
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [privacyMode, setPrivacyMode] = useState(false);
   const [hasPrivacyShield, setHasPrivacyShield] = useState(false);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [privacyModalError, setPrivacyModalError] = useState<string | null>(
+    null
+  );
+  const [purchasingPackKind, setPurchasingPackKind] = useState<string | null>(
+    null
+  );
+  const [reviewingPackKind, setReviewingPackKind] = useState<string | null>(
+    null
+  );
   const [maskedCallerNumber, setMaskedCallerNumber] = useState<string | null>(
     null
   );
@@ -141,6 +177,139 @@ export default function NewVehicleTagPage() {
       active = false;
     };
   }, [user]);
+
+  const handleBuyPrivacyPack = async (orderKind: string) => {
+    if (!user || purchasingPackKind) return;
+    setPurchasingPackKind(orderKind);
+    setPrivacyModalError(null);
+    try {
+      const token = await user.getIdToken();
+      const createRes = await fetch(`${API_BASE}/orders/create`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          orderKind,
+          sourceTagCode: createdTag?.tagCode || undefined,
+        }),
+      });
+      const createData = await createRes.json().catch(() => ({}));
+      if (!createRes.ok) {
+        throw new Error(createData.detail || "Could not initiate payment.");
+      }
+
+      const loaded = await loadRazorpayScript();
+      if (!loaded) {
+        throw new Error("Could not load Razorpay checkout SDK.");
+      }
+
+      const RazorpayCtor = (
+        window as unknown as {
+          Razorpay: new (opts: Record<string, unknown>) => {
+            open: () => void;
+          };
+        }
+      ).Razorpay;
+
+      let paymentSucceeded = false;
+      const rzp = new RazorpayCtor({
+        key: createData.razorpayKeyId,
+        amount: createData.amountPaise,
+        currency: createData.currency || "INR",
+        name: "Healing Milestones",
+        description: createData.label || "Privacy Shield",
+        order_id: createData.razorpayOrderId,
+        prefill: {
+          name: user.displayName || undefined,
+          email: user.email || undefined,
+        },
+        theme: { color: "#D4AF37" },
+        modal: {
+          ondismiss: () => {
+            if (!paymentSucceeded) {
+              setPurchasingPackKind(null);
+            }
+          },
+        },
+        handler: async (resp: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          paymentSucceeded = true;
+          try {
+            const freshToken = await user.getIdToken();
+            const verifyRes = await fetch(`${API_BASE}/orders/verify`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${freshToken}`,
+              },
+              body: JSON.stringify({
+                razorpayOrderId: resp.razorpay_order_id,
+                razorpayPaymentId: resp.razorpay_payment_id,
+                razorpaySignature: resp.razorpay_signature,
+              }),
+            });
+            const verifyData = await verifyRes.json().catch(() => ({}));
+            if (!verifyRes.ok) {
+              setPrivacyModalError(
+                `${verifyData.detail || "Payment verification failed."} Payment Ref: ${resp.razorpay_payment_id}`
+              );
+              return;
+            }
+            setHasPrivacyShield(true);
+            setPrivacyMode(true);
+            setError(null);
+            const resolvedCallerNum =
+              verifyData?.privacyPlan?.maskedCallerNumber ||
+              maskedCallerNumber ||
+              null;
+            const resolvedVcardUrl =
+              verifyData?.privacyPlan?.callerVcardUrl || callerVcardUrl || null;
+            if (resolvedCallerNum) setMaskedCallerNumber(resolvedCallerNum);
+            if (resolvedVcardUrl) setCallerVcardUrl(resolvedVcardUrl);
+
+            // If user already generated their QR on this page, enable Privacy Mode on it right away
+            if (createdTag?.tagCode) {
+              const patchRes = await fetch(
+                `${API_BASE}/${encodeURIComponent(createdTag.tagCode)}`,
+                {
+                  method: "PATCH",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${freshToken}`,
+                  },
+                  body: JSON.stringify({ showPhone: false }),
+                }
+              );
+              if (patchRes.ok) {
+                setCreatedTag((prev) =>
+                  prev ? { ...prev, showPhone: false } : prev
+                );
+              }
+            }
+            setReviewingPackKind(null);
+            setPrivacyModalOpen(false);
+          } catch {
+            setPrivacyModalError(
+              `Network error while verifying payment (Ref: ${resp.razorpay_payment_id}). Your plan will auto-confirm shortly.`
+            );
+          } finally {
+            setPurchasingPackKind(null);
+          }
+        },
+      });
+      rzp.open();
+    } catch (e) {
+      setPrivacyModalError(
+        e instanceof Error ? e.message : "Could not start payment."
+      );
+      setPurchasingPackKind(null);
+    }
+  };
 
   const handleCreate = async () => {
     if (!user || !isVehicleNumberValid) return;
@@ -325,10 +494,15 @@ export default function NewVehicleTagPage() {
               </Link>
 
               {/* Step C: Hide Phone Number (if still on Free mode) */}
-              {!hasPrivacyShield && (
-                <Link
-                  href="/tag?upgrade=1"
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-[#D4AF37]/45 bg-gradient-to-r from-[#D4AF37]/18 via-[#D4AF37]/8 to-zinc-950 p-3.5 transition hover:border-[#D4AF37]"
+              {!hasPrivacyShield ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPrivacyModalError(null);
+                    setReviewingPackKind(null);
+                    setPrivacyModalOpen(true);
+                  }}
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#D4AF37]/45 bg-gradient-to-r from-[#D4AF37]/18 via-[#D4AF37]/8 to-zinc-950 p-3.5 text-left transition hover:border-[#D4AF37]"
                 >
                   <div className="flex items-start gap-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D4AF37] text-zinc-950">
@@ -351,8 +525,14 @@ export default function NewVehicleTagPage() {
                     </div>
                   </div>
                   <ArrowRight className="h-4 w-4 shrink-0 text-[#F5DC84]" />
-                </Link>
-              )}
+                </button>
+              ) : maskedCallerNumber ? (
+                <SafeCallerContactCard
+                  compact
+                  callerNumber={maskedCallerNumber}
+                  vcardUrl={callerVcardUrl}
+                />
+              ) : null}
             </div>
 
             <Link
@@ -637,9 +817,10 @@ export default function NewVehicleTagPage() {
                       aria-checked={privacyMode}
                       onClick={() => {
                         if (!privacyMode && !hasPrivacyShield) {
-                          setError(
-                            "Privacy Shield requires a one-time pack (starting at ₹99). Generate in Free Mode first, then unlock Privacy Shield in 1 tap on the next screen."
-                          );
+                          setError(null);
+                          setPrivacyModalError(null);
+                          setReviewingPackKind(null);
+                          setPrivacyModalOpen(true);
                           return;
                         }
                         setError(null);
@@ -658,7 +839,7 @@ export default function NewVehicleTagPage() {
                   </div>
 
                   {!hasPrivacyShield && (
-                    <div className="rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-[11px] text-zinc-200 space-y-1.5">
+                    <div className="rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-[11px] text-zinc-200 space-y-2">
                       <p className="font-bold text-[#D4AF37]">
                         Want to hide your phone &amp; WhatsApp number? Unlock Privacy Shield (from ₹99 one-time)
                       </p>
@@ -667,12 +848,19 @@ export default function NewVehicleTagPage() {
                         QRs, enables private masked calls, and sends private
                         WhatsApp &amp; App Push alerts.
                       </p>
-                      <Link
-                        href="/tag?upgrade=1"
-                        className="inline-block font-bold text-[#D4AF37] underline"
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError(null);
+                          setPrivacyModalError(null);
+                          setReviewingPackKind(null);
+                          setPrivacyModalOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#D4AF37] via-[#F3D878] to-[#C89B2B] px-3.5 py-1.5 text-[11px] font-extrabold text-zinc-950 transition hover:brightness-110"
                       >
-                        View Privacy Shield Packs &rarr;
-                      </Link>
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        <span>View Privacy Shield Packs</span>
+                      </button>
                     </div>
                   )}
                 </div>
@@ -717,6 +905,227 @@ export default function NewVehicleTagPage() {
           </div>
         )}
       </div>
+
+      {/* In-Page Privacy Shield Plan & Checkout Modal (closing keeps user right on their current step!) */}
+      {privacyModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border-t border-[#D4AF37]/30 bg-zinc-950 shadow-[0_24px_80px_-20px_rgba(212,175,55,0.22)] sm:max-h-[92vh] sm:rounded-3xl sm:border sm:border-[#D4AF37]/25">
+            <div className="border-b border-[#D4AF37]/20 bg-gradient-to-r from-[#D4AF37]/22 via-[#D4AF37]/10 to-zinc-950 px-4 pt-2.5 pb-3.5 sm:px-6 sm:py-4">
+              <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[#D4AF37]/35 sm:hidden" />
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5 sm:gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D4AF37]/20 text-[#D4AF37] ring-1 ring-[#D4AF37]/40 sm:h-10 sm:w-10 sm:rounded-2xl">
+                    <ShieldCheck className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-[15px] font-black leading-tight tracking-tight text-white sm:text-lg">
+                      Unlock Privacy Shield
+                    </h2>
+                    <p className="mt-0.5 text-[11px] leading-snug text-zinc-300/85">
+                      Digital privacy upgrade — hides your number on all your
+                      QRs (print free or order stickers separately).
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReviewingPackKind(null);
+                    setPrivacyModalOpen(false);
+                  }}
+                  className="shrink-0 rounded-full bg-zinc-900/70 p-2 text-zinc-300 transition hover:bg-zinc-800 hover:text-white sm:p-1.5"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-y-auto overscroll-contain px-3.5 pt-3.5 pb-6 sm:p-5">
+              {privacyModalError && (
+                <p className="mb-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300">
+                  {privacyModalError}
+                </p>
+              )}
+
+              {reviewingPackKind ? (
+                <DigitalPackInvoice
+                  packKind={reviewingPackKind}
+                  isUpgrade={hasPrivacyShield}
+                  loading={purchasingPackKind === reviewingPackKind}
+                  onBack={() => {
+                    setPrivacyModalError(null);
+                    setReviewingPackKind(null);
+                  }}
+                  onConfirmPay={() => handleBuyPrivacyPack(reviewingPackKind)}
+                />
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-xl border border-zinc-800/80 bg-zinc-900/45 px-2.5 py-2 text-[10.5px] text-zinc-300">
+                    <span className="inline-flex items-center gap-1">
+                      <CheckCircle2 className="h-3 w-3 text-[#D4AF37]" />
+                      Hides phone &amp; WhatsApp
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
+                      <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                      Unanswered calls = ₹0
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <CheckCircle2 className="h-3 w-3 text-[#D4AF37]" />
+                      Never expires
+                    </span>
+                  </div>
+
+                  <div className="mt-3 space-y-3">
+                    {[
+                      {
+                        kind: "privacy_starter",
+                        name: "Shield Plus",
+                        shortName: "Plus",
+                        mrp: "₹149",
+                        price: "₹99",
+                        badge: "Save ₹50",
+                        badgeTone: "emerald",
+                        slotsCount: "3",
+                        callsCount: "20",
+                        qrCap: "Up to 6 QR tags (2/vehicle)",
+                      },
+                      {
+                        kind: "privacy_plus",
+                        name: "Shield Pro",
+                        shortName: "Pro",
+                        mrp: "₹349",
+                        price: "₹199",
+                        badge: "Most Popular",
+                        badgeTone: "gold",
+                        slotsCount: "5",
+                        callsCount: "75",
+                        qrCap: "Up to 10 QR tags (2/vehicle)",
+                      },
+                      {
+                        kind: "privacy_pro",
+                        name: "Shield Ultra",
+                        shortName: "Ultra",
+                        mrp: "₹799",
+                        price: "₹449",
+                        badge: "44% OFF",
+                        badgeTone: "emerald",
+                        slotsCount: "8",
+                        callsCount: "200",
+                        qrCap: "Up to 16 QR tags (2/vehicle)",
+                      },
+                    ].map((pack) => {
+                      const isFeatured = pack.kind === "privacy_plus";
+                      return (
+                        <div
+                          key={pack.kind}
+                          className={`rounded-2xl border p-3.5 transition ${
+                            isFeatured
+                              ? "border-[#D4AF37]/70 bg-gradient-to-b from-[#D4AF37]/14 via-zinc-900/90 to-zinc-950 shadow-[0_0_28px_-12px_rgba(212,175,55,0.45)]"
+                              : "border-zinc-800 bg-zinc-900/65"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 whitespace-nowrap">
+                            <span className="text-sm font-extrabold text-white">
+                              {pack.name}
+                            </span>
+                            <span
+                              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                                pack.badgeTone === "gold"
+                                  ? "bg-[#D4AF37] text-zinc-950"
+                                  : "bg-emerald-500/15 text-emerald-300"
+                              }`}
+                            >
+                              {pack.badge}
+                            </span>
+                          </div>
+
+                          <div className="mt-2.5 flex items-center gap-3">
+                            <div className="min-w-[84px] shrink-0">
+                              <span className="block text-[11px] font-semibold leading-none text-zinc-500 line-through">
+                                {pack.mrp}
+                              </span>
+                              <span className="mt-0.5 block text-[28px] font-black leading-none tracking-tight text-white">
+                                {pack.price}
+                              </span>
+                              <span className="mt-1 block text-[10px] font-medium text-zinc-400">
+                                one-time
+                              </span>
+                            </div>
+
+                            <div
+                              className={`grid flex-1 grid-cols-2 divide-x rounded-xl border px-1.5 py-2.5 text-center ${
+                                isFeatured
+                                  ? "divide-[#D4AF37]/25 border-[#D4AF37]/35 bg-zinc-950/85"
+                                  : "divide-zinc-800 border-zinc-800/90 bg-zinc-950/80"
+                              }`}
+                            >
+                              <div className="px-1">
+                                <p
+                                  className={`text-xl font-black leading-none tracking-tight ${
+                                    isFeatured ? "text-[#D4AF37]" : "text-white"
+                                  }`}
+                                >
+                                  {pack.callsCount}
+                                </p>
+                                <p className="mt-1 text-[9.5px] font-semibold text-zinc-400">
+                                  Masked Calls
+                                </p>
+                              </div>
+                              <div className="px-1">
+                                <p className="text-xl font-black leading-none tracking-tight text-white">
+                                  {pack.slotsCount}
+                                </p>
+                                <p className="mt-1 text-[9.5px] font-semibold text-zinc-400">
+                                  Vehicles
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+
+                          <ul className="mt-2.5 space-y-1.5 border-t border-white/[0.06] pt-2.5">
+                            {[
+                              pack.qrCap,
+                              "Lifetime Push & WhatsApp privacy",
+                              "Separate driver & ICE per vehicle",
+                            ].map((pt) => (
+                              <li
+                                key={pt}
+                                className="flex items-center gap-2 text-[11px] text-zinc-300"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+                                <span>{pt}</span>
+                              </li>
+                            ))}
+                          </ul>
+
+                          <button
+                            type="button"
+                            disabled={purchasingPackKind !== null}
+                            onClick={() => {
+                              setPrivacyModalError(null);
+                              setReviewingPackKind(pack.kind);
+                            }}
+                            className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-extrabold transition disabled:opacity-50 ${
+                              isFeatured
+                                ? "bg-[#D4AF37] text-zinc-950 hover:bg-[#e8c755]"
+                                : "border border-[#D4AF37]/45 bg-[#D4AF37]/15 text-[#D4AF37] hover:bg-[#D4AF37] hover:text-zinc-950"
+                            }`}
+                          >
+                            <CreditCard className="h-3.5 w-3.5" />
+                            <span>
+                              Select {pack.shortName} &middot; {pack.price}
+                            </span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </AwarenessShell>
   );
 }
