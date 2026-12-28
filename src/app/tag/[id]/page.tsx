@@ -518,7 +518,24 @@ export default function PublicVehicleTagPage() {
           setAllMineTags(list);
           if (linked.length > 0) {
             setClaimMode("link");
-            setSelectedLinkVehicle(linked[0].vehicleNumber || "");
+            const forVehParam =
+              typeof window !== "undefined"
+                ? normalizeVehicleNumber(
+                    new URLSearchParams(window.location.search).get(
+                      "forVehicle"
+                    ) || ""
+                  )
+                : "";
+            const matchedVeh = forVehParam
+              ? linked.find(
+                  (t: { vehicleNumber?: string | null }) =>
+                    normalizeVehicleNumber(t.vehicleNumber || "") ===
+                    forVehParam
+                )
+              : null;
+            setSelectedLinkVehicle(
+              (matchedVeh?.vehicleNumber || linked[0].vehicleNumber || "").toUpperCase()
+            );
           }
         }
         if (planRes.ok && active) {

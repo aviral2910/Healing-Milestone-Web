@@ -338,8 +338,46 @@ export default function MyVehicleTagsPage() {
     null
   );
   const [scanNotFoundCode, setScanNotFoundCode] = useState<string | null>(null);
+  const [scanTargetVehicle, setScanTargetVehicle] = useState<string | null>(
+    null
+  );
+  const [addActionOpen, setAddActionOpen] = useState(false);
+  const [dismissedOrderIds, setDismissedOrderIds] = useState<string[]>([]);
   const scanPausedRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = window.localStorage.getItem("hm_dismissed_sticker_banners");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setDismissedOrderIds(parsed.filter((x) => typeof x === "string"));
+        }
+      }
+    } catch {}
+  }, []);
+
+  const dismissOrderBanner = (orderId: string) => {
+    setDismissedOrderIds((prev) => {
+      const next = prev.includes(orderId) ? prev : [...prev, orderId];
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(
+            "hm_dismissed_sticker_banners",
+            JSON.stringify(next)
+          );
+        } catch {}
+      }
+      return next;
+    });
+  };
+
+  const formatOrderBannerTitle = (raw?: string | null) => {
+    if (!raw) return "QR Sticker Pack";
+    return raw.replace(/\s*\([0-9A-Z,\s]+\)\s*$/i, "").trim() || raw.trim();
+  };
 
   const [privacyPlan, setPrivacyPlan] = useState<PrivacyPlanState | null>(null);
   const [plansModalOpen, setPlansModalOpen] = useState(false);
@@ -871,6 +909,7 @@ export default function MyVehicleTagsPage() {
       Boolean(editingTag) ||
       wizardOpen ||
       scanOpen ||
+      addActionOpen ||
       Boolean(confirmReleaseTag) ||
       Boolean(confirmDeleteTag) ||
       Boolean(activationSuccess);
@@ -922,6 +961,8 @@ export default function MyVehicleTagsPage() {
         setConfirmDeleteTag(null);
       } else if (scanOpen) {
         setScanOpen(false);
+      } else if (addActionOpen) {
+        setAddActionOpen(false);
       } else if (wizardOpen) {
         setWizardOpen(false);
       }
@@ -942,6 +983,7 @@ export default function MyVehicleTagsPage() {
     editingTag,
     wizardOpen,
     scanOpen,
+    addActionOpen,
     confirmReleaseTag,
     confirmDeleteTag,
     activationSuccess,
@@ -1299,9 +1341,15 @@ export default function MyVehicleTagsPage() {
       if (typeof window !== "undefined" && window.history.state?.hmModal) {
         window.history.replaceState(null, "");
       }
+      const targetVeh = scanTargetVehicle;
       setScanVerifyingCode(null);
+      setScanTargetVehicle(null);
       setScanOpen(false);
-      router.push(`/tag/${encodeURIComponent(extracted)}`);
+      router.push(
+        targetVeh
+          ? `/tag/${encodeURIComponent(extracted)}?forVehicle=${encodeURIComponent(targetVeh)}`
+          : `/tag/${encodeURIComponent(extracted)}`
+      );
     } catch {
       setScanVerifyingCode(null);
       setScanError("Network error while checking sticker. Please try again.");
@@ -1314,6 +1362,7 @@ export default function MyVehicleTagsPage() {
       scanPausedRef.current = false;
       setScanVerifyingCode(null);
       setScanNotFoundCode(null);
+      setScanTargetVehicle(null);
       return;
     }
     scanPausedRef.current = false;
@@ -1786,35 +1835,26 @@ export default function MyVehicleTagsPage() {
               <button
                 type="button"
                 onClick={() => setSearchPanelOpen((prev) => !prev)}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border px-3.5 py-2.5 text-xs font-bold transition sm:flex-initial ${
+                className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 py-2.5 text-xs font-bold transition ${
                   searchPanelOpen
                     ? "border-[#D4AF37]/60 bg-[#D4AF37]/15 text-[#F5DC84]"
                     : "border-zinc-800 bg-zinc-900/80 text-zinc-300 hover:border-zinc-700 hover:text-white"
                 }`}
               >
                 <Search className="h-3.5 w-3.5 text-[#D4AF37]" />
-                <span>Alert a Car</span>
+                <span>Alert Car</span>
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  const usedSlots = privacyPlan?.usedQrSlots ?? tags.length;
-                  const maxSlots = privacyPlan?.maxQrSlots ?? 2;
-                  const hasReusable = tags.some(
-                    (t) => t.isAssigned === false || !t.vehicleNumber
-                  );
-                  if (usedSlots >= maxSlots && !hasReusable) {
-                    setCheckoutError(null);
-                    setCheckoutMessage(null);
-                    setQrModalOpen(true);
-                    return;
-                  }
-                  router.push("/tag/new");
+                  setCheckoutError(null);
+                  setCheckoutMessage(null);
+                  setAddActionOpen(true);
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#D4AF37] px-4 py-2.5 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755] sm:flex-initial sm:px-5"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#D4AF37] px-4 py-2.5 text-xs font-extrabold text-zinc-950 transition hover:bg-[#e8c755] sm:flex-initial sm:px-5"
               >
-                <Plus className="h-4 w-4" />
-                <span>Add Vehicle</span>
+                <Plus className="h-4 w-4 shrink-0" />
+                <span>Add Vehicle / Sticker</span>
               </button>
             </div>
           )}
@@ -2021,15 +2061,16 @@ export default function MyVehicleTagsPage() {
             )}
 
             {/* If user already ordered physical stickers before registering a vehicle */}
-            {recentStickerOrder && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-gradient-to-r from-emerald-500/12 via-emerald-500/5 to-zinc-950 p-4">
+            {recentStickerOrder &&
+              !dismissedOrderIds.includes(recentStickerOrder.id) && (
+              <div className="relative flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-gradient-to-r from-emerald-500/12 via-emerald-500/5 to-zinc-950 p-4 pr-10 sm:pr-4">
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300">
                     <Truck className="h-4.5 w-4.5" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-emerald-200">
-                      Sticker Order Confirmed ({recentStickerOrder.label})
+                      Sticker Order Confirmed ({formatOrderBannerTitle(recentStickerOrder.label)})
                     </p>
                     <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-300">
                       Received your sticker? Scan its QR below to activate your
@@ -2037,18 +2078,29 @@ export default function MyVehicleTagsPage() {
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScanError(null);
-                    setScanCodeInput("");
-                    setScanOpen(true);
-                  }}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-400 px-4 py-2 text-xs font-extrabold text-zinc-950 hover:bg-emerald-300"
-                >
-                  <QrCode className="h-3.5 w-3.5" />
-                  <span>Scan Sticker</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScanTargetVehicle(null);
+                      setScanError(null);
+                      setScanCodeInput("");
+                      setScanOpen(true);
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-400 px-4 py-2 text-xs font-extrabold text-zinc-950 hover:bg-emerald-300"
+                  >
+                    <QrCode className="h-3.5 w-3.5" />
+                    <span>Scan Sticker</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Dismiss order banner"
+                    onClick={() => dismissOrderBanner(recentStickerOrder.id)}
+                    className="absolute top-3 right-3 rounded-full p-1 text-zinc-400 transition hover:bg-white/10 hover:text-white sm:static"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             )}
 
@@ -2134,14 +2186,15 @@ export default function MyVehicleTagsPage() {
           </div>
         ) : (
           <div className="mt-5 space-y-5">
-            {/* Active Physical Sticker Order Banner (Shows how to link delivered sticker!) */}
-            {recentStickerOrder && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/12 via-emerald-500/5 to-zinc-950 px-4 py-3">
+            {/* Active Physical Sticker Order Banner (Dismissible!) */}
+            {recentStickerOrder &&
+              !dismissedOrderIds.includes(recentStickerOrder.id) && (
+              <div className="relative flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/12 via-emerald-500/5 to-zinc-950 px-4 py-3 pr-10 sm:pr-3">
                 <div className="flex items-start gap-2.5 min-w-0 flex-1">
                   <Truck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-emerald-200">
-                      Physical Sticker Ordered ({recentStickerOrder.label})
+                      Physical Sticker Ordered ({formatOrderBannerTitle(recentStickerOrder.label)})
                     </p>
                     <p className="mt-0.5 text-[11px] text-zinc-300">
                       Received it? Scan the sticker to attach it to your vehicle
@@ -2150,18 +2203,29 @@ export default function MyVehicleTagsPage() {
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScanError(null);
-                    setScanCodeInput("");
-                    setScanOpen(true);
-                  }}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-400 px-3.5 py-1.5 text-[11px] font-extrabold text-zinc-950 hover:bg-emerald-300"
-                >
-                  <QrCode className="h-3.5 w-3.5" />
-                  <span>Scan to Link Sticker</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScanTargetVehicle(null);
+                      setScanError(null);
+                      setScanCodeInput("");
+                      setScanOpen(true);
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-400 px-3.5 py-1.5 text-[11px] font-extrabold text-zinc-950 hover:bg-emerald-300"
+                  >
+                    <QrCode className="h-3.5 w-3.5" />
+                    <span>Scan to Link Sticker</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Dismiss order banner"
+                    onClick={() => dismissOrderBanner(recentStickerOrder.id)}
+                    className="absolute top-2.5 right-2.5 rounded-full p-1 text-zinc-400 transition hover:bg-white/10 hover:text-white sm:static"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             )}
 
@@ -2884,6 +2948,36 @@ export default function MyVehicleTagsPage() {
                                         </div>
                                       );
                                     })}
+
+                                    {/* Subtle Dashed 2nd Slot when Vehicle has 1/2 QRs */}
+                                    {group.qrs.length === 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setScanTargetVehicle(
+                                            tag.vehicleNumber || null
+                                          );
+                                          setScanError(null);
+                                          setScanCodeInput("");
+                                          setScanOpen(true);
+                                        }}
+                                        className="group flex items-center gap-3 rounded-2xl border border-dashed border-zinc-700/90 bg-zinc-950/40 p-3 text-left transition hover:border-[#D4AF37]/60 hover:bg-[#D4AF37]/[0.06]"
+                                      >
+                                        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/25 bg-[#D4AF37]/10 text-[#F5DC84] transition group-hover:bg-[#D4AF37]/20">
+                                          <QrCode className="h-6 w-6" />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                          <p className="text-xs font-extrabold text-white group-hover:text-[#F5DC84]">
+                                            Link / Replace Physical Sticker
+                                          </p>
+                                          <p className="mt-0.5 text-[11px] leading-snug text-zinc-400">
+                                            Got a physical sticker? Scan to add
+                                            as 2nd QR (front/rear) or replace QR
+                                            1.
+                                          </p>
+                                        </div>
+                                      </button>
+                                    )}
                                   </div>
 
                                   {/* Recent Alerts (Collapsible, collapsed by default) */}
@@ -3111,6 +3205,109 @@ export default function MyVehicleTagsPage() {
         )}
       </div>
 
+      {/* + ADD VEHICLE / STICKER 2-CHOICE BOTTOMSHEET */}
+      {addActionOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setAddActionOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-t-3xl border border-[#D4AF37]/30 bg-zinc-950 p-5 shadow-2xl sm:rounded-3xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-700 sm:hidden" />
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-black text-white sm:text-lg">
+                  Add Vehicle or Link Sticker
+                </h2>
+                <p className="mt-0.5 text-xs text-zinc-400">
+                  Choose whether you already hold a physical sticker or want to
+                  register a new vehicle.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddActionOpen(false)}
+                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-900 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setAddActionOpen(false);
+                  setScanTargetVehicle(null);
+                  setScanError(null);
+                  setScanCodeInput("");
+                  setScanOpen(true);
+                }}
+                className="group flex w-full items-start gap-3.5 rounded-2xl border border-emerald-500/35 bg-gradient-to-r from-emerald-500/12 via-zinc-900 to-zinc-950 p-4 text-left transition hover:border-emerald-400/70"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/35">
+                  <QrCode className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-extrabold text-white">
+                    Scan Physical Sticker
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] leading-relaxed text-zinc-400">
+                    Got a sticker from us, a distributor, or a friend? Scan to
+                    add a new vehicle or link/replace on an existing one.
+                  </p>
+                </div>
+                <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-emerald-300" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const usedSlots = privacyPlan?.usedQrSlots ?? tags.length;
+                  const maxSlots = privacyPlan?.maxQrSlots ?? 2;
+                  const hasReusable = tags.some(
+                    (t) => t.isAssigned === false || !t.vehicleNumber
+                  );
+                  if (usedSlots >= maxSlots && !hasReusable) {
+                    setAddActionOpen(false);
+                    setCheckoutError(null);
+                    setCheckoutMessage(null);
+                    setQrModalOpen(true);
+                    return;
+                  }
+                  modalHistoryPushedRef.current = false;
+                  if (
+                    typeof window !== "undefined" &&
+                    window.history.state?.hmModal
+                  ) {
+                    window.history.replaceState(null, "");
+                  }
+                  setAddActionOpen(false);
+                  router.push("/tag/new");
+                }}
+                className="group flex w-full items-start gap-3.5 rounded-2xl border border-[#D4AF37]/35 bg-gradient-to-r from-[#D4AF37]/14 via-zinc-900 to-zinc-950 p-4 text-left transition hover:border-[#D4AF37]"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#D4AF37] text-zinc-950">
+                  <Car className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-extrabold text-white">
+                    Add New Vehicle (Free QR)
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] leading-relaxed text-zinc-400">
+                    No sticker in hand yet? Register a car or bike now &mdash;
+                    print free or order a vinyl sticker from us later.
+                  </p>
+                </div>
+                <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-[#F5DC84]" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* QR SCANNER MODAL */}
       {scanOpen && (
         <div
@@ -3124,9 +3321,16 @@ export default function MyVehicleTagsPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Camera className="h-4 w-4 text-[#D4AF37]" />
-                <h2 className="text-base font-extrabold text-white">
-                  Scan Vehicle QR Sticker
-                </h2>
+                <div>
+                  <h2 className="text-base font-extrabold text-white">
+                    Scan Vehicle QR Sticker
+                  </h2>
+                  {scanTargetVehicle && (
+                    <p className="font-mono text-[10.5px] font-bold text-[#F5DC84]">
+                      Linking to {formatIndianPlate(scanTargetVehicle)}
+                    </p>
+                  )}
+                </div>
               </div>
               <button
                 type="button"
