@@ -6,6 +6,7 @@
   --surface: rgba(24, 24, 27, 0.7);
   --primary: #D4AF37; /* Golden */
   --primary-hover: #e8c755;
+  --primary-gradient: linear-gradient(90deg, #D4AF37 0%, #F3D878 50%, #C89B2B 100%);
   --text-primary: #ffffff;
   --text-secondary: #a1a1aa;
   --border: rgba(212, 175, 55, 0.15);
@@ -112,8 +113,8 @@ body::before {
 }
 
 .download-btn {
-  background: linear-gradient(135deg, var(--primary) 0%, #b89326 100%);
-  color: #000;
+  background: var(--primary-gradient);
+  color: #09090b;
   font-weight: 700;
   padding: 10px 20px;
   border-radius: 24px;
@@ -1070,8 +1071,8 @@ body::before {
 
 .share-journey-cta {
   display: inline-block;
-  background: linear-gradient(135deg, var(--primary) 0%, #b89326 100%);
-  color: #000;
+  background: var(--primary-gradient);
+  color: #09090b;
   font-weight: bold;
   font-size: 1.1rem;
   padding: 16px 32px;
@@ -1581,4 +1582,27 @@ body::before {
     line-height: 1.35;
     margin: 0;
   }
+}
+
+/* Signature metallic gold sheen on all primary solid-gold buttons & CTA links */
+button[class~="bg-[#D4AF37]"]:not([role="switch"]),
+button[class~="bg-[#d4af37]"]:not([role="switch"]),
+a[class~="bg-[#D4AF37]"],
+a[class~="bg-[#d4af37]"] {
+  background-image: var(--primary-gradient);
+}
+
+button[class~="bg-[#D4AF37]"]:not([role="switch"]):hover:not(:disabled),
+button[class~="bg-[#d4af37]"]:not([role="switch"]):hover:not(:disabled),
+a[class~="bg-[#D4AF37]"]:hover,
+a[class~="bg-[#d4af37]"]:hover {
+  background-image: var(--primary-gradient);
+  filter: brightness(1.08);
+}
+
+button[class~="hover:bg-[#D4AF37]"]:not([role="switch"]):hover:not(:disabled),
+button[class~="hover:bg-[#d4af37]"]:not([role="switch"]):hover:not(:disabled),
+a[class~="hover:bg-[#D4AF37]"]:hover,
+a[class~="hover:bg-[#d4af37]"]:hover {
+  background-image: var(--primary-gradient);
 }
