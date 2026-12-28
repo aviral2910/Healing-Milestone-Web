@@ -18,7 +18,10 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
-import { IceContactEditor } from "@/components/tag/IceContactEditor";
+import {
+  IceContactEditor,
+  isIceConfigValid,
+} from "@/components/tag/IceContactEditor";
 import { SafeCallerContactCard } from "@/components/tag/SafeCallerContactCard";
 import {
   arePhoneNumbersSame,
@@ -37,7 +40,7 @@ export default function NewVehicleTagPage() {
   const router = useRouter();
   const { user, loading: authLoading, loginWithGoogle } = useAuth();
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [creating, setCreating] = useState(false);
   const [createdTag, setCreatedTag] = useState<{
     tagCode: string;
@@ -144,6 +147,18 @@ export default function NewVehicleTagPage() {
     if ((vehicleQrCounts[normalizedNum] || 0) >= 2) {
       setError(
         `${normalizedNum} already has 2 QR tags (max 2 per vehicle). Unlink 1 on My Vehicle Tags first.`
+      );
+      return;
+    }
+    if (showIce && !iceContactName.trim()) {
+      setError(
+        "Please enter an emergency contact name (or turn off Emergency Contact)."
+      );
+      return;
+    }
+    if (showIce && iceContactPhone.replace(/\D/g, "").length < 10) {
+      setError(
+        "Please enter a valid 10-digit emergency phone number (or turn off Emergency Contact)."
       );
       return;
     }
@@ -297,7 +312,7 @@ export default function NewVehicleTagPage() {
                   </div>
                   <div>
                     <p className="text-xs font-extrabold text-white">
-                      Order Waterproof Vinyl Sticker (Delivered)
+                      Order a Vinyl Sticker from Us (Delivered)
                     </p>
                     <p className="mt-0.5 text-[11px] leading-snug text-zinc-400">
                       Arrives ready to stick &mdash; scan on delivery to link or
@@ -380,11 +395,11 @@ export default function NewVehicleTagPage() {
         ) : (
           <div className="mt-6 rounded-3xl border border-[rgba(212,175,55,0.28)] bg-zinc-900/85 p-6 sm:p-8">
             <span className="text-[11px] font-extrabold tracking-widest text-[#D4AF37] uppercase">
-              Step {step} of 3
+              Step {step} of 4
             </span>
 
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {[1, 2, 3].map((n) => (
+            <div className="mt-3 grid grid-cols-4 gap-2">
+              {[1, 2, 3, 4].map((n) => (
                 <div
                   key={n}
                   className={`h-1.5 rounded-full transition-all ${
@@ -540,78 +555,13 @@ export default function NewVehicleTagPage() {
             {step === 3 && (
               <div className="mt-6 space-y-4">
                 <h1 className="text-2xl font-extrabold text-white">
-                  Choose Your Privacy Mode
+                  Add Emergency (ICE) Contact
                 </h1>
                 <p className="text-xs text-zinc-400">
-                  You can toggle Privacy Shield ON or OFF anytime from your
-                  dashboard.
+                  In an accident or urgent road emergency, passersby can reach a
+                  family member in 1 tap. Fill in the details below (or switch
+                  off to skip).
                 </p>
-
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-extrabold text-white">
-                        Privacy Shield (Hide Phone Number)
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-zinc-400">
-                        {privacyMode
-                          ? "ON — Your phone number stays 100% hidden. Scanners reach you via masked calls & private alerts."
-                          : "OFF (Direct Mode • ₹0 Free) — Scanners see a direct Call & WhatsApp button with your number."}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={privacyMode}
-                      onClick={() => {
-                        if (!privacyMode && !hasPrivacyShield) {
-                          setError(
-                            "Privacy Shield requires a one-time pack (starting at ₹99). Save in Free Direct Mode first, then unlock Privacy Shield on your Dashboard."
-                          );
-                          return;
-                        }
-                        setError(null);
-                        setPrivacyMode((prev) => !prev);
-                      }}
-                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition ${
-                        privacyMode ? "bg-[#D4AF37]" : "bg-zinc-700"
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
-                          privacyMode ? "translate-x-6" : "translate-x-1"
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  {!hasPrivacyShield && (
-                    <div className="rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-[11px] text-zinc-200 space-y-1.5">
-                      <p className="font-bold text-[#D4AF37]">
-                        Want to hide your phone &amp; WhatsApp number? Unlock Privacy Shield (from ₹99 one-time)
-                      </p>
-                      <p className="text-zinc-300">
-                        Hides your phone &amp; WhatsApp number on all your vehicle
-                        QRs, enables 1 min masked browser calls, and sends
-                        private WhatsApp &amp; App Push alerts.
-                      </p>
-                      <Link
-                        href="/tag?upgrade=1"
-                        className="inline-block font-bold text-[#D4AF37] underline"
-                      >
-                        View Privacy Shield Packs &rarr;
-                      </Link>
-                    </div>
-                  )}
-                </div>
-
-                {hasPrivacyShield && privacyMode && maskedCallerNumber && (
-                  <SafeCallerContactCard
-                    compact
-                    callerNumber={maskedCallerNumber}
-                    vcardUrl={callerVcardUrl}
-                  />
-                )}
 
                 <IceContactEditor
                   showIce={showIce}
@@ -638,7 +588,123 @@ export default function NewVehicleTagPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={creating}
+                    disabled={
+                      !isIceConfigValid(
+                        showIce,
+                        iceContactName,
+                        iceContactPhone,
+                        whatsappNumber
+                      )
+                    }
+                    onClick={() => {
+                      setError(null);
+                      setStep(4);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-40"
+                  >
+                    <span>Next</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {step === 4 && (
+              <div className="mt-6 space-y-4">
+                <h1 className="text-2xl font-extrabold text-white">
+                  Choose Your Privacy Mode
+                </h1>
+                <p className="text-xs text-zinc-400">
+                  You can toggle Privacy Shield ON or OFF anytime from your
+                  dashboard.
+                </p>
+
+                <div className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-extrabold text-white">
+                        Privacy Shield (Hide Phone Number)
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-zinc-400">
+                        {privacyMode
+                          ? "ON — Your phone number stays 100% hidden. Scanners reach you via masked calls & private alerts."
+                          : "OFF (Free Mode • ₹0) — Scanners see a direct Call & WhatsApp button with your real number."}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={privacyMode}
+                      onClick={() => {
+                        if (!privacyMode && !hasPrivacyShield) {
+                          setError(
+                            "Privacy Shield requires a one-time pack (starting at ₹99). Generate in Free Mode first, then unlock Privacy Shield in 1 tap on the next screen."
+                          );
+                          return;
+                        }
+                        setError(null);
+                        setPrivacyMode((prev) => !prev);
+                      }}
+                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition ${
+                        privacyMode ? "bg-[#D4AF37]" : "bg-zinc-700"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
+                          privacyMode ? "translate-x-6" : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {!hasPrivacyShield && (
+                    <div className="rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-[11px] text-zinc-200 space-y-1.5">
+                      <p className="font-bold text-[#D4AF37]">
+                        Want to hide your phone &amp; WhatsApp number? Unlock Privacy Shield (from ₹99 one-time)
+                      </p>
+                      <p className="text-zinc-300">
+                        Hides your phone &amp; WhatsApp number on all your vehicle
+                        QRs, enables private masked calls, and sends private
+                        WhatsApp &amp; App Push alerts.
+                      </p>
+                      <Link
+                        href="/tag?upgrade=1"
+                        className="inline-block font-bold text-[#D4AF37] underline"
+                      >
+                        View Privacy Shield Packs &rarr;
+                      </Link>
+                    </div>
+                  )}
+                </div>
+
+                {hasPrivacyShield && privacyMode && maskedCallerNumber && (
+                  <SafeCallerContactCard
+                    compact
+                    callerNumber={maskedCallerNumber}
+                    vcardUrl={callerVcardUrl}
+                  />
+                )}
+
+                <div className="flex items-center justify-between pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 px-5 py-2.5 text-xs font-bold text-zinc-300 hover:text-white"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>Back</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      creating ||
+                      !isIceConfigValid(
+                        showIce,
+                        iceContactName,
+                        iceContactPhone,
+                        whatsappNumber
+                      )
+                    }
                     onClick={handleCreate}
                     className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
                   >

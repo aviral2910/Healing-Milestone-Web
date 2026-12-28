@@ -7,6 +7,19 @@ import {
   normalizePhoneTail,
 } from "@/lib/vehicleIceHelper";
 
+export function isIceConfigValid(
+  showIce: boolean,
+  contactName: string,
+  contactPhone: string,
+  driverPhone?: string | null
+): boolean {
+  if (!showIce) return true;
+  if (!contactName.trim()) return false;
+  if (contactPhone.replace(/\D/g, "").length < 10) return false;
+  if (arePhoneNumbersSame(driverPhone, contactPhone)) return false;
+  return true;
+}
+
 export function IceContactEditor({
   showIce,
   onToggleShowIce,
@@ -28,6 +41,8 @@ export function IceContactEditor({
 }) {
   const isConflict = arePhoneNumbersSame(driverPhone, contactPhone);
   const currentIceTail = normalizePhoneTail(contactPhone);
+  const missingName = !contactName.trim();
+  const invalidPhone = contactPhone.replace(/\D/g, "").length < 10;
 
   return (
     <div className="space-y-3.5 rounded-2xl border border-red-500/30 bg-gradient-to-b from-red-950/25 via-zinc-950/90 to-zinc-950 p-4">
@@ -142,10 +157,13 @@ export function IceContactEditor({
             <div>
               <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
                 <User className="h-3 w-3 text-red-300" />
-                <span>Family / Contact Name</span>
+                <span>
+                  Family / Contact Name <span className="text-red-400">*</span>
+                </span>
               </label>
               <input
                 type="text"
+                required
                 value={contactName}
                 onChange={(e) => onChangeContactName(e.target.value)}
                 placeholder="e.g. Dad, Mom, Spouse"
@@ -156,10 +174,13 @@ export function IceContactEditor({
             <div>
               <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
                 <Phone className="h-3 w-3 text-red-300" />
-                <span>Emergency Phone</span>
+                <span>
+                  Emergency Phone <span className="text-red-400">*</span>
+                </span>
               </label>
               <input
                 type="tel"
+                required
                 value={contactPhone}
                 onChange={(e) => onChangeContactPhone(e.target.value)}
                 placeholder="10-digit family number"
@@ -172,13 +193,18 @@ export function IceContactEditor({
             </div>
           </div>
 
-          {isConflict && (
+          {isConflict ? (
             <div className="rounded-xl border border-red-500/40 bg-red-500/12 px-3 py-2 text-[11px] font-semibold text-red-300">
               This matches the vehicle driver&apos;s contact number. Please
               enter a different family member or friend&apos;s number for
               emergencies.
             </div>
-          )}
+          ) : (missingName || invalidPhone) ? (
+            <p className="text-[11px] text-amber-300/90">
+              Enter both emergency contact name and a valid 10-digit phone
+              number to continue (or turn off the toggle above to skip).
+            </p>
+          ) : null}
         </div>
       )}
     </div>

@@ -44,7 +44,10 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import { TagHistoryModal } from "@/components/tag/TagHistoryModal";
-import { IceContactEditor } from "@/components/tag/IceContactEditor";
+import {
+  IceContactEditor,
+  isIceConfigValid,
+} from "@/components/tag/IceContactEditor";
 import {
   arePhoneNumbersSame,
   collectIceSuggestions,
@@ -264,7 +267,7 @@ export default function MyVehicleTagsPage() {
   const [newLabel, setNewLabel] = useState("");
   const [newWhatsapp, setNewWhatsapp] = useState("");
   const [newPrivacyMode, setNewPrivacyMode] = useState(false);
-  const [newShowIce, setNewShowIce] = useState(false);
+  const [newShowIce, setNewShowIce] = useState(true);
   const [newIceName, setNewIceName] = useState("");
   const [newIcePhone, setNewIcePhone] = useState("");
 
@@ -1347,7 +1350,7 @@ export default function MyVehicleTagsPage() {
     setNewLabel("");
     setNewWhatsapp("");
     setNewPrivacyMode(true);
-    setNewShowIce(false);
+    setNewShowIce(true);
     setNewIceName("");
     setNewIcePhone("");
     setWizardStep(1);
@@ -1414,6 +1417,18 @@ export default function MyVehicleTagsPage() {
     const phoneDigits = editWhatsapp.replace(/\D/g, "");
     if (phoneDigits.length < 10) {
       setEditError("Enter a valid 10-digit WhatsApp / phone number.");
+      return;
+    }
+    if (editShowIce && !editIceName.trim()) {
+      setEditError(
+        "Please enter an emergency contact name (or turn off Emergency Contact)."
+      );
+      return;
+    }
+    if (editShowIce && editIcePhone.replace(/\D/g, "").length < 10) {
+      setEditError(
+        "Please enter a valid 10-digit emergency phone number (or turn off Emergency Contact)."
+      );
       return;
     }
     if (editShowIce && arePhoneNumbersSame(editWhatsapp, editIcePhone)) {
@@ -1668,19 +1683,18 @@ export default function MyVehicleTagsPage() {
   return (
     <AwarenessShell>
       <div className="mx-auto max-w-4xl px-3.5 py-5 sm:px-8 sm:py-7">
-        {/* Header */}
+        {/* Header (shown for returning users & pre-login; first-time users get a single centered card with zero duplicate header) */}
+        {!isFirstTimeUser && (
         <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div>
             <p className="text-[11px] font-bold tracking-widest text-[#D4AF37] uppercase">
               Vehicle Safety &amp; Driver Alert
             </p>
             <h1 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
-              {isFirstTimeUser ? "Protect Your Vehicle" : "My Vehicle QR Tags"}
+              My Vehicle QR Tags
             </h1>
             <p className="mt-1 text-xs text-zinc-400">
-              {isFirstTimeUser
-                ? "Let people reach you for parking or emergencies — without leaking your phone number."
-                : "Manage your vehicle tags, privacy & windshield cards."}
+              Manage your vehicle tags, privacy &amp; windshield cards.
             </p>
           </div>
 
@@ -1722,6 +1736,7 @@ export default function MyVehicleTagsPage() {
             </div>
           )}
         </div>
+        )}
 
         {/* COLLAPSIBLE QUICK-ACTION HUB: Alert Another Parked Vehicle (Hidden by default so new users don't search their own car!) */}
         {searchPanelOpen && (
@@ -1854,7 +1869,7 @@ export default function MyVehicleTagsPage() {
                   {
                     n: "2",
                     title: "Stick on Windshield",
-                    desc: "Download & print free at home, or order waterproof vinyl.",
+                    desc: "Download & print free at home, or order a vinyl sticker from us.",
                   },
                   {
                     n: "3",
@@ -1907,11 +1922,10 @@ export default function MyVehicleTagsPage() {
           </div>
         ) : tags.length === 0 ? (
           /* =============================================================
-             FIRST-TIME WELCOME HUB (0 Vehicles)
-             Zero clutter: hides Search, Call Wallet & Vehicle Slots jargon
-             until user actually adds/activates their first vehicle!
+             ULTRA-MINIMAL FIRST-TIME WELCOME CARD (0 Vehicles — Option B)
+             Zero decision paralysis: 1 clean question, 2 unmistakable buttons!
              ============================================================= */
-          <div className="mt-5 space-y-4">
+          <div className="mx-auto mt-6 max-w-lg space-y-4">
             {checkoutMessage && (
               <p className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300">
                 {checkoutMessage}
@@ -1932,11 +1946,11 @@ export default function MyVehicleTagsPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-emerald-200">
-                      Physical Sticker Order Confirmed ({recentStickerOrder.label})
+                      Sticker Order Confirmed ({recentStickerOrder.label})
                     </p>
                     <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-300">
-                      Already received your sticker? Scan its QR now to activate
-                      your vehicle in 30 seconds.
+                      Received your sticker? Scan its QR below to activate your
+                      vehicle in 30 seconds.
                     </p>
                   </div>
                 </div>
@@ -1950,120 +1964,37 @@ export default function MyVehicleTagsPage() {
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-400 px-4 py-2 text-xs font-extrabold text-zinc-950 hover:bg-emerald-300"
                 >
                   <QrCode className="h-3.5 w-3.5" />
-                  <span>Scan Delivered Sticker</span>
+                  <span>Scan Sticker</span>
                 </button>
               </div>
             )}
 
-            {/* 3-Step Visual "How It Works" Strip */}
-            <div className="rounded-3xl border border-[#D4AF37]/20 bg-zinc-900/60 p-4 sm:p-5">
-              <p className="text-[10.5px] font-extrabold tracking-widest text-[#D4AF37] uppercase">
-                How It Works &mdash; 3 Simple Steps
-              </p>
-              <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                {[
-                  {
-                    n: "1",
-                    title: "Add Your Vehicle (Free)",
-                    desc: "Enter your car/bike number & contact in 30 seconds.",
-                  },
-                  {
-                    n: "2",
-                    title: "Put QR on Windshield",
-                    desc: "Print free at home, order waterproof vinyl, or scan one you got.",
-                  },
-                  {
-                    n: "3",
-                    title: "Keep # Private (Optional)",
-                    desc: "Free shows your #. Add Privacy Shield (₹99 once) to hide it forever.",
-                  },
-                ].map((s) => (
-                  <div
-                    key={s.n}
-                    className="flex items-start gap-2.5 rounded-2xl border border-white/[0.06] bg-zinc-950/75 p-3"
-                  >
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#D4AF37] text-[11px] font-black text-zinc-950">
-                      {s.n}
-                    </span>
-                    <div>
-                      <p className="text-xs font-extrabold text-white">
-                        {s.title}
-                      </p>
-                      <p className="mt-0.5 text-[11px] leading-snug text-zinc-400">
-                        {s.desc}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+            {/* Single Focused Welcome Card (2 Mutually Exclusive Choices) */}
+            <div className="overflow-hidden rounded-3xl border border-[#D4AF37]/30 bg-gradient-to-b from-zinc-900/95 via-zinc-950 to-zinc-950 p-6 text-center shadow-[0_18px_50px_rgba(0,0,0,0.45)] sm:p-8">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#D4AF37]/15 ring-1 ring-[#D4AF37]/35">
+                <Car className="h-7 w-7 text-[#F5DC84]" />
               </div>
-            </div>
 
-            {/* 3 Crystal-Clear Entry Doors */}
-            <div className="space-y-3">
-              {/* Door 1: Primary Hero — Create Free QR Now */}
-              <Link
-                href="/tag/new"
-                className="group flex flex-col justify-between gap-4 rounded-3xl border border-[#D4AF37]/45 bg-gradient-to-r from-[#D4AF37]/18 via-[#D4AF37]/8 to-zinc-950 p-5 transition hover:border-[#D4AF37] sm:flex-row sm:items-center sm:p-6"
-              >
-                <div className="flex items-start gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#D4AF37] text-zinc-950 shadow-[0_6px_20px_rgba(212,175,55,0.3)]">
-                    <Car className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-black text-white sm:text-lg">
-                        Create Free QR for My Vehicle
-                      </h2>
-                      <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300">
-                        Instant &bull; ₹0
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs leading-relaxed text-zinc-300">
-                      Generates your vehicle QR immediately. Download &amp; print
-                      free today, or order a waterproof sticker later and link it
-                      in 1 tap.
-                    </p>
-                  </div>
-                </div>
-                <span className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#D4AF37] px-5 py-2.5 text-xs font-extrabold text-zinc-950 transition group-hover:bg-[#e8c755]">
-                  <span>Start Now</span>
-                  <ArrowRight className="h-4 w-4" />
-                </span>
-              </Link>
+              <p className="mt-4 text-[10.5px] font-bold tracking-widest text-[#D4AF37] uppercase">
+                Vehicle Safety &amp; Driver Alert
+              </p>
+              <h1 className="mt-1.5 text-2xl font-black text-white sm:text-3xl">
+                Let&apos;s protect your first vehicle
+              </h1>
+              <p className="mt-1.5 text-xs text-zinc-400 sm:text-sm">
+                Takes 30 seconds &bull; Free to set up
+              </p>
 
-              {/* Door 2 & Door 3 Side by Side */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {/* Door 2: Order Waterproof Vinyl Sticker Directly */}
-                <button
-                  type="button"
-                  onClick={openOrderStickerFlow}
-                  className="group flex flex-col justify-between rounded-3xl border border-zinc-800 bg-zinc-900/75 p-4 text-left transition hover:border-[#D4AF37]/45 hover:bg-zinc-900 sm:p-5"
+              <div className="mt-6 space-y-3">
+                <Link
+                  href="/tag/new"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#D4AF37] via-[#F3D878] to-[#C89B2B] px-6 py-3.5 text-sm font-black text-zinc-950 shadow-[0_8px_28px_rgba(212,175,55,0.28)] transition hover:brightness-110"
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#D4AF37]/15 text-[#F5DC84] ring-1 ring-[#D4AF37]/30">
-                        <Package className="h-5 w-5" />
-                      </div>
-                      <span className="rounded-full border border-zinc-700 bg-zinc-950 px-2.5 py-0.5 text-[10px] font-bold text-zinc-300">
-                        Doorstep Delivery
-                      </span>
-                    </div>
-                    <h3 className="mt-3 text-sm font-extrabold text-white">
-                      Order Waterproof Sticker
-                    </h3>
-                    <p className="mt-1 text-[11.5px] leading-relaxed text-zinc-400">
-                      Want physical Car &amp; Bike vinyl stickers delivered home?
-                      Order directly &mdash; scan on arrival to activate (no need
-                      to create a digital QR first).
-                    </p>
-                  </div>
-                  <span className="mt-4 inline-flex items-center gap-1 text-xs font-extrabold text-[#F5DC84] group-hover:translate-x-0.5 transition">
-                    <span>Choose Stickers (from ₹79)</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </span>
-                </button>
+                  <Plus className="h-4.5 w-4.5" />
+                  <span>Add My Car / Bike</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
 
-                {/* Door 3: Already Holding a Physical Sticker */}
                 <button
                   type="button"
                   onClick={() => {
@@ -2071,123 +2002,50 @@ export default function MyVehicleTagsPage() {
                     setScanCodeInput("");
                     setScanOpen(true);
                   }}
-                  className="group flex flex-col justify-between rounded-3xl border border-zinc-800 bg-zinc-900/75 p-4 text-left transition hover:border-[#D4AF37]/45 hover:bg-zinc-900 sm:p-5"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/85 px-6 py-3.5 text-sm font-bold text-zinc-100 transition hover:border-[#D4AF37]/50 hover:bg-zinc-900"
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30">
-                        <QrCode className="h-5 w-5" />
-                      </div>
-                      <span className="rounded-full border border-zinc-700 bg-zinc-950 px-2.5 py-0.5 text-[10px] font-bold text-zinc-300">
-                        Sticker in Hand
-                      </span>
-                    </div>
-                    <h3 className="mt-3 text-sm font-extrabold text-white">
-                      I Already Have a Sticker
-                    </h3>
-                    <p className="mt-1 text-[11.5px] leading-relaxed text-zinc-400">
-                      Got a Healing Milestones sticker pack or courier envelope?
-                      Scan its QR code now to link it directly to your car or
-                      bike.
-                    </p>
-                  </div>
-                  <span className="mt-4 inline-flex items-center gap-1 text-xs font-extrabold text-emerald-300 group-hover:translate-x-0.5 transition">
-                    <span>Scan &amp; Activate Sticker</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </span>
+                  <QrCode className="h-4 w-4 text-emerald-400" />
+                  <span>I Already Have a Sticker (Scan QR)</span>
                 </button>
               </div>
+
+              <p className="mt-4 text-[11px] leading-relaxed text-zinc-500">
+                After setup, print free at home or order a waterproof vinyl
+                sticker from us.
+              </p>
             </div>
 
-            {/* Crystal-Clear "Free vs. Privacy Shield" 2-Line Comparison */}
-            <div className="rounded-3xl border border-white/[0.08] bg-zinc-950/90 p-4 sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-extrabold text-white">
-                    Free vs. Privacy Shield &mdash; What&apos;s the difference?
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-zinc-400">
-                    When someone scans your QR on your car:
-                  </p>
-                </div>
-                {privacyPlan?.isActive ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-extrabold text-emerald-300 ring-1 ring-emerald-400/30">
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>Privacy Shield Active</span>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCheckoutError(null);
-                      setCheckoutMessage(null);
-                      setActivationSuccess(null);
-                      setPlansModalTab("plans");
-                      setPlansModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/12 px-3 py-1.5 text-[11px] font-extrabold text-[#F5DC84] hover:bg-[#D4AF37]/20"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>See Privacy Shield (₹99)</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2.5">
-                  <p className="text-[11px] font-extrabold text-zinc-200">
-                    Free Mode (₹0 &bull; Up to 2 vehicles)
-                  </p>
-                  <p className="mt-1 text-[11px] text-zinc-400">
-                    Scanner sees{" "}
-                    <span className="font-mono font-semibold text-zinc-200">
-                      Call +91 98XXX XXXXX
-                    </span>{" "}
-                    &mdash; your real number is visible.
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#D4AF37]/[0.07] px-3.5 py-2.5">
-                  <p className="text-[11px] font-extrabold text-[#F5DC84]">
-                    Privacy Shield (₹99 once &bull; Lifetime)
-                  </p>
-                  <p className="mt-1 text-[11px] text-zinc-300">
-                    Scanner sees{" "}
-                    <span className="font-semibold text-emerald-300">
-                      Private Masked Call
-                    </span>{" "}
-                    &mdash; your number stays 100% hidden forever.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Quiet Footer Actions (Alert Stranger / Orders History / Help) */}
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs">
+            {/* Quiet 1-Line Secondary Links */}
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1 text-[11.5px] font-semibold text-zinc-400">
+              <button
+                type="button"
+                onClick={openOrderStickerFlow}
+                className="text-[#F5DC84] underline-offset-4 hover:underline"
+              >
+                Order blank vinyl stickers from us
+              </button>
+              <span className="text-zinc-700">&bull;</span>
               <button
                 type="button"
                 onClick={() => setSearchPanelOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/60 px-3.5 py-2 font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white"
+                className="hover:text-white"
               >
-                <Search className="h-3.5 w-3.5 text-[#D4AF37]" />
-                <span>Alert someone else&apos;s parked car</span>
+                Alert another car
               </button>
+              <span className="text-zinc-700">&bull;</span>
               <button
                 type="button"
                 onClick={() => {
                   setHistoryInitialTab("purchases");
                   setHistoryModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/60 px-3.5 py-2 font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white"
+                className="hover:text-white"
               >
-                <History className="h-3.5 w-3.5 text-[#D4AF37]" />
-                <span>Orders &amp; History</span>
+                Orders &amp; History
               </button>
-              <Link
-                href="/help"
-                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/60 px-3.5 py-2 font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white"
-              >
-                <HelpCircle className="h-3.5 w-3.5 text-[#D4AF37]" />
-                <span>Help</span>
+              <span className="text-zinc-700">&bull;</span>
+              <Link href="/help" className="hover:text-white">
+                Help
               </Link>
             </div>
           </div>
@@ -3497,7 +3355,15 @@ export default function MyVehicleTagsPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={creating}
+                    disabled={
+                      creating ||
+                      !isIceConfigValid(
+                        newShowIce,
+                        newIceName,
+                        newIcePhone,
+                        newWhatsapp
+                      )
+                    }
                     onClick={handleCreate}
                     className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-2.5 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
                   >
@@ -3590,6 +3456,21 @@ export default function MyVehicleTagsPage() {
               />
             </label>
 
+            <IceContactEditor
+              showIce={editShowIce}
+              onToggleShowIce={setEditShowIce}
+              contactName={editIceName}
+              onChangeContactName={setEditIceName}
+              contactPhone={editIcePhone}
+              onChangeContactPhone={setEditIcePhone}
+              driverPhone={editWhatsapp}
+              suggestions={collectIceSuggestions(
+                tags,
+                editWhatsapp,
+                editingTag?.tagCode
+              )}
+            />
+
             <div className="rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-xs text-zinc-200">
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -3628,21 +3509,6 @@ export default function MyVehicleTagsPage() {
               </div>
             </div>
 
-            <IceContactEditor
-              showIce={editShowIce}
-              onToggleShowIce={setEditShowIce}
-              contactName={editIceName}
-              onChangeContactName={setEditIceName}
-              contactPhone={editIcePhone}
-              onChangeContactPhone={setEditIcePhone}
-              driverPhone={editWhatsapp}
-              suggestions={collectIceSuggestions(
-                tags,
-                editWhatsapp,
-                editingTag?.tagCode
-              )}
-            />
-
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -3653,7 +3519,15 @@ export default function MyVehicleTagsPage() {
               </button>
               <button
                 type="submit"
-                disabled={savingEdit}
+                disabled={
+                  savingEdit ||
+                  !isIceConfigValid(
+                    editShowIce,
+                    editIceName,
+                    editIcePhone,
+                    editWhatsapp
+                  )
+                }
                 className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-5 py-2 text-xs font-extrabold text-zinc-950 hover:bg-[#e8c755] disabled:opacity-50"
               >
                 {savingEdit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
