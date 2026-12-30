@@ -18,6 +18,8 @@ import {
   Loader2,
   LogIn,
   MessageCircle,
+  Mic,
+  MicOff,
   Moon,
   PhoneCall,
   PhoneOff,
@@ -113,15 +115,22 @@ export default function PublicVehicleTagPage() {
   >("idle");
   const [callTarget, setCallTarget] = useState<"driver" | "ice">("driver");
   const [callSecondsLeft, setCallSecondsLeft] = useState(59);
+  const [isMuted, setIsMuted] = useState(false);
+  const iceSectionRef = useRef<HTMLDivElement | null>(null);
   const twilioDeviceRef = useRef<{ destroy: () => void } | null>(null);
   const plivoClientRef = useRef<{
     hangup?: () => void;
     logout?: () => void;
+    mute?: () => void;
+    unmute?: () => void;
   } | null>(null);
   const plivoCleanupRef = useRef<(() => void) | null>(null);
   const callSessionIdRef = useRef(0);
   const callLoginTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const activeCallRef = useRef<{ disconnect: () => void } | null>(null);
+  const activeCallRef = useRef<{
+    disconnect: () => void;
+    mute?: (shouldMute?: boolean) => void;
+  } | null>(null);
   const callRingingRef = useRef(false);
   const callConnectedRef = useRef(false);
   const callManualHangupRef = useRef(false);
@@ -589,6 +598,20 @@ export default function PublicVehicleTagPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tagCode]);
 
+  useEffect(() => {
+    if (loading || !tagData || typeof window === "undefined") return;
+    const targetParam = new URLSearchParams(window.location.search)
+      .get("target")
+      ?.trim()
+      .toLowerCase();
+    if (targetParam === "ice" && iceSectionRef.current) {
+      iceSectionRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [loading, tagData]);
+
   const cleanupPlivoClient = () => {
     try {
       plivoCleanupRef.current?.();
@@ -627,6 +650,23 @@ export default function PublicVehicleTagPage() {
     return () => clearInterval(timer);
   }, [callStatus]);
 
+  const handleToggleMute = () => {
+    const nextMuted = !isMuted;
+    try {
+      if (plivoClientRef.current) {
+        if (nextMuted) {
+          plivoClientRef.current.mute?.();
+        } else {
+          plivoClientRef.current.unmute?.();
+        }
+      }
+      if (activeCallRef.current?.mute) {
+        activeCallRef.current.mute(nextMuted);
+      }
+      setIsMuted(nextMuted);
+    } catch {}
+  };
+
   const handleEndMaskedCall = (manual = true) => {
     if (manual) {
       callManualHangupRef.current = true;
@@ -643,6 +683,7 @@ export default function PublicVehicleTagPage() {
     cleanupPlivoClient();
     activeCallRef.current = null;
     twilioDeviceRef.current = null;
+    setIsMuted(false);
     setCallStatus("idle");
     setCallTarget("driver");
   };
@@ -746,6 +787,7 @@ export default function PublicVehicleTagPage() {
     callManualHangupRef.current = false;
     callFallbackSentRef.current = false;
     setCallEndNotice(null);
+    setIsMuted(false);
     setCallTarget(target);
     setCallStatus("connecting");
     setError(null);
@@ -864,7 +906,19 @@ export default function PublicVehicleTagPage() {
             closeProtection: false,
             clientRegion: "south_asia",
           });
-          const client = plivoSdk.client;
+          const client = plivoSdk.client as {
+            on: (event: string, fn: (...args: unknown[]) => void) => void;
+            removeListener?: (
+              event: string,
+              fn: (...args: unknown[]) => void
+            ) => void;
+            call: (dest: string, headers: Record<string, string>) => boolean;
+            hangup?: () => void;
+            logout?: () => void;
+            mute?: () => void;
+            unmute?: () => void;
+            loginWithAccessToken: (token: string) => boolean;
+          };
           plivoClientRef.current = client;
 
           let dialStarted = false;
@@ -2187,7 +2241,7 @@ export default function PublicVehicleTagPage() {
                       Need to reach the driver?
                     </h1>
                     <p className="mt-0.5 text-xs text-zinc-400">
-                      Pick a reason and tap how you&apos;d like to alert them.
+                      Call directly or send an instant alert below.
                     </p>
                   </div>
 
@@ -2197,7 +2251,141 @@ export default function PublicVehicleTagPage() {
                     </p>
                   )}
 
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  {/* 1. Primary Hero Call CTA — Front and Center */}
+                  <div className="mt-4">
+                    {callStatus !== "idle" && callTarget === "driver" ? (
+                      <div className="rounded-2xl border border-[#D4AF37]/45 bg-[#D4AF37]/12 p-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-emerald-400" />
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-extrabold text-white">
+                                {callStatus === "connecting"
+                                  ? "Connecting private call..."
+                                  : callStatus === "ringing"
+                                    ? "Ringing driver..."
+                                    : `Connected · 0:${String(
+                                        callSecondsLeft
+                                      ).padStart(2, "0")}`}
+                              </p>
+                              <p className="text-[11px] text-zinc-300">
+                                Both phone numbers stay hidden
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleToggleMute}
+                              aria-label={isMuted ? "Unmute" : "Mute"}
+                              className={`flex h-9 w-9 items-center justify-center rounded-full border transition ${
+                                isMuted
+                                  ? "border-white/30 bg-white text-zinc-950"
+                                  : "border-zinc-700 bg-zinc-900 text-white hover:bg-zinc-800"
+                              }`}
+                            >
+                              {isMuted ? (
+                                <MicOff className="h-4 w-4" />
+                              ) : (
+                                <Mic className="h-4 w-4" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleEndMaskedCall(true)}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-red-500"
+                            >
+                              <PhoneOff className="h-3.5 w-3.5" />
+                              <span>End</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : tagData?.contactPhone ? (
+                      <a
+                        href={`tel:${tagData.contactPhone}`}
+                        className="flex w-full items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#D4AF37] via-[#F3D878] to-[#C89B2B] px-5 py-3.5 text-zinc-950 shadow-lg shadow-[#D4AF37]/20 transition hover:brightness-105"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-950/15">
+                            <PhoneCall className="h-5 w-5" />
+                          </div>
+                          <div className="text-left">
+                            <p className="text-sm font-black leading-tight">
+                              Call Driver Now
+                            </p>
+                            <p className="text-[11px] font-semibold text-zinc-900/75">
+                              {isOwner
+                                ? `Direct: ${tagData.contactPhone}`
+                                : "Direct voice call"}
+                            </p>
+                          </div>
+                        </div>
+                        <ArrowRight className="h-4 w-4 shrink-0" />
+                      </a>
+                    ) : tagData?.maskedCallAvailable !== false ? (
+                      <button
+                        type="button"
+                        disabled={sendingChannel !== null || callStatus !== "idle"}
+                        onClick={() => handleStartMaskedCall("driver")}
+                        className="flex w-full items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#D4AF37] via-[#F3D878] to-[#C89B2B] px-5 py-3.5 text-zinc-950 shadow-lg shadow-[#D4AF37]/20 transition hover:brightness-105 disabled:opacity-50"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-950/15">
+                            <PhoneCall className="h-5 w-5" />
+                          </div>
+                          <div className="text-left">
+                            <p className="text-sm font-black leading-tight">
+                              Call Driver Privately
+                            </p>
+                            <p className="text-[11px] font-semibold text-zinc-900/75">
+                              Free masked call · Numbers stay 100% hidden
+                            </p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-zinc-950/15 px-2.5 py-1 text-[10px] font-extrabold tracking-wide uppercase">
+                          Private
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={sendingChannel !== null}
+                        onClick={() => handleSendAlert("call")}
+                        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/12 px-4 py-3 text-left transition hover:bg-[#D4AF37]/20 disabled:opacity-50"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#D4AF37]/20 text-[#F5DC84]">
+                            {sendingChannel === "call" ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <PhoneCall className="h-4 w-4" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="text-xs font-extrabold text-white">
+                              Request Private Callback
+                            </p>
+                            <p className="text-[11px] text-zinc-400">
+                              Sends an urgent call alert to the driver
+                            </p>
+                          </div>
+                        </div>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Divider */}
+                  <div className="my-5 flex items-center gap-3">
+                    <div className="h-px flex-1 bg-zinc-800" />
+                    <span className="text-[10px] font-extrabold tracking-widest text-zinc-500 uppercase">
+                      Or send an instant alert
+                    </span>
+                    <div className="h-px flex-1 bg-zinc-800" />
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
                     {ALERT_REASONS.map((r) => {
                       const Icon = r.icon;
                       const active = selectedReason === r.id;
@@ -2232,24 +2420,28 @@ export default function PublicVehicleTagPage() {
                     className="mt-3.5 w-full rounded-2xl border border-zinc-800 bg-zinc-950/80 px-4 py-3 text-xs text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
                   />
 
-                  <div className="mt-5 space-y-2.5">
-                    {/* 1. Primary App Notification */}
-                    <button
-                      type="button"
-                      disabled={sendingChannel !== null}
-                      onClick={() => handleSendAlert("notification")}
-                      className="inline-flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#D4AF37] px-5 py-3.5 text-sm font-extrabold text-zinc-950 shadow-lg shadow-[#D4AF37]/15 transition hover:bg-[#e8c755] disabled:opacity-50"
-                    >
-                      {sendingChannel === "notification" ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <BellRing className="h-4 w-4" />
-                      )}
-                      <span>Notify Driver Now</span>
-                    </button>
-
-                    {/* 2 & 3. WhatsApp + Call side-by-side */}
+                  {/* 2 & 3. Push Notification + WhatsApp side-by-side */}
+                  <div className="mt-4 space-y-2.5">
                     <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        disabled={sendingChannel !== null}
+                        onClick={() => handleSendAlert("notification")}
+                        className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/12 px-3 py-3 text-center transition hover:bg-[#D4AF37]/20 disabled:opacity-50"
+                      >
+                        <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#F5DC84]">
+                          {sendingChannel === "notification" ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <BellRing className="h-4 w-4" />
+                          )}
+                          <span>Notify Driver</span>
+                        </div>
+                        <span className="text-[10px] text-zinc-400">
+                          Instant app push
+                        </span>
+                      </button>
+
                       {tagData?.contactPhone ? (
                         <a
                           href={`https://wa.me/${(() => {
@@ -2267,7 +2459,7 @@ export default function PublicVehicleTagPage() {
                           rel="noopener noreferrer"
                           className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-3 text-center transition hover:bg-emerald-500/20"
                         >
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+                          <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-300">
                             <MessageCircle className="h-4 w-4" />
                             <span>WhatsApp</span>
                           </div>
@@ -2284,7 +2476,7 @@ export default function PublicVehicleTagPage() {
                           onClick={() => handleSendAlert("whatsapp")}
                           className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-3 text-center transition hover:bg-emerald-500/20 disabled:opacity-50"
                         >
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+                          <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-300">
                             {sendingChannel === "whatsapp" ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
                             ) : (
@@ -2297,73 +2489,7 @@ export default function PublicVehicleTagPage() {
                           </span>
                         </button>
                       )}
-
-                      {tagData?.contactPhone ? (
-                        <a
-                          href={`tel:${tagData.contactPhone}`}
-                          className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-sky-500/35 bg-sky-500/10 px-3 py-3 text-center transition hover:bg-sky-500/20"
-                        >
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-sky-300">
-                            <PhoneCall className="h-4 w-4" />
-                            <span>Call Driver</span>
-                          </div>
-                          <span className="text-[10px] text-sky-200/70">
-                            {isOwner
-                              ? `Direct: ${tagData.contactPhone}`
-                              : "Direct voice call"}
-                          </span>
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={sendingChannel !== null || callStatus !== "idle"}
-                          onClick={
-                            tagData?.maskedCallAvailable === false
-                              ? () => handleSendAlert("call")
-                              : () => handleStartMaskedCall("driver")
-                          }
-                          className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-sky-500/35 bg-sky-500/10 px-3 py-3 text-center transition hover:bg-sky-500/20 disabled:opacity-50"
-                        >
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-sky-300">
-                            {callStatus !== "idle" ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <PhoneCall className="h-4 w-4" />
-                            )}
-                            <span>Call Driver</span>
-                          </div>
-                          <span className="text-[10px] text-zinc-400">
-                            {tagData?.maskedCallAvailable === false
-                              ? "Urgent app alert"
-                              : "Private browser call"}
-                          </span>
-                        </button>
-                      )}
                     </div>
-
-                    {callStatus !== "idle" && callTarget === "driver" && (
-                      <div className="flex items-center justify-between gap-3 rounded-2xl border border-sky-500/40 bg-sky-500/15 px-4 py-3 text-xs">
-                        <div className="flex items-center gap-2.5">
-                          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                          <span className="font-bold text-white">
-                            {callStatus === "connecting"
-                              ? "Connecting private call..."
-                              : callStatus === "ringing"
-                                ? "Ringing driver (numbers hidden)..."
-                                : `Connected — Numbers Hidden (0:${String(
-                                    callSecondsLeft
-                                  ).padStart(2, "0")})`}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleEndMaskedCall(true)}
-                          className="rounded-full bg-red-600 px-3.5 py-1.5 text-[11px] font-extrabold text-white hover:bg-red-500"
-                        >
-                          End Call
-                        </button>
-                      </div>
-                    )}
 
                     <p className="pt-1 text-center text-[11px] text-zinc-500">
                       {tagData?.contactPhone
@@ -2377,74 +2503,125 @@ export default function PublicVehicleTagPage() {
 
             {/* Optional ICE Card */}
             {tagData?.ice && (
-              <div className="rounded-2xl border border-red-500/35 bg-red-500/10 p-5">
+              <div
+                ref={iceSectionRef}
+                id="ice-emergency-card"
+                className="rounded-2xl border border-red-500/40 bg-gradient-to-b from-red-500/14 to-red-950/20 p-5"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-red-300 uppercase">
-                    <HeartPulse className="h-3.5 w-3.5" />
+                    <HeartPulse className="h-4 w-4" />
                     <span>In Case of Emergency (ICE)</span>
                   </p>
                   <span className="rounded-full border border-red-500/40 bg-red-500/15 px-2.5 py-0.5 text-[10px] font-bold text-red-200">
                     Emergencies Only
                   </span>
                 </div>
-                <p className="mt-1.5 text-[11px] text-red-200/80">
+                <p className="mt-2 text-xs leading-relaxed text-red-100/80">
                   Please call this family contact only in a genuine accident or
-                  medical emergency — use the parking alerts above for routine
+                  medical emergency — use the driver options above for parking
                   issues.
                 </p>
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                  {tagData.ice.maskedCallAvailable ? (
+
+                <div className="mt-4">
+                  {callStatus !== "idle" && callTarget === "ice" ? (
+                    <div className="rounded-2xl border border-red-500/50 bg-red-500/20 p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-emerald-400" />
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-white">
+                              {callStatus === "connecting"
+                                ? "Connecting emergency call..."
+                                : callStatus === "ringing"
+                                  ? "Ringing emergency contact..."
+                                  : `Emergency Connected · 0:${String(
+                                      callSecondsLeft
+                                    ).padStart(2, "0")}`}
+                            </p>
+                            <p className="text-[11px] text-red-100/80">
+                              Both phone numbers stay hidden
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleToggleMute}
+                            aria-label={isMuted ? "Unmute" : "Mute"}
+                            className={`flex h-9 w-9 items-center justify-center rounded-full border transition ${
+                              isMuted
+                                ? "border-white/30 bg-white text-zinc-950"
+                                : "border-red-300/30 bg-red-950/60 text-white hover:bg-red-900/70"
+                            }`}
+                          >
+                            {isMuted ? (
+                              <MicOff className="h-4 w-4" />
+                            ) : (
+                              <Mic className="h-4 w-4" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleEndMaskedCall(true)}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-red-500"
+                          >
+                            <PhoneOff className="h-3.5 w-3.5" />
+                            <span>End</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : tagData.ice.maskedCallAvailable ? (
                     <button
                       type="button"
                       disabled={callStatus !== "idle"}
                       onClick={() => handleStartMaskedCall("ice")}
-                      className="inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-red-500 disabled:opacity-50"
+                      className="flex w-full items-center justify-between gap-3 rounded-2xl bg-red-600 px-5 py-3.5 text-white shadow-lg shadow-red-600/25 transition hover:bg-red-500 disabled:opacity-50"
                     >
-                      {callStatus !== "idle" && callTarget === "ice" ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <PhoneCall className="h-3.5 w-3.5" />
-                      )}
-                      <span>Call Emergency Contact (Masked)</span>
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15">
+                          <PhoneCall className="h-4 w-4" />
+                        </div>
+                        <div className="text-left">
+                          <p className="text-sm font-black leading-tight">
+                            Call Emergency Contact
+                          </p>
+                          <p className="text-[11px] font-medium text-red-100/85">
+                            Masked private call · Numbers hidden
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0" />
                     </button>
                   ) : tagData.ice.contactPhone ? (
                     <a
                       href={`tel:${tagData.ice.contactPhone}`}
-                      className="inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-red-500"
+                      className="flex w-full items-center justify-between gap-3 rounded-2xl bg-red-600 px-5 py-3.5 text-white shadow-lg shadow-red-600/25 transition hover:bg-red-500"
                     >
-                      <PhoneCall className="h-3.5 w-3.5" />
-                      <span>Call Emergency Contact</span>
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15">
+                          <PhoneCall className="h-4 w-4" />
+                        </div>
+                        <div className="text-left">
+                          <p className="text-sm font-black leading-tight">
+                            Call Emergency Contact
+                          </p>
+                          <p className="text-[11px] font-medium text-red-100/85">
+                            Direct emergency phone call
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0" />
                     </a>
-                  ) : tagData.ice.hasContact ? (
-                    <p className="text-[11px] font-semibold text-red-200/80">
-                      Masked emergency call credits unavailable — send an urgent
-                      alert above.
-                    </p>
-                  ) : null}
-                </div>
-                {callStatus !== "idle" && callTarget === "ice" && (
-                  <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-red-500/45 bg-red-500/20 px-4 py-3 text-xs">
-                    <div className="flex items-center gap-2.5">
-                      <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                      <span className="font-bold text-white">
-                        {callStatus === "connecting"
-                          ? "Connecting masked emergency call..."
-                          : callStatus === "ringing"
-                            ? "Ringing emergency contact (numbers hidden)..."
-                            : `Emergency Call Connected — Numbers Hidden (0:${String(
-                                callSecondsLeft
-                              ).padStart(2, "0")})`}
-                      </span>
+                  ) : (
+                    <div className="rounded-xl border border-red-500/30 bg-red-950/40 px-3.5 py-2.5 text-xs font-medium text-red-200/90">
+                      Masked emergency call credits are currently unavailable —
+                      please send an urgent alert above to notify the owner
+                      immediately.
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleEndMaskedCall(true)}
-                      className="rounded-full bg-red-600 px-3.5 py-1.5 text-[11px] font-extrabold text-white hover:bg-red-500"
-                    >
-                      End Call
-                    </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             )}
 
