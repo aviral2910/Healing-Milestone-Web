@@ -1266,14 +1266,14 @@ export default function MyVehicleTagsPage() {
               setReviewingPackKind(null);
               setActivationSuccess({
                 title: `${createData.label} Activated!`,
-                subtitle: `Privacy Shield is now active forever with ${updatedCalls} masked calls in your Call Wallet.`,
+                subtitle: `Privacy Shield is now automatically active across your vehicles with ${updatedCalls} masked calls in your Call Wallet.`,
                 showSaveCallerCard:
                   !wasPrivacyActive && Boolean(resolvedCallerNum),
                 callerNumber: resolvedCallerNum,
                 callerVcardUrl: resolvedVcardUrl,
               });
             }
-            await loadPrivacyPlan();
+            await Promise.all([loadPrivacyPlan(), loadTags()]);
           } catch {
             setCheckoutError(
               `Network error while verifying payment (Ref: ${resp.razorpay_payment_id}). Your order will auto-confirm shortly via Razorpay webhook — refresh in 30 seconds or share this Ref on WhatsApp Support.`

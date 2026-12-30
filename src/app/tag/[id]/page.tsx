@@ -444,27 +444,27 @@ export default function PublicVehicleTagPage() {
             if (!wasPrivacyActive && resolvedCallerNum) {
               setFirstTimePrivacyActivated(true);
             }
-            // Automatically enable Privacy Mode on this tag if already claimed (or just activated)
+            // Backend auto-activates Privacy Shield on all of the owner's
+            // existing tags; reload tag data so maskedCallAvailable & ICE stay in sync.
             if (tagData?.status === "active" || Boolean(justActivated)) {
-              const patchRes = await fetch(`${API_BASE}/${tagCode}`, {
-                method: "PATCH",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${freshToken}`,
-                },
-                body: JSON.stringify({ showPhone: false }),
-              });
-              if (patchRes.ok) {
-                setTagData((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        privacyProtected: true,
-                        contactPhone: null,
-                      }
-                    : prev
-                );
-              }
+              setTagData((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      privacyProtected: true,
+                      contactPhone: null,
+                      maskedCallAvailable: true,
+                      ice: prev.ice
+                        ? {
+                            ...prev.ice,
+                            contactPhone: null,
+                            maskedCallAvailable: Boolean(prev.ice.hasContact),
+                          }
+                        : prev.ice,
+                    }
+                  : prev
+              );
+              void loadTag();
             }
             setReviewingPackKind(null);
             setPrivacyModalOpen(false);
