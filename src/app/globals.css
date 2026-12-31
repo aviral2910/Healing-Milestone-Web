@@ -6,7 +6,8 @@
   --surface: rgba(24, 24, 27, 0.7);
   --primary: #D4AF37; /* Golden */
   --primary-hover: #e8c755;
-  --primary-gradient: linear-gradient(90deg, #D4AF37 0%, #F3D878 50%, #C89B2B 100%);
+  --primary-gradient: linear-gradient(90deg, #CE9F2A 0%, #DFBA44 26%, #F7E08B 50%, #D4AF37 76%, #B8871D 100%);
+  --gold-text-gradient: linear-gradient(135deg, #CE9F2A 0%, #DFBA44 26%, #F7E08B 50%, #D4AF37 76%, #B8871D 100%);
   --text-primary: #ffffff;
   --text-secondary: #a1a1aa;
   --border: rgba(212, 175, 55, 0.15);
@@ -64,8 +65,9 @@ body::before {
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
 }
 
-.premium-gradient-text {
-  background: linear-gradient(135deg, #FFDF73 0%, #D4AF37 50%, #997A15 100%);
+.premium-gradient-text,
+.gold-gradient-text {
+  background: var(--gold-text-gradient);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -551,8 +553,21 @@ body::before {
 }
 
 .text-gold {
+  background: var(--gold-text-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgba(212, 175, 55, 0.28));
+}
+
+svg.text-gold {
+  background: none;
+  -webkit-background-clip: border-box;
+  -webkit-text-fill-color: currentColor;
+  background-clip: border-box;
   color: var(--primary);
-  text-shadow: 0 0 20px rgba(212, 175, 55, 0.3);
+  filter: none;
 }
 
 .hero-subtitle {
@@ -1011,7 +1026,11 @@ body::before {
 .legal-title {
   font-family: 'Oswald', sans-serif;
   font-size: 2.5rem;
-  color: var(--primary);
+  background: var(--gold-text-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  color: transparent;
   margin-bottom: 8px;
 }
 

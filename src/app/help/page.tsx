@@ -208,7 +208,7 @@ export default function HelpCenterPage() {
             <span>Help &amp; Support Center</span>
           </div>
           <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            How can we help you today?
+            How can we <span className="gold-gradient-text">help you</span> today?
           </h1>
           <p className="mx-auto mt-2.5 max-w-xl text-sm text-zinc-400">
             Quick answers for Vehicle QR Tags, Privacy Shield masked calling,

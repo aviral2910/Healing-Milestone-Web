@@ -35,7 +35,7 @@ export default function ShareIntroPage() {
       <div className="share-form-container" style={{ maxWidth: '800px', width: '100%' }}>
         <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
           <h1 style={{ fontSize: 'clamp(1.75rem, 6vw, 3rem)', color: 'var(--text-primary)', fontFamily: 'Oswald, sans-serif', marginBottom: '1rem', overflowWrap: 'break-word' }}>
-            Your Story Can Light the Way for <span style={{ color: 'var(--primary)' }}>Someone Else</span>
+            Your Story Can Light the Way for <span className="gold-gradient-text">Someone Else</span>
           </h1>
           <p style={{ color: 'var(--text-secondary)', fontSize: '1.2rem', lineHeight: '1.6' }}>
             Welcome to <strong style={{ color: 'white' }}>Healing Milestones</strong>. We are building a global sanctuary for healing—a place where real experiences, struggles, and breakthroughs are shared to provide <strong style={{ color: 'white' }}>hope</strong> and guide others who feel lost in the dark.
@@ -43,7 +43,7 @@ export default function ShareIntroPage() {
         </div>
 
         <div style={{ marginBottom: '3rem' }}>
-          <h2 style={{ fontSize: '1.5rem', color: 'var(--primary)', marginBottom: '1.5rem', textAlign: 'center' }}>Why Share Your Journey?</h2>
+          <h2 style={{ fontSize: '1.5rem', marginBottom: '1.5rem', textAlign: 'center' }}><span className="gold-gradient-text">Why Share Your Journey?</span></h2>
           
           <div 
             onScroll={handleScroll}
@@ -61,7 +61,7 @@ export default function ShareIntroPage() {
             
             <div style={{ scrollSnapAlign: 'center', flex: '0 0 85%', maxWidth: '300px', backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '16px', padding: '1.2rem' }}>
               <div style={{ fontSize: '2rem', marginBottom: '0.8rem' }}>🤝</div>
-              <h3 style={{ color: 'var(--primary)', fontSize: '1.1rem', marginBottom: '0.5rem', fontWeight: 600 }}>End the Isolation</h3>
+              <h3 style={{ fontSize: '1.1rem', marginBottom: '0.5rem', fontWeight: 600 }}><span className="gold-gradient-text">End the Isolation</span></h3>
               <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.95rem', lineHeight: '1.5', margin: 0, fontWeight: 400 }}>
                 Your hardest moments might be exactly what someone else is going through right now. Knowing they aren't alone can save a life and provide hope.
               </p>
@@ -69,7 +69,7 @@ export default function ShareIntroPage() {
 
             <div style={{ scrollSnapAlign: 'center', flex: '0 0 85%', maxWidth: '300px', backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '16px', padding: '1.2rem' }}>
               <div style={{ fontSize: '2rem', marginBottom: '0.8rem' }}>💡</div>
-              <h3 style={{ color: 'var(--primary)', fontSize: '1.1rem', marginBottom: '0.5rem', fontWeight: 600 }}>Share What Works</h3>
+              <h3 style={{ fontSize: '1.1rem', marginBottom: '0.5rem', fontWeight: 600 }}><span className="gold-gradient-text">Share What Works</span></h3>
               <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.95rem', lineHeight: '1.5', margin: 0, fontWeight: 400 }}>
                 Did a specific therapy, mindset shift, or resource help you turn the corner? Your "Finding" could be the missing piece to someone else's puzzle.
               </p>
@@ -77,7 +77,7 @@ export default function ShareIntroPage() {
 
             <div style={{ scrollSnapAlign: 'center', flex: '0 0 85%', maxWidth: '300px', backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '16px', padding: '1.2rem' }}>
               <div style={{ fontSize: '2rem', marginBottom: '0.8rem' }}>🌱</div>
-              <h3 style={{ color: 'var(--primary)', fontSize: '1.1rem', marginBottom: '0.5rem', fontWeight: 600 }}>Heal Through Sharing</h3>
+              <h3 style={{ fontSize: '1.1rem', marginBottom: '0.5rem', fontWeight: 600 }}><span className="gold-gradient-text">Heal Through Sharing</span></h3>
               <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.95rem', lineHeight: '1.5', margin: 0, fontWeight: 400 }}>
                 Speaking your truth and reflecting on your growth is a powerful milestone in your own healing journey.
               </p>
@@ -113,7 +113,7 @@ export default function ShareIntroPage() {
             style={{ 
               display: 'inline-block',
               padding: '1.2rem 3rem', 
-              backgroundColor: 'var(--primary)', 
+              background: 'var(--primary-gradient)', 
               color: '#000', 
               borderRadius: '50px', 
               textDecoration: 'none', 

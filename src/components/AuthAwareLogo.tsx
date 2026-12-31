@@ -18,8 +18,8 @@ export default function AuthAwareLogo({ href = "/", showConnect = true }: { href
           <div style={{ letterSpacing: '0.7px' }}>HEALING</div>
           <div style={{ letterSpacing: '0.2px', whiteSpace: 'nowrap' }}>
             MILESTONES
-            {isTagRoute && <span style={{ color: 'var(--primary)' }}> TAGS</span>}
-            {!isTagRoute && showConnect && user && <span style={{ color: 'var(--primary)' }}> CONNECT</span>}
+            {isTagRoute && <> <span className="gold-gradient-text">TAGS</span></>}
+            {!isTagRoute && showConnect && user && <> <span className="gold-gradient-text">CONNECT</span></>}
           </div>
         </div>
       </Link>

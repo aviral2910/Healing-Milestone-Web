@@ -150,13 +150,13 @@ export default function OnboardingPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="Logo" style={{ width: '64px', height: '64px', marginBottom: '1rem', margin: '0 auto' }} />
           <h1 style={{ fontSize: 'clamp(1.5rem, 5vw, 2rem)', fontWeight: 'bold', color: 'var(--text-primary)', overflowWrap: 'break-word' }}>Complete Your Profile</h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: '0.5rem', overflowWrap: 'break-word' }}>Set up your HM Connect account</p>
+          <p style={{ color: 'var(--text-secondary)', marginTop: '0.5rem', overflowWrap: 'break-word' }}>Set up your <span className="gold-gradient-text" style={{ fontWeight: 700 }}>HM Connect</span> account</p>
         </div>
 
         <div style={{ backgroundColor: 'var(--surface)', padding: '2rem', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.1)' }}>
           {step === 1 ? (
             <div>
-              <h2 style={{ fontSize: '1.25rem', marginBottom: '1.5rem', fontWeight: 600 }}>How will you use HM Connect?</h2>
+              <h2 style={{ fontSize: '1.25rem', marginBottom: '1.5rem', fontWeight: 600 }}>How will you use <span className="gold-gradient-text">HM Connect</span>?</h2>
               
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 <RoleCard 

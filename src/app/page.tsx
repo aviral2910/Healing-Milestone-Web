@@ -46,7 +46,7 @@ export default async function Home() {
       {/* 2. Hero Section */}
       <main className="hero-section">
         <div className="hero-content">
-          <div className="hero-badge">Discover Hope</div>
+          <div className="hero-badge"><span className="gold-gradient-text">Discover Hope</span></div>
           <h1 className="hero-title">
             Every Step Forward <br />
             <span className="text-gold">is a Milestone</span>
@@ -78,7 +78,7 @@ export default async function Home() {
       {/* 3. Featured Stories Section */}
       {featuredStories.length > 0 && (
         <section className="featured-stories-section">
-          <h2 className="section-title">Stories of Hope</h2>
+          <h2 className="section-title">Stories of <span className="text-gold">Hope</span></h2>
           <p className="section-subtitle">Read real milestones shared by our community.</p>
           
           <StoriesCarousel 
@@ -147,7 +147,7 @@ export default async function Home() {
           <div style={{ width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'rgba(250, 204, 21, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem auto', color: 'var(--primary)' }}>
             <MonitorSmartphone size={32} />
           </div>
-          <h2 className="section-title">See it on the Big Screen</h2>
+          <h2 className="section-title">See it on the <span className="text-gold">Big Screen</span></h2>
           <p className="section-subtitle">
             Instantly share a selected Journey, Story, or Health Snapshot with your doctor or family on any screen. Your account stays safely on your phone, ensuring complete privacy. No logins, no link sharing—just scan to share, and the screen automatically clears when you're done.
           </p>
@@ -161,7 +161,7 @@ export default async function Home() {
 
       <section className="community-section">
         <div className="community-container">
-          <h2 className="section-title">Join Our Community</h2>
+          <h2 className="section-title">Join Our <span className="text-gold">Community</span></h2>
           <p className="section-subtitle">
             Connect with others, share your experiences, and find daily inspiration in our safe and supportive groups.
           </p>
@@ -205,10 +205,10 @@ export default async function Home() {
             <p className="footer-tagline">Nurturing hope and positivity, one milestone at a time.</p>
           </div>
           <div className="footer-links">
-            <Link href="/awareness" style={{ color: 'var(--primary)', fontWeight: 'bold' }}>Emergency Care</Link>
-            <Link href="/tag" style={{ color: 'var(--primary)', fontWeight: 'bold' }}>Vehicle QR Tags</Link>
-            <Link href="/connect" style={{ color: 'var(--primary)', fontWeight: 'bold' }}>HM Connect</Link>
-            <Link href="/web" style={{ color: 'var(--primary)', fontWeight: 'bold' }}>Web Sync</Link>
+            <Link href="/awareness" className="gold-gradient-text" style={{ fontWeight: 'bold' }}>Emergency Care</Link>
+            <Link href="/tag" className="gold-gradient-text" style={{ fontWeight: 'bold' }}>Vehicle QR Tags</Link>
+            <Link href="/connect" className="gold-gradient-text" style={{ fontWeight: 'bold' }}>HM Connect</Link>
+            <Link href="/web" className="gold-gradient-text" style={{ fontWeight: 'bold' }}>Web Sync</Link>
             <Link href="/help">Help &amp; Support</Link>
             <Link href="/refund">Refund &amp; Shipping</Link>
             <Link href="/privacy">Privacy Policy</Link>

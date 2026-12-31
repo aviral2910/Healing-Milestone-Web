@@ -257,7 +257,7 @@ export default function QRSharePage() {
               <div className="icon-box">
                 <MonitorSmartphone size={28} strokeWidth={2.5} />
               </div>
-              <h2 className="sync-title">Web Sync</h2>
+              <h2 className="sync-title">Web <span className="gold-gradient-text">Sync</span></h2>
             </div>
             
             <div className="steps-container">
@@ -291,7 +291,7 @@ export default function QRSharePage() {
                   <span style={{ color: '#ef4444', fontWeight: 'bold', marginBottom: '16px', fontSize: '1.2rem' }}>Code Expired</span>
                   <button 
                     onClick={generateSession}
-                    style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', backgroundColor: 'var(--primary)', color: '#000', border: 'none', borderRadius: '24px', fontWeight: 'bold', fontSize: '1rem', cursor: 'pointer', transition: 'transform 0.2s' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px', background: 'var(--primary-gradient)', color: '#000', border: 'none', borderRadius: '24px', fontWeight: 'bold', fontSize: '1rem', cursor: 'pointer', transition: 'transform 0.2s' }}
                   >
                     <RefreshCw size={18} />
                     New Code

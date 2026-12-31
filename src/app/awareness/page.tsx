@@ -101,7 +101,7 @@ export default function AwarenessHubPage() {
             {/* Row 1 */}
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-[10px] font-extrabold tracking-[1.2px] text-[#D4AF37] uppercase">
+                <p className="gold-gradient-text w-fit text-[10px] font-extrabold tracking-[1.2px] uppercase">
                   {language === "hi"
                     ? "आपातकालीन तैयारी"
                     : "EMERGENCY READINESS"}

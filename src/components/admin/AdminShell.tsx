@@ -258,7 +258,7 @@ export function AdminShell({
                 <div className="truncate text-xs font-extrabold tracking-wide text-white">
                   Healing Milestones
                 </div>
-                <div className="text-[10px] font-bold tracking-widest text-[#D4AF37] uppercase">
+                <div className="gold-gradient-text w-fit text-[10px] font-bold tracking-widest uppercase">
                   Admin Console
                 </div>
               </div>
@@ -373,7 +373,7 @@ export function AdminShell({
                 <div className="text-xs font-extrabold text-white">
                   Healing Milestones
                 </div>
-                <div className="text-[10px] font-bold tracking-widest text-[#D4AF37] uppercase">
+                <div className="gold-gradient-text w-fit text-[10px] font-bold tracking-widest uppercase">
                   Admin Console
                 </div>
               </div>

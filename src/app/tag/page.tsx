@@ -1819,11 +1819,11 @@ export default function MyVehicleTagsPage() {
         {!isFirstTimeUser && (
         <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div>
-            <p className="text-[11px] font-bold tracking-widest text-[#D4AF37] uppercase">
+            <p className="gold-gradient-text w-fit text-[11px] font-bold tracking-widest uppercase">
               Vehicle Safety &amp; Driver Alert
             </p>
             <h1 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
-              My Vehicle QR Tags
+              My Vehicle <span className="gold-gradient-text">QR Tags</span>
             </h1>
             <p className="mt-1 text-xs text-zinc-400">
               Manage your vehicle tags, privacy &amp; windshield cards.
@@ -1974,7 +1974,7 @@ export default function MyVehicleTagsPage() {
                 <ShieldCheck className="h-8 w-8 text-[#D4AF37]" />
               </div>
               <h2 className="mt-4 text-xl font-extrabold text-white sm:text-2xl">
-                Smart QR Sticker for Your Car &amp; Bike
+                Smart <span className="gold-gradient-text">QR Sticker</span> for Your Car &amp; Bike
               </h2>
               <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-zinc-400 sm:text-sm">
                 Wrong parking? Lights left on? Emergency? Anyone scans your QR to
@@ -2110,11 +2110,11 @@ export default function MyVehicleTagsPage() {
                 <Car className="h-7 w-7 text-[#F5DC84]" />
               </div>
 
-              <p className="mt-4 text-[10.5px] font-bold tracking-widest text-[#D4AF37] uppercase">
+              <p className="gold-gradient-text mx-auto mt-4 w-fit text-[10.5px] font-bold tracking-widest uppercase">
                 Vehicle Safety &amp; Driver Alert
               </p>
               <h1 className="mt-1.5 text-2xl font-black text-white sm:text-3xl">
-                Let&apos;s protect your first vehicle
+                Let&apos;s protect your <span className="gold-gradient-text">first vehicle</span>
               </h1>
               <p className="mt-1.5 text-xs text-zinc-400 sm:text-sm">
                 Takes 30 seconds &bull; Free to set up

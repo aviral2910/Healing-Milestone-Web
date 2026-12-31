@@ -27,7 +27,7 @@ export default function ContactPage() {
             <span>Official Support</span>
           </div>
           <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Contact Healing Milestones
+            Contact <span className="gold-gradient-text">Healing Milestones</span>
           </h1>
           <p className="mx-auto mt-2.5 max-w-lg text-sm text-zinc-400">
             Have a question about your Vehicle QR Tag, Privacy Shield plan,
