@@ -12,6 +12,8 @@ export interface BackendProfile {
   role: string;
   username: string | null;
   displayName: string;
+  profilePicture?: string | null;
+  profile_picture?: string | null;
   isVerified: boolean;
   specialty?: string;
   licenseNumber?: string;

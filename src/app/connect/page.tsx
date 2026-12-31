@@ -23,6 +23,14 @@ export default function ConnectDashboard() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  const userAvatarUrl =
+    profile?.profilePicture || profile?.profile_picture || user?.photoURL || null;
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [userAvatarUrl]);
 
   const pathname = usePathname();
   
@@ -134,8 +142,19 @@ export default function ConnectDashboard() {
       <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px' }}>
         <div style={{ marginBottom: '40px' }}>
           <Link href={`/user/${profile?.id || user.uid}`} style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', marginBottom: '24px', gap: '12px', padding: '6px 16px 6px 6px', backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: '30px', border: '1px solid rgba(255,255,255,0.05)', transition: 'background-color 0.2s' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.08)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.03)'}>
-            <div style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: 'rgba(218, 165, 32, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', fontWeight: 'bold', fontSize: '1.1rem', border: '1px solid rgba(218, 165, 32, 0.3)' }}>
-              {(profile?.displayName || user.displayName || '?')[0].toUpperCase()}
+            <div style={{ width: '36px', height: '36px', borderRadius: '50%', overflow: 'hidden', backgroundColor: 'rgba(218, 165, 32, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', fontWeight: 'bold', fontSize: '1.1rem', border: '1px solid rgba(218, 165, 32, 0.3)', flexShrink: 0 }}>
+              {userAvatarUrl && !avatarFailed ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={userAvatarUrl}
+                  alt={profile?.displayName || user.displayName || 'Profile'}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
+              ) : (
+                (profile?.displayName || user.displayName || '?')[0].toUpperCase()
+              )}
             </div>
             <div style={{ display: 'flex', alignItems: 'center' }}>
               <strong style={{ color: 'var(--text-primary)', fontSize: '1.05rem' }}>{profile?.role === 'healthcareProfessional' ? 'Dr. ' : ''}{profile?.displayName || user.displayName}</strong>
