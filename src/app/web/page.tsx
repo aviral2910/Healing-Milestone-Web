@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { doc, setDoc, onSnapshot, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { RefreshCw, MonitorSmartphone, ShieldCheck } from 'lucide-react';
+import AuthAwareLogo from '@/components/AuthAwareLogo';
 
 const SESSION_DURATION = 300; // 5 minutes
 
@@ -103,21 +104,15 @@ export default function QRSharePage() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--background)', color: 'var(--text-primary)', fontFamily: 'system-ui, sans-serif' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--background)', color: 'var(--text-primary)' }}>
       
-      <div className="banner" style={{ padding: '16px 24px' }}>
-        <div className="banner-brand" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <img src="/logo.png" alt="Logo" className="banner-logo" style={{ width: '48px', height: '48px', objectFit: 'contain' }} />
-          <div className="banner-title" style={{ fontFamily: 'sans-serif', fontWeight: 600, fontSize: '1.25rem', color: '#fff', lineHeight: 1.1 }}>
-            <div style={{ letterSpacing: '0.7px' }}>HEALING</div>
-            <div style={{ letterSpacing: '0.2px' }}>MILESTONES</div>
-          </div>
-        </div>
+      <header className="banner">
+        <AuthAwareLogo showConnect={false} />
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-secondary)' }}>
           <ShieldCheck size={18} />
           <span style={{ fontSize: '0.9rem', fontWeight: 500 }}>Secure Sync</span>
         </div>
-      </div>
+      </header>
 
       <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem 1rem' }}>
         <style>{`

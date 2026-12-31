@@ -8,6 +8,7 @@ export default function AuthAwareLogo({ href = "/", showConnect = true }: { href
   const { user } = useAuth();
   const pathname = usePathname();
   const isTagRoute = pathname?.startsWith('/tag');
+  const isWebSyncRoute = pathname?.startsWith('/web') || pathname?.startsWith('/sync');
   
   return (
     <div className="banner-brand">
@@ -19,7 +20,8 @@ export default function AuthAwareLogo({ href = "/", showConnect = true }: { href
           <div style={{ letterSpacing: '0.2px', whiteSpace: 'nowrap' }}>
             MILESTONES
             {isTagRoute && <> <span className="gold-gradient-text">TAGS</span></>}
-            {!isTagRoute && showConnect && user && <> <span className="gold-gradient-text">CONNECT</span></>}
+            {!isTagRoute && isWebSyncRoute && <> <span className="gold-gradient-text">WEB SYNC</span></>}
+            {!isTagRoute && !isWebSyncRoute && showConnect && user && <> <span className="gold-gradient-text">CONNECT</span></>}
           </div>
         </div>
       </Link>
