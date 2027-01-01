@@ -5,6 +5,7 @@ import { User, onAuthStateChanged, signOut, signInWithPopup } from 'firebase/aut
 import { auth, googleProvider } from '@/lib/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import { LogOut } from 'lucide-react';
+import { PhoneOtpModal } from '@/components/auth/PhoneOtpModal';
 
 export interface BackendProfile {
   id: string;
@@ -25,6 +26,7 @@ interface AuthContextType {
   needsOnboarding: boolean;
   loading: boolean;
   loginWithGoogle: () => Promise<void>;
+  openPhoneOtp: () => void;
   logout: (options?: { skipConfirm?: boolean } | unknown) => Promise<boolean>;
   refreshProfile: () => Promise<void>;
 }
@@ -35,6 +37,7 @@ const AuthContext = createContext<AuthContextType>({
   needsOnboarding: false,
   loading: true,
   loginWithGoogle: async () => {},
+  openPhoneOtp: () => {},
   logout: async () => false,
   refreshProfile: async () => {},
 });
@@ -45,6 +48,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [loading, setLoading] = useState(true);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [phoneOtpOpen, setPhoneOtpOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const logoutResolverRef = useRef<((confirmed: boolean) => void) | null>(null);
   
@@ -122,6 +126,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  const openPhoneOtp = () => {
+    setPhoneOtpOpen(true);
+  };
+
   const performSignOut = async (): Promise<boolean> => {
     setSigningOut(true);
     try {
@@ -178,8 +186,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [logoutConfirmOpen, signingOut]);
 
   return (
-    <AuthContext.Provider value={{ user, profile, needsOnboarding, loading, loginWithGoogle, logout, refreshProfile }}>
+    <AuthContext.Provider value={{ user, profile, needsOnboarding, loading, loginWithGoogle, openPhoneOtp, logout, refreshProfile }}>
       {children}
+      <PhoneOtpModal open={phoneOtpOpen} onClose={() => setPhoneOtpOpen(false)} />
       {logoutConfirmOpen && (
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
@@ -200,9 +209,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 <h3 id="hm-signout-title" className="text-base font-extrabold text-white">
                   Sign out?
                 </h3>
-                {user?.email && (
+                {(user?.email || user?.phoneNumber) && (
                   <p className="text-xs text-zinc-400 truncate max-w-[230px]">
-                    {user.email}
+                    {user.email || user.phoneNumber}
                   </p>
                 )}
               </div>

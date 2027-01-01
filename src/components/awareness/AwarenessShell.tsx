@@ -1,14 +1,17 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { LogIn, LogOut, UserCheck } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { LogIn, LogOut, Phone, UserCheck } from "lucide-react";
 import AuthAwareLogo from "@/components/AuthAwareLogo";
 import NavbarActions from "@/components/NavbarActions";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/contexts/AuthContext";
 
 export function AwarenessShell({ children }: { children: ReactNode }) {
-  const { user, loading, loginWithGoogle, logout } = useAuth();
+  const { user, loading, loginWithGoogle, openPhoneOtp, logout } = useAuth();
+  const pathname = usePathname();
+  const isTagRoute = pathname?.startsWith("/tag");
 
   return (
     <div className="flex min-h-screen flex-col bg-[#09090b] text-white">
@@ -28,7 +31,7 @@ export function AwarenessShell({ children }: { children: ReactNode }) {
                   <span>
                     Signed in as{" "}
                     <strong className="text-white">
-                      {user.displayName || user.email}
+                      {user.displayName || user.email || user.phoneNumber}
                     </strong>
                   </span>
                 </div>
@@ -47,14 +50,26 @@ export function AwarenessShell({ children }: { children: ReactNode }) {
                   Sign in to save your quiz progress &amp; unlock badges across
                   devices.
                 </span>
-                <button
-                  type="button"
-                  onClick={() => loginWithGoogle()}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-3.5 py-1 text-[11px] font-extrabold text-zinc-950 transition hover:bg-[#e8c755]"
-                >
-                  <LogIn className="h-3 w-3" />
-                  <span>Sign in with Google</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => loginWithGoogle()}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37] px-3.5 py-1 text-[11px] font-extrabold text-zinc-950 transition hover:bg-[#e8c755]"
+                  >
+                    <LogIn className="h-3 w-3" />
+                    <span>Sign in with Google</span>
+                  </button>
+                  {isTagRoute && (
+                    <button
+                      type="button"
+                      onClick={() => openPhoneOtp()}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/45 bg-zinc-900 px-3 py-1 text-[11px] font-bold text-[#F5DC84] transition hover:border-[#D4AF37] hover:bg-zinc-800"
+                    >
+                      <Phone className="h-3 w-3" />
+                      <span>Phone OTP</span>
+                    </button>
+                  )}
+                </div>
               </>
             )}
           </div>

@@ -14,6 +14,7 @@ import {
   Loader2,
   LogIn,
   Package,
+  Phone,
   ShieldCheck,
   Sparkles,
   X,
@@ -64,7 +65,7 @@ function loadRazorpayScript(): Promise<boolean> {
 
 export default function NewVehicleTagPage() {
   const router = useRouter();
-  const { user, loading: authLoading, loginWithGoogle } = useAuth();
+  const { user, loading: authLoading, loginWithGoogle, openPhoneOtp } = useAuth();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [creating, setCreating] = useState(false);
@@ -406,14 +407,24 @@ export default function NewVehicleTagPage() {
             <p className="mt-2 text-sm text-zinc-400">
               Your tags and private driver alerts are synced to your account.
             </p>
-            <button
-              type="button"
-              onClick={() => loginWithGoogle()}
-              className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-sm font-extrabold text-zinc-950 hover:bg-[#e8c755]"
-            >
-              <LogIn className="h-4 w-4" />
-              <span>Sign in with Google</span>
-            </button>
+            <div className="mt-6 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => loginWithGoogle()}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-sm font-extrabold text-zinc-950 hover:bg-[#e8c755] sm:w-auto"
+              >
+                <LogIn className="h-4 w-4" />
+                <span>Sign in with Google</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openPhoneOtp()}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#D4AF37]/45 bg-zinc-950 px-6 py-3 text-sm font-bold text-[#F5DC84] transition hover:border-[#D4AF37] hover:bg-zinc-900 sm:w-auto"
+              >
+                <Phone className="h-4 w-4" />
+                <span>Sign in with Phone OTP</span>
+              </button>
+            </div>
           </div>
         ) : createdTag ? (
           <div className="mt-6 rounded-3xl border border-emerald-500/35 bg-gradient-to-b from-zinc-900/95 to-zinc-950 p-6 sm:p-8">

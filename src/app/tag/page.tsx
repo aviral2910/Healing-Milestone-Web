@@ -171,7 +171,7 @@ interface OwnerTag {
 }
 
 export default function MyVehicleTagsPage() {
-  const { user, loading: authLoading, loginWithGoogle } = useAuth();
+  const { user, loading: authLoading, loginWithGoogle, openPhoneOtp } = useAuth();
   const [tags, setTags] = useState<OwnerTag[]>([]);
   const [loading, setLoading] = useState(false);
   const [tagsLoaded, setTagsLoaded] = useState(false);
@@ -2019,14 +2019,24 @@ export default function MyVehicleTagsPage() {
                 ))}
               </div>
 
-              <button
-                type="button"
-                onClick={() => loginWithGoogle()}
-                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-7 py-3.5 text-sm font-extrabold text-zinc-950 shadow-[0_8px_24px_rgba(212,175,55,0.25)] transition hover:bg-[#e8c755] sm:w-auto"
-              >
-                <LogIn className="h-4 w-4" />
-                <span>Sign in with Google to Start</span>
-              </button>
+              <div className="mt-6 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => loginWithGoogle()}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-7 py-3.5 text-sm font-extrabold text-zinc-950 shadow-[0_8px_24px_rgba(212,175,55,0.25)] transition hover:bg-[#e8c755] sm:w-auto"
+                >
+                  <LogIn className="h-4 w-4" />
+                  <span>Sign in with Google to Start</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openPhoneOtp()}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#D4AF37]/45 bg-zinc-900/90 px-6 py-3.5 text-sm font-bold text-[#F5DC84] transition hover:border-[#D4AF37] hover:bg-zinc-800 sm:w-auto"
+                >
+                  <Phone className="h-4 w-4" />
+                  <span>Sign in with Phone OTP</span>
+                </button>
+              </div>
               <p className="mt-2.5 text-[11px] text-zinc-500">
                 Free for up to 2 vehicles &bull; No subscription ever
               </p>

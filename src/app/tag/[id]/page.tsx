@@ -21,6 +21,7 @@ import {
   Mic,
   MicOff,
   Moon,
+  Phone,
   PhoneCall,
   PhoneOff,
   ShieldAlert,
@@ -91,7 +92,7 @@ export default function PublicVehicleTagPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const tagCode = (params?.id ?? "").toUpperCase();
-  const { user, loginWithGoogle } = useAuth();
+  const { user, loginWithGoogle, openPhoneOtp } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -1463,14 +1464,24 @@ export default function PublicVehicleTagPage() {
             )}
 
             {!user ? (
-              <button
-                type="button"
-                onClick={() => loginWithGoogle()}
-                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3.5 text-sm font-extrabold text-zinc-950 hover:bg-[#e8c755]"
-              >
-                <LogIn className="h-4 w-4" />
-                <span>Sign in with Google to Activate</span>
-              </button>
+              <div className="mt-6 flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => loginWithGoogle()}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3.5 text-sm font-extrabold text-zinc-950 hover:bg-[#e8c755]"
+                >
+                  <LogIn className="h-4 w-4" />
+                  <span>Sign in with Google to Activate</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openPhoneOtp()}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#D4AF37]/45 bg-zinc-900 px-6 py-3.5 text-sm font-bold text-[#F5DC84] transition hover:border-[#D4AF37] hover:bg-zinc-800"
+                >
+                  <Phone className="h-4 w-4" />
+                  <span>Sign in with Phone OTP</span>
+                </button>
+              </div>
             ) : (
               <div className="mt-5">
                 {groupedExistingVehicles.length > 0 && (
