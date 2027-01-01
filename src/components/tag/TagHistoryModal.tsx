@@ -9,6 +9,7 @@ import {
   ChevronUp,
   Copy,
   CreditCard,
+  Download,
   ExternalLink,
   History,
   MapPin,
@@ -17,11 +18,16 @@ import {
   Phone,
   PhoneCall,
   Receipt,
+  Share2,
   ShieldCheck,
   Truck,
   X,
 } from "lucide-react";
 import { buildSupportWhatsAppUrl } from "@/lib/supportConfig";
+import {
+  buildOrderReceiptText,
+  openOrderInvoicePrint,
+} from "@/lib/orderInvoice";
 
 export interface HistoryOrderItem {
   id: string;
@@ -157,6 +163,10 @@ export function TagHistoryModal({
   const [purchaseFilter, setPurchaseFilter] = useState<PurchaseFilter>("all");
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [sharedOrderId, setSharedOrderId] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
   const [expandedOrderIds, setExpandedOrderIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -222,6 +232,28 @@ export function TagHistoryModal({
       void navigator.clipboard.writeText(val);
       setCopiedId(val);
       setTimeout(() => setCopiedId((prev) => (prev === val ? null : prev)), 1800);
+    }
+  };
+
+  const handleShareReceipt = async (order: HistoryOrderItem) => {
+    const text = buildOrderReceiptText(order);
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({
+          title: `Healing Milestones Receipt — ${order.label}`,
+          text,
+        });
+        setSharedOrderId({ id: order.id, label: "Shared" });
+      } else if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        setSharedOrderId({ id: order.id, label: "Copied" });
+      }
+      setTimeout(
+        () => setSharedOrderId((prev) => (prev?.id === order.id ? null : prev)),
+        1800
+      );
+    } catch {
+      // User dismissed share dialog — ignore
     }
   };
 
@@ -462,28 +494,62 @@ export function TagHistoryModal({
                         );
                         return (
                           <div className="mt-2.5 border-t border-zinc-800/70 pt-2">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedOrderIds((prev) => ({
-                                  ...prev,
-                                  [o.id]: !prev[o.id],
-                                }))
-                              }
-                              className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#D4AF37] hover:text-[#F5DC84]"
-                            >
-                              <Receipt className="h-3.5 w-3.5" />
-                              <span>
-                                {isExpanded
-                                  ? "Hide Price Breakup"
-                                  : "View Price Breakup"}
-                              </span>
-                              {isExpanded ? (
-                                <ChevronUp className="h-3.5 w-3.5" />
-                              ) : (
-                                <ChevronDown className="h-3.5 w-3.5" />
-                              )}
-                            </button>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedOrderIds((prev) => ({
+                                    ...prev,
+                                    [o.id]: !prev[o.id],
+                                  }))
+                                }
+                                className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#D4AF37] hover:text-[#F5DC84]"
+                              >
+                                <Receipt className="h-3.5 w-3.5" />
+                                <span>
+                                  {isExpanded
+                                    ? "Hide Price Breakup"
+                                    : "View Price Breakup"}
+                                </span>
+                                {isExpanded ? (
+                                  <ChevronUp className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openOrderInvoicePrint(o)}
+                                  className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-2.5 py-1 text-[10.5px] font-bold text-[#F5DC84] transition hover:border-[#D4AF37] hover:bg-[#D4AF37]/20"
+                                  title="Open printable receipt / Save as PDF"
+                                >
+                                  <Download className="h-3 w-3" />
+                                  <span>Invoice</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleShareReceipt(o)}
+                                  className="inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-zinc-900/90 px-2.5 py-1 text-[10.5px] font-bold text-zinc-300 transition hover:border-zinc-500 hover:text-white"
+                                  title="Share or copy payment receipt"
+                                >
+                                  {sharedOrderId?.id === o.id ? (
+                                    <>
+                                      <Check className="h-3 w-3 text-emerald-400" />
+                                      <span className="text-emerald-300">
+                                        {sharedOrderId.label}
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Share2 className="h-3 w-3" />
+                                      <span>Share</span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            </div>
 
                             {isExpanded && (
                               <div className="mt-2 rounded-xl border border-zinc-800 bg-zinc-900/55 p-3 text-[11px] space-y-2">
