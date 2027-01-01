@@ -19,7 +19,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useAuth } from "@/contexts/AuthContext";
+import { PHONE_OTP_SIGN_IN_ENABLED, useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import {
   IceContactEditor,
@@ -417,14 +417,16 @@ export default function NewVehicleTagPage() {
                 <LogIn className="h-4 w-4" />
                 <span>Sign in with Google</span>
               </button>
-              <button
-                type="button"
-                onClick={() => openPhoneOtp()}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#D4AF37]/45 bg-zinc-950 px-6 py-3 text-sm font-bold text-[#F5DC84] transition hover:border-[#D4AF37] hover:bg-zinc-900 sm:w-auto"
-              >
-                <Phone className="h-4 w-4" />
-                <span>Sign in with Phone OTP</span>
-              </button>
+              {PHONE_OTP_SIGN_IN_ENABLED && (
+                <button
+                  type="button"
+                  onClick={() => openPhoneOtp()}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#D4AF37]/45 bg-zinc-950 px-6 py-3 text-sm font-bold text-[#F5DC84] transition hover:border-[#D4AF37] hover:bg-zinc-900 sm:w-auto"
+                >
+                  <Phone className="h-4 w-4" />
+                  <span>Sign in with Phone OTP</span>
+                </button>
+              )}
             </div>
             <TagCallHelpLine className="mt-5 border-t border-white/[0.06] pt-4" />
           </div>

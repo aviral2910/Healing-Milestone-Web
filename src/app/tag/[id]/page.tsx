@@ -29,7 +29,7 @@ import {
   Siren,
   X,
 } from "lucide-react";
-import { useAuth } from "@/contexts/AuthContext";
+import { PHONE_OTP_SIGN_IN_ENABLED, useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import {
   IceContactEditor,
@@ -1474,14 +1474,16 @@ export default function PublicVehicleTagPage() {
                   <LogIn className="h-4 w-4" />
                   <span>Sign in with Google to Activate</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => openPhoneOtp()}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#D4AF37]/45 bg-zinc-900 px-6 py-3.5 text-sm font-bold text-[#F5DC84] transition hover:border-[#D4AF37] hover:bg-zinc-800"
-                >
-                  <Phone className="h-4 w-4" />
-                  <span>Sign in with Phone OTP</span>
-                </button>
+                {PHONE_OTP_SIGN_IN_ENABLED && (
+                  <button
+                    type="button"
+                    onClick={() => openPhoneOtp()}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#D4AF37]/45 bg-zinc-900 px-6 py-3.5 text-sm font-bold text-[#F5DC84] transition hover:border-[#D4AF37] hover:bg-zinc-800"
+                  >
+                    <Phone className="h-4 w-4" />
+                    <span>Sign in with Phone OTP</span>
+                  </button>
+                )}
               </div>
             ) : (
               <div className="mt-5">

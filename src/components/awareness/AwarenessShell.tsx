@@ -6,7 +6,7 @@ import { LogIn, LogOut, Phone, UserCheck } from "lucide-react";
 import AuthAwareLogo from "@/components/AuthAwareLogo";
 import NavbarActions from "@/components/NavbarActions";
 import Footer from "@/components/Footer";
-import { useAuth } from "@/contexts/AuthContext";
+import { PHONE_OTP_SIGN_IN_ENABLED, useAuth } from "@/contexts/AuthContext";
 
 export function AwarenessShell({ children }: { children: ReactNode }) {
   const { user, loading, loginWithGoogle, openPhoneOtp, logout } = useAuth();
@@ -59,7 +59,7 @@ export function AwarenessShell({ children }: { children: ReactNode }) {
                     <LogIn className="h-3 w-3" />
                     <span>Sign in with Google</span>
                   </button>
-                  {isTagRoute && (
+                  {PHONE_OTP_SIGN_IN_ENABLED && isTagRoute && (
                     <button
                       type="button"
                       onClick={() => openPhoneOtp()}

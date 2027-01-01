@@ -7,6 +7,8 @@ import { useRouter, usePathname } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { PhoneOtpModal } from '@/components/auth/PhoneOtpModal';
 
+export const PHONE_OTP_SIGN_IN_ENABLED = false;
+
 export interface BackendProfile {
   id: string;
   email: string;
@@ -127,6 +129,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const openPhoneOtp = () => {
+    if (!PHONE_OTP_SIGN_IN_ENABLED) return;
     setPhoneOtpOpen(true);
   };
 
@@ -188,7 +191,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   return (
     <AuthContext.Provider value={{ user, profile, needsOnboarding, loading, loginWithGoogle, openPhoneOtp, logout, refreshProfile }}>
       {children}
-      <PhoneOtpModal open={phoneOtpOpen} onClose={() => setPhoneOtpOpen(false)} />
+      {PHONE_OTP_SIGN_IN_ENABLED && (
+        <PhoneOtpModal open={phoneOtpOpen} onClose={() => setPhoneOtpOpen(false)} />
+      )}
       {logoutConfirmOpen && (
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
