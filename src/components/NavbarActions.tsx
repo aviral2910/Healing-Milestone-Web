@@ -7,7 +7,7 @@ import {
   HeartPulse,
   Menu,
   MonitorSmartphone,
-  QrCode,
+  ShoppingBag,
   Users,
   X,
 } from "lucide-react";
@@ -21,10 +21,10 @@ const navItems = [
     highlight: false,
   },
   {
-    href: "/tag",
-    label: "Vehicle QR Tags",
-    description: "Windshield safety QR & privacy alerts",
-    icon: QrCode,
+    href: "/store",
+    label: "Store",
+    description: "Safety QR tags & everyday care products",
+    icon: ShoppingBag,
     highlight: false,
   },
   {

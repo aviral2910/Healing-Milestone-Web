@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 export default function AuthAwareLogo({ href = "/", showConnect = true }: { href?: string, showConnect?: boolean }) {
   const { user } = useAuth();
   const pathname = usePathname();
+  const isStoreRoute = pathname?.startsWith('/store');
   const isTagRoute = pathname?.startsWith('/tag');
   const isWebSyncRoute = pathname?.startsWith('/web') || pathname?.startsWith('/sync');
   
@@ -19,9 +20,10 @@ export default function AuthAwareLogo({ href = "/", showConnect = true }: { href
           <div style={{ letterSpacing: '0.7px' }}>HEALING</div>
           <div style={{ letterSpacing: '0.2px', whiteSpace: 'nowrap' }}>
             MILESTONES
-            {isTagRoute && <> <span className="gold-gradient-text">TAGS</span></>}
-            {!isTagRoute && isWebSyncRoute && <> <span className="gold-gradient-text">WEB SYNC</span></>}
-            {!isTagRoute && !isWebSyncRoute && showConnect && user && <> <span className="gold-gradient-text">CONNECT</span></>}
+            {isStoreRoute && <> <span className="gold-gradient-text">STORE</span></>}
+            {!isStoreRoute && isTagRoute && <> <span className="gold-gradient-text">TAGS</span></>}
+            {!isStoreRoute && !isTagRoute && isWebSyncRoute && <> <span className="gold-gradient-text">WEB SYNC</span></>}
+            {!isStoreRoute && !isTagRoute && !isWebSyncRoute && showConnect && user && <> <span className="gold-gradient-text">CONNECT</span></>}
           </div>
         </div>
       </Link>

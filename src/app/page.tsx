@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MonitorSmartphone, ExternalLink, Users } from "lucide-react";
+import { MonitorSmartphone, ExternalLink, Users, ShoppingBag } from "lucide-react";
 import StoryCard from "@/components/StoryCard";
 import StoriesCarousel from "@/components/StoriesCarousel";
 import AuthAwareLogo from '@/components/AuthAwareLogo';
@@ -126,16 +126,22 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Vehicle Safety QR Tags Section */}
+      {/* Official Store Section */}
       <section className="share-journey-section" style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
         <div style={{ maxWidth: '800px', margin: '0 auto', textAlign: 'center' }}>
-          <h2 className="section-title">Vehicle Safety <span className="text-gold">QR Tags</span></h2>
+          <div style={{ width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'rgba(250, 204, 21, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem auto', color: 'var(--primary)' }}>
+            <ShoppingBag size={30} />
+          </div>
+          <h2 className="section-title">Healing Milestones <span className="text-gold">Store</span></h2>
           <p className="section-subtitle">
-            Put a smart QR tag on your car or bike windshield. Anyone can alert you for blocking, lights left on, towing, or emergencies—with optional Privacy Shield to keep your phone &amp; WhatsApp number hidden.
+            Explore practical safety and everyday care products crafted for real life—starting with our waterproof Vehicle Safety &amp; Privacy QR Tag for cars and bikes (masked calls + emergency ICE, starting at ₹99).
           </p>
-          <div style={{ marginTop: '2.5rem' }}>
-            <Link href="/tag" className="download-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
-              Get Vehicle QR Tag <ExternalLink size={18} />
+          <div style={{ marginTop: '2.5rem', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: '1rem' }}>
+            <Link href="/store" className="download-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
+              Visit Store <ExternalLink size={18} />
+            </Link>
+            <Link href="/tag" className="nav-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '24px', fontSize: '0.95rem', fontWeight: 700, textDecoration: 'none' }}>
+              Order Vehicle QR Tag
             </Link>
           </div>
         </div>
@@ -206,6 +212,7 @@ export default async function Home() {
           </div>
           <div className="footer-links">
             <Link href="/awareness" className="gold-gradient-text" style={{ fontWeight: 'bold' }}>Emergency Care</Link>
+            <Link href="/store" className="gold-gradient-text" style={{ fontWeight: 'bold' }}>Store</Link>
             <Link href="/tag" className="gold-gradient-text" style={{ fontWeight: 'bold' }}>Vehicle QR Tags</Link>
             <Link href="/connect" className="gold-gradient-text" style={{ fontWeight: 'bold' }}>HM Connect</Link>
             <Link href="/web" className="gold-gradient-text" style={{ fontWeight: 'bold' }}>Web Sync</Link>

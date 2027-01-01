@@ -13,6 +13,7 @@ export default function Footer() {
         </div>
         <div className="footer-links">
           <Link href="/awareness">Emergency Care</Link>
+          <Link href="/store">Store</Link>
           <Link href="/tag">Vehicle QR Tags</Link>
           <Link href="/help">Help &amp; Support</Link>
           <Link href="/refund">Refund Policy</Link>
