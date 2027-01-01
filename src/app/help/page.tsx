@@ -11,6 +11,7 @@ import {
   Mail,
   MessageCircle,
   Package,
+  PhoneCall,
   QrCode,
   Search,
   ShieldCheck,
@@ -20,8 +21,10 @@ import {
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import { useAuth } from "@/contexts/AuthContext";
 import {
+  buildSupportCallUrl,
   buildSupportMailtoUrl,
   buildSupportWhatsAppUrl,
+  SUPPORT_CALL_DISPLAY,
   SUPPORT_EMAIL,
   SUPPORT_HOURS,
   SUPPORT_WHATSAPP_DISPLAY,
@@ -336,7 +339,31 @@ export default function HelpCenterPage() {
             </span>
           </div>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            {/* Call Helpline Card */}
+            <a
+              href={buildSupportCallUrl()}
+              className="group flex items-start gap-3.5 rounded-2xl border border-sky-500/35 bg-sky-500/10 p-4 transition hover:border-sky-400/60 hover:bg-sky-500/15"
+            >
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/20 text-sky-300">
+                <PhoneCall className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-extrabold text-white">
+                    Call Tag Helpline
+                  </p>
+                  <ExternalLink className="h-3.5 w-3.5 text-sky-300 transition group-hover:translate-x-0.5" />
+                </div>
+                <p className="mt-0.5 font-mono text-xs font-semibold text-sky-300">
+                  {SUPPORT_CALL_DISPLAY}
+                </p>
+                <p className="mt-1 text-[11px] text-zinc-300">
+                  Call for first-time QR tag setup &amp; activation guidance.
+                </p>
+              </div>
+            </a>
+
             {/* WhatsApp Card */}
             <a
               href={whatsappHref}

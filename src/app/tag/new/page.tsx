@@ -27,6 +27,7 @@ import {
 } from "@/components/tag/IceContactEditor";
 import { SafeCallerContactCard } from "@/components/tag/SafeCallerContactCard";
 import { DigitalPackInvoice } from "@/components/tag/DigitalPackInvoice";
+import { TagCallHelpLine } from "@/components/tag/TagCallHelpLine";
 import {
   arePhoneNumbersSame,
   collectIceSuggestions,
@@ -425,6 +426,7 @@ export default function NewVehicleTagPage() {
                 <span>Sign in with Phone OTP</span>
               </button>
             </div>
+            <TagCallHelpLine className="mt-5 border-t border-white/[0.06] pt-4" />
           </div>
         ) : createdTag ? (
           <div className="mt-6 rounded-3xl border border-emerald-500/35 bg-gradient-to-b from-zinc-900/95 to-zinc-950 p-6 sm:p-8">
@@ -911,6 +913,10 @@ export default function NewVehicleTagPage() {
                     <span>Generate Vehicle QR</span>
                   </button>
                 </div>
+                <TagCallHelpLine
+                  label="Stuck setting up?"
+                  className="border-t border-white/[0.06] pt-3.5"
+                />
               </div>
             )}
           </div>

@@ -36,6 +36,7 @@ import {
   isIceConfigValid,
 } from "@/components/tag/IceContactEditor";
 import { SafeCallerContactCard } from "@/components/tag/SafeCallerContactCard";
+import { TagCallHelpLine } from "@/components/tag/TagCallHelpLine";
 import { DigitalPackInvoice } from "@/components/tag/DigitalPackInvoice";
 import {
   arePhoneNumbersSame,
@@ -2060,6 +2061,10 @@ export default function PublicVehicleTagPage() {
                 )}
               </div>
             )}
+            <TagCallHelpLine
+              label="Need help activating this sticker?"
+              className="mt-5 border-t border-white/[0.06] pt-4"
+            />
           </div>
           </div>
         ) : tagData?.status === "disabled" ? (

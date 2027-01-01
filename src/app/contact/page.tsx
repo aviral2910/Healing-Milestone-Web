@@ -1,10 +1,12 @@
 import { Metadata } from "next";
 import Link from "next/link";
-import { Clock, HelpCircle, Mail, MessageCircle, ShieldCheck } from "lucide-react";
+import { Clock, HelpCircle, Mail, MessageCircle, PhoneCall, ShieldCheck } from "lucide-react";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import {
+  buildSupportCallUrl,
   buildSupportMailtoUrl,
   buildSupportWhatsAppUrl,
+  SUPPORT_CALL_DISPLAY,
   SUPPORT_EMAIL,
   SUPPORT_HOURS,
   SUPPORT_OPERATOR,
@@ -36,7 +38,31 @@ export default function ContactPage() {
           </p>
         </div>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        <div className="mt-8 grid gap-4 sm:grid-cols-3">
+          <a
+            href={buildSupportCallUrl()}
+            className="flex flex-col justify-between rounded-3xl border border-sky-500/35 bg-sky-500/10 p-6 transition hover:border-sky-400/60 hover:bg-sky-500/15"
+          >
+            <div>
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-500/20 text-sky-300">
+                <PhoneCall className="h-5 w-5" />
+              </div>
+              <h2 className="mt-4 text-base font-extrabold text-white">
+                Call Tag Helpline
+              </h2>
+              <p className="mt-1 font-mono text-sm font-bold text-sky-300">
+                {SUPPORT_CALL_DISPLAY}
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-zinc-300">
+                Talk directly with us for first-time Vehicle QR tag setup,
+                activation, and onboarding help.
+              </p>
+            </div>
+            <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-extrabold text-sky-300">
+              Call Helpline &rarr;
+            </span>
+          </a>
+
           <a
             href={buildSupportWhatsAppUrl(
               "Hi Healing Milestones Support, I need help with..."

@@ -44,6 +44,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { AwarenessShell } from "@/components/awareness/AwarenessShell";
 import { TagHistoryModal } from "@/components/tag/TagHistoryModal";
+import { TagCallHelpLine } from "@/components/tag/TagCallHelpLine";
 import {
   IceContactEditor,
   isIceConfigValid,
@@ -2040,6 +2041,7 @@ export default function MyVehicleTagsPage() {
               <p className="mt-2.5 text-[11px] text-zinc-500">
                 Free for up to 2 vehicles &bull; No subscription ever
               </p>
+              <TagCallHelpLine className="mt-4 border-t border-white/[0.06] pt-3.5" />
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-zinc-400">
@@ -2158,6 +2160,7 @@ export default function MyVehicleTagsPage() {
                 After setup, print free at home or order a waterproof vinyl
                 sticker from us.
               </p>
+              <TagCallHelpLine className="mt-4 border-t border-white/[0.06] pt-3.5" />
             </div>
 
             {/* Quiet 1-Line Secondary Links */}
