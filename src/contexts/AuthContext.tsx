@@ -7,7 +7,8 @@ import { useRouter, usePathname } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { PhoneOtpModal } from '@/components/auth/PhoneOtpModal';
 
-export const PHONE_OTP_SIGN_IN_ENABLED = false;
+export const PHONE_OTP_SIGN_IN_ENABLED =
+  process.env.NEXT_PUBLIC_ENABLE_PHONE_OTP === 'true';
 
 export interface BackendProfile {
   id: string;

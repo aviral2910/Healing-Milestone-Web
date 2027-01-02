@@ -7,3 +7,10 @@ runConfig:
   minInstances: 0
   maxInstances: 10
   concurrency: 80
+
+env:
+  - variable: NEXT_PUBLIC_ENABLE_PHONE_OTP
+    value: "false"
+    availability:
+      - BUILD
+      - RUNTIME
