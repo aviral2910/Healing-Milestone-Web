@@ -10,7 +10,7 @@ runConfig:
 
 env:
   - variable: NEXT_PUBLIC_ENABLE_PHONE_OTP
-    value: "false"
+    value: "true"
     availability:
       - BUILD
       - RUNTIME
